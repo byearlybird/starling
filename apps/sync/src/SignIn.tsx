@@ -1,23 +1,18 @@
 import { Button, Field, FieldError, FieldLabel, Input } from "@byearlybird/ui";
 import { useState, type FormEvent } from "react";
-import { api, errorMessage } from "./client";
+import { api } from "./client";
+import { useAction } from "./use-action";
 
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, setIsPending] = useState(false);
+  const { error, isPending, run } = useAction();
 
-  async function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setIsPending(true);
-    setError(null);
-    try {
+    void run(async () => {
       await api.admin.session.create({ password });
       onSignedIn();
-    } catch (error) {
-      setError(errorMessage(error));
-      setIsPending(false);
-    }
+    });
   }
 
   return (

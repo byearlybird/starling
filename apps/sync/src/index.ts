@@ -47,11 +47,16 @@ function readAdminPassword(): string {
 
 function readTrustProxy(): TrustProxy {
   const value = process.env.TRUST_PROXY || "false";
-  if (value === "x-real-ip") return value;
-  if (value !== "true" && value !== "false") {
-    throw new Error(
-      `TRUST_PROXY must be "true", "false" or "x-real-ip", not "${value}"`,
-    );
+  switch (value) {
+    case "false":
+      return "none";
+    case "true":
+      return "x-forwarded-for";
+    case "x-real-ip":
+      return "x-real-ip";
+    default:
+      throw new Error(
+        `TRUST_PROXY must be "true", "false" or "x-real-ip", not "${value}"`,
+      );
   }
-  return value === "true";
 }

@@ -28,7 +28,7 @@ function startServer() {
       db,
       adminPassword,
       secureCookie: true,
-      trustProxy: false,
+      trustProxy: "none",
     }),
   });
 }
@@ -124,6 +124,13 @@ test("a wrong password and an unknown email look the same", async () => {
   expect(await wrongPassword.json()).toEqual(await unknownEmail.json());
 });
 
+test("a password shorter than today's minimum can still sign in", async () => {
+  const credentials = { email: "early@example.com", password: "short" };
+  await createUser(db, credentials, 0);
+  const signIn = await call("POST", "/api/auth/sign-in", { body: credentials });
+  expect(signIn.status).toBe(200);
+});
+
 test("a user token expires", async () => {
   const user = await createUser(
     db,
@@ -159,7 +166,7 @@ test("a refusal says why, in a message fit to show", async () => {
     (await call("POST", path, { body })).json();
 
   expect(
-    await refusal("/api/auth/sign-in", { email: "nope", password: "short" }),
+    await refusal("/api/auth/sign-up", { email: "nope", password: "short" }),
   ).toMatchObject({
     code: "BAD_REQUEST",
     message:

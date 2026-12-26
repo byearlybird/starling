@@ -15,9 +15,9 @@ export const api: ContractRouterClient<typeof contract> = createORPCClient(
   }),
 );
 
-/** The server's own messages are written to be shown. */
-export function errorMessage(error: unknown): string {
-  return error instanceof ORPCError
-    ? error.message
-    : "Can’t reach the server. Try again.";
+/** The server's own messages are written to be shown. Anything else may be a bug, so it's logged. */
+export function logAndDescribeError(error: unknown): string {
+  if (error instanceof ORPCError) return error.message;
+  console.error(error);
+  return "Something went wrong. Check your connection and try again.";
 }

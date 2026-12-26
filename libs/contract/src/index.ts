@@ -16,23 +16,39 @@ export type User = z.infer<typeof UserSchema>;
 const INVALID_EMAIL = "Expected an email address";
 const INVALID_USER_PASSWORD = `Expected a password of at least ${MIN_USER_PASSWORD_LENGTH} characters`;
 
+// Lowercased, so one address can't hold two accounts.
+const EmailSchema = z
+  .string(INVALID_EMAIL)
+  .check(
+    z.trim(),
+    z.toLowerCase(),
+    z.regex(/^[^\s@]+@[^\s@]+$/, INVALID_EMAIL),
+  );
+
+const EXPECTED_CREDENTIALS =
+  "Expected a JSON body with an email and a password";
+
+/** Any password may be tried, so raising the minimum length can't lock out existing users. */
 const CredentialsSchema = z.object(
   {
-    // Lowercased, so one address can't hold two accounts.
-    email: z
-      .string(INVALID_EMAIL)
-      .check(
-        z.trim(),
-        z.toLowerCase(),
-        z.regex(/^[^\s@]+@[^\s@]+$/, INVALID_EMAIL),
-      ),
+    email: EmailSchema,
+    password: z
+      .string("Expected a password")
+      .check(z.minLength(1, "Expected a password")),
+  },
+  EXPECTED_CREDENTIALS,
+);
+export type Credentials = z.infer<typeof CredentialsSchema>;
+
+const NewCredentialsSchema = z.object(
+  {
+    email: EmailSchema,
     password: z
       .string(INVALID_USER_PASSWORD)
       .check(z.minLength(MIN_USER_PASSWORD_LENGTH, INVALID_USER_PASSWORD)),
   },
-  "Expected a JSON body with an email and a password",
+  EXPECTED_CREDENTIALS,
 );
-export type Credentials = z.infer<typeof CredentialsSchema>;
 
 const SessionSchema = z.object({
   user: UserSchema,
@@ -51,7 +67,7 @@ export const contract = {
     signUp: oc
       .route({ method: "POST", path: "/auth/sign-up", successStatus: 201 })
       .errors(EMAIL_TAKEN)
-      .input(CredentialsSchema)
+      .input(NewCredentialsSchema)
       .output(SessionSchema),
     signIn: oc
       .route({ method: "POST", path: "/auth/sign-in" })
@@ -91,7 +107,7 @@ export const contract = {
       create: oc
         .route({ method: "POST", path: "/admin/users", successStatus: 201 })
         .errors(EMAIL_TAKEN)
-        .input(CredentialsSchema)
+        .input(NewCredentialsSchema)
         .output(z.object({ user: UserSchema })),
       delete: oc
         .route({

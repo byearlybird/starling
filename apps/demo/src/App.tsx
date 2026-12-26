@@ -1,7 +1,7 @@
 import { Button, Message } from "@byearlybird/ui";
 import type { User } from "@sync/contract";
 import { useEffect, useState } from "react";
-import { errorMessage, readCurrentUser, signOut } from "./auth";
+import { logAndDescribeError, readCurrentUser, signOut } from "./auth";
 import { Login } from "./Login";
 
 type View =
@@ -18,7 +18,7 @@ export function App() {
       (user) =>
         setView(user ? { name: "signed-in", user } : { name: "signed-out" }),
       (error: unknown) =>
-        setView({ name: "failed", message: errorMessage(error) }),
+        setView({ name: "failed", message: logAndDescribeError(error) }),
     );
   }, []);
 
@@ -54,7 +54,7 @@ function Account({
       await signOut();
       onSignedOut();
     } catch (error) {
-      setError(errorMessage(error));
+      setError(logAndDescribeError(error));
     }
   }
 

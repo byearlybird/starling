@@ -1,6 +1,6 @@
 import { Message } from "@byearlybird/ui";
 import { useEffect, useState } from "react";
-import { api, errorMessage } from "./client";
+import { api, logAndDescribeError } from "./client";
 import "./index.css";
 import { SignIn } from "./SignIn";
 import { Users } from "./Users";
@@ -19,7 +19,7 @@ export function App() {
       ({ signedIn }) =>
         setView(signedIn ? { name: "signed-in" } : { name: "signed-out" }),
       (error: unknown) =>
-        setView({ name: "failed", message: errorMessage(error) }),
+        setView({ name: "failed", message: logAndDescribeError(error) }),
     );
   }, []);
 

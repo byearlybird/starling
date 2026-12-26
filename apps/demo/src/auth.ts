@@ -58,11 +58,11 @@ export async function signOut(): Promise<void> {
   localStorage.removeItem(TOKEN_KEY);
 }
 
-/** The server's own messages are written to be shown. */
-export function errorMessage(error: unknown): string {
-  return error instanceof ORPCError
-    ? error.message
-    : `Can’t reach Sync at ${SYNC_URL}. Is it running?`;
+/** The server's own messages are written to be shown. Anything else may be a bug, so it's logged. */
+export function logAndDescribeError(error: unknown): string {
+  if (error instanceof ORPCError) return error.message;
+  console.error(error);
+  return `Something went wrong with Sync at ${SYNC_URL}. Is it running?`;
 }
 
 function startSession({ user, token }: Session): User {

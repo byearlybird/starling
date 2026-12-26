@@ -8,7 +8,7 @@ import {
 } from "@byearlybird/ui";
 import { MIN_USER_PASSWORD_LENGTH, type User } from "@sync/contract";
 import { useState, type FormEvent } from "react";
-import { errorMessage, signIn, signUp } from "./auth";
+import { logAndDescribeError, signIn, signUp } from "./auth";
 
 export function Login({ onSignedIn }: { onSignedIn: (user: User) => void }) {
   const [isNewUser, setIsNewUser] = useState(false);
@@ -25,7 +25,7 @@ export function Login({ onSignedIn }: { onSignedIn: (user: User) => void }) {
       const submit = isNewUser ? signUp : signIn;
       onSignedIn(await submit({ email, password }));
     } catch (error) {
-      setError(errorMessage(error));
+      setError(logAndDescribeError(error));
       setIsPending(false);
     }
   }
@@ -59,7 +59,7 @@ export function Login({ onSignedIn }: { onSignedIn: (user: User) => void }) {
           type="password"
           autoComplete={isNewUser ? "new-password" : "current-password"}
           required
-          minLength={MIN_USER_PASSWORD_LENGTH}
+          minLength={isNewUser ? MIN_USER_PASSWORD_LENGTH : undefined}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />

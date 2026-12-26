@@ -22,8 +22,9 @@ import {
 } from "@byearlybird/ui";
 import { UsersIcon } from "@phosphor-icons/react";
 import { useEffect, useState, type FormEvent } from "react";
-import { api, errorMessage } from "./client";
+import { api, logAndDescribeError } from "./client";
 import { MIN_USER_PASSWORD_LENGTH, type User } from "@sync/contract";
+import { useAction } from "./use-action";
 
 export function Users({ onSignedOut }: { onSignedOut: () => void }) {
   const [users, setUsers] = useState<User[] | null>(null);
@@ -35,7 +36,7 @@ export function Users({ onSignedOut }: { onSignedOut: () => void }) {
       setUsers(users);
       setError(null);
     } catch (error) {
-      setError(errorMessage(error));
+      setError(logAndDescribeError(error));
     }
   }
 
@@ -44,7 +45,7 @@ export function Users({ onSignedOut }: { onSignedOut: () => void }) {
       await api.admin.session.delete();
       onSignedOut();
     } catch (error) {
-      setError(errorMessage(error));
+      setError(logAndDescribeError(error));
     }
   }
 
@@ -168,17 +169,19 @@ function DeleteUserDialog({
   user: User;
   onDeleted: () => void;
 }) {
+  const [isOpen, setIsOpen] = useState(false);
   const { error, isPending, run } = useAction();
 
   function handleDelete() {
     void run(async () => {
       await api.admin.users.delete({ id: user.id });
+      setIsOpen(false);
       onDeleted();
     });
   }
 
   return (
-    <Dialog>
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger
         render={
           <Button
@@ -205,23 +208,4 @@ function DeleteUserDialog({
       </DialogPopup>
     </Dialog>
   );
-}
-
-function useAction() {
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, setIsPending] = useState(false);
-
-  async function run(action: () => Promise<void>) {
-    setIsPending(true);
-    setError(null);
-    try {
-      await action();
-    } catch (error) {
-      setError(errorMessage(error));
-    } finally {
-      setIsPending(false);
-    }
-  }
-
-  return { error, isPending, run };
 }
