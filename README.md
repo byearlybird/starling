@@ -41,7 +41,7 @@ Send and receive JSON, with a `Content-Type: application/json` header on any bod
 
 | Request | Body | Returns |
 | --- | --- | --- |
-| `POST /api/auth/sign-up` | `{ email, authKey, wrappedKey }` | `{ user, wrappedKey, token, expiresAtMs }` |
+| `POST /api/auth/sign-up` | `{ email, authKey, wrappedKey, recoveryWrappedKey }` | `{ user, wrappedKey, token, expiresAtMs }` |
 | `POST /api/auth/sign-in` | `{ email, authKey }` | `{ user, wrappedKey, token, expiresAtMs }` |
 | `GET /api/auth/user` | | `{ user }` |
 | `POST /api/auth/sign-out` | | nothing; revokes the token |
@@ -56,7 +56,8 @@ Sync never sees a password. `@sync/account-key` splits it in the browser into an
 
 ```ts
 // Sign up
-const { keys, accountKey } = await createAccountKey({ email, password });
+const { keys, recoveryCode, accountKey } = await createAccountKey({ email, password });
+// Have the user save the recoveryCode, then:
 await api.auth.signUp({ email, ...keys });
 
 // Sign in
@@ -72,7 +73,9 @@ Your app chooses which fields to encrypt, and encrypts them before it stores the
 
 ### Forgotten passwords
 
-In the dashboard, **Reset password** makes a link to send to the user. It works once, within an hour. On the page it opens, they set a new password and start over: that deletes their synced data, in every app, and gives them a new user ID. **Nobody can recover data for a user who has forgotten their password.**
+In the dashboard, **Reset password** makes a link to send to the user. It works once, within an hour. On the page it opens, they set a new password with their recovery code and keep their data. The same code works next time.
+
+Without the code, they can only start over: that deletes their synced data, in every app, and gives them a new user ID. **Nobody can recover data for a user who has lost both their password and their recovery code.**
 
 ## Sync API
 

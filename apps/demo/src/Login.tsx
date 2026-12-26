@@ -6,15 +6,22 @@ import {
   Input,
   Message,
 } from "@byearlybird/ui";
-import { createAccountKey, MIN_PASSWORD_LENGTH } from "@sync/account-key";
+import {
+  createAccountKey,
+  MIN_PASSWORD_LENGTH,
+  type NewAccount,
+} from "@sync/account-key";
 import { useState, type FormEvent } from "react";
 import { logAndDescribeError } from "./auth";
+import { RecoveryCode } from "./RecoveryCode";
 import { signIn, signUp } from "./session";
 
 export function Login() {
   const [isNewUser, setIsNewUser] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  /** Made on this device, but not sent until its recovery code is saved. */
+  const [newAccount, setNewAccount] = useState<NewAccount | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
 
@@ -24,7 +31,7 @@ export function Login() {
     setError(null);
     try {
       if (isNewUser) {
-        await signUp(email, await createAccountKey({ email, password }));
+        setNewAccount(await createAccountKey({ email, password }));
       } else {
         await signIn({ email, password });
       }
@@ -38,6 +45,16 @@ export function Login() {
   function handleToggle() {
     setIsNewUser(!isNewUser);
     setError(null);
+  }
+
+  if (newAccount) {
+    return (
+      <RecoveryCode
+        code={newAccount.recoveryCode}
+        onSaved={() => signUp(email, newAccount)}
+        onBack={() => setNewAccount(null)}
+      />
+    );
   }
 
   const action = isNewUser ? "Create account" : "Sign in";

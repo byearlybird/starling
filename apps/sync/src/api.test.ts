@@ -21,6 +21,7 @@ import {
   issueToken,
   openDatabase,
   RESET_DURATION_MS,
+  startSession,
   TOKEN_DURATION_MS,
 } from "./user-store";
 
@@ -80,6 +81,7 @@ function keysFor(email: string) {
     email,
     authKey: "a".repeat(43),
     wrappedKey: "w".repeat(80),
+    recoveryWrappedKey: "r".repeat(80),
   };
 }
 
@@ -125,8 +127,8 @@ test("sign-up rejects a taken email and invalid credentials", async () => {
     await statusFor(keysFor("TAKEN@example.com")),
   ).toBe(409);
   expect(await statusFor(keysFor("nope"))).toBe(400);
-  const { wrappedKey, ...withoutWrappedKey } = keysFor("new@example.com");
-  expect(await statusFor(withoutWrappedKey)).toBe(400);
+  const { recoveryWrappedKey, ...unrecoverable } = keysFor("new@example.com");
+  expect(await statusFor(unrecoverable)).toBe(400);
   expect(await statusFor(null)).toBe(400);
 });
 
@@ -182,11 +184,11 @@ test("a refusal says why, such as an app sending the password itself", async () 
     (await call("POST", path, { body })).json();
 
   expect(
-    await refusal("/api/auth/sign-up", { email: "nope", authKey: "a raw password", wrappedKey: "" }),
+    await refusal("/api/auth/sign-up", { email: "nope", authKey: "a raw password", wrappedKey: "", recoveryWrappedKey: "r".repeat(80) }),
   ).toMatchObject({
     code: "BAD_REQUEST",
     message:
-      "Expected an email address; Expected an authKey from @sync/account-key, never the password itself; Expected a wrappedKey from @sync/account-key",
+      "Expected an email address; Expected an authKey from @sync/account-key, never the password itself; Expected a wrappedKey and a recoveryWrappedKey from @sync/account-key",
   });
   expect(await refusal("/api/nope", {})).toMatchObject({ code: "NOT_FOUND" });
 });
@@ -423,33 +425,57 @@ test("an admin session ends at its expiry, if altered, or when the password chan
 const newKeys = {
   authKey: "n".repeat(43),
   wrappedKey: "x".repeat(80),
+  recoveryWrappedKey: "y".repeat(80),
 };
 
-async function signInStatus(email: string, authKey: string) {
-  const body = { email, authKey };
-  return (await call("POST", "/api/auth/sign-in", { body })).status;
-}
-
-test("the admin makes a reset link, which works once", async () => {
+test("recovering keeps the user's data, and signs them out elsewhere", async () => {
   const headers = await signInAsAdmin();
-  const email = "forgot@example.com";
+  const email = "recovers@example.com";
   const { user, token } = await createSignedInUser(email);
+  const device = createDevice(token, "notes");
+  device.add("n1", "still here");
+  await device.sync();
+
   const created = await call("POST", `/api/admin/users/${user.id}/reset`, {
     headers,
   });
   const { secret } = ((await created.json()) as { reset: Reset }).reset;
-  const startOver = () =>
-    call("POST", "/api/reset/start-over", { body: { secret, keys: newKeys } });
+  const { recoveryWrappedKey, ...keys } = newKeys;
+  const recover = () =>
+    call("POST", "/api/reset/recover", { body: { secret, keys } });
 
-  const statuses = (await Promise.all([startOver(), startOver()])).map(
+  const statuses = (await Promise.all([recover(), recover()])).map(
     (response) => response.status,
   );
   expect(statuses.sort()).toEqual([204, 404]);
+
   expect(
     (await call("GET", "/api/auth/user", { headers: bearer(token) })).status,
   ).toBe(401);
-  expect(await signInStatus(email, keysFor(email).authKey)).toBe(401);
-  expect(await signInStatus(email, newKeys.authKey)).toBe(200);
+  expect(
+    (await call("POST", "/api/auth/sign-in", { body: keysFor(email) })).status,
+  ).toBe(401);
+  const signIn = await call("POST", "/api/auth/sign-in", {
+    body: { email, authKey: keys.authKey },
+  });
+  const session = (await signIn.json()) as Session;
+  expect(session.wrappedKey).toBe(keys.wrappedKey);
+  const newDevice = createDevice(session.token, "notes");
+  await newDevice.sync();
+  expect(newDevice.texts()).toEqual(["still here"]);
+
+  // The recovery code still works next time.
+  const next = createReset(db, user.id, Date.now());
+  expect(findUserByReset(db, next.secret, Date.now())).toMatchObject({
+    recoveryWrappedKey: keysFor(email).recoveryWrappedKey,
+  });
+});
+
+test("a password replaced while it's being checked doesn't sign in", async () => {
+  const { user } = await createSignedInUser("races@example.com");
+  const signIn = startSession(db, keysFor(user.email), Date.now());
+  db.query("UPDATE users SET auth_key_hash = 'new' WHERE id = ?").run(user.id);
+  expect(await signIn).toBeNull();
 });
 
 test("starting over deletes the user's data, and gives them a new ID", async () => {

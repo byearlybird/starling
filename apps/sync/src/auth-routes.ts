@@ -3,10 +3,10 @@ import { readBearerToken } from "./bearer-token";
 import { os, rateLimited } from "./orpc";
 import {
   createUser,
-  findUserByCredentials,
   findUserByToken,
   issueToken,
   revokeToken,
+  startSession,
 } from "./user-store";
 
 export const auth = os.auth.router({
@@ -22,13 +22,13 @@ export const auth = os.auth.router({
   signIn: os.auth.signIn
     .use(rateLimited("signIn"))
     .handler(async ({ input, context: { db } }) => {
-      const found = await findUserByCredentials(db, input);
-      if (!found) {
+      const session = await startSession(db, input, Date.now());
+      if (!session) {
         throw new ORPCError("UNAUTHORIZED", {
           message: "Wrong email or password",
         });
       }
-      return { ...found, ...issueToken(db, found.user.id, Date.now()) };
+      return session;
     }),
 
   signOut: os.auth.signOut.handler(({ context: { db, reqHeaders } }) => {

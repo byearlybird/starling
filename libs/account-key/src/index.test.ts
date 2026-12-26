@@ -3,6 +3,7 @@ import {
   createAccountKey,
   deriveFieldKey,
   derivePasswordKeys,
+  recoverAccountKey,
   unwrapAccountKey,
 } from "./index";
 
@@ -51,4 +52,44 @@ test("a short password can't make an account", async () => {
   await expect(
     createAccountKey({ ...login, password: "elevenchars" }),
   ).rejects.toThrow(RangeError);
+});
+
+test("a recovery code sets a new password and keeps the account key", async () => {
+  const account = await createAccountKey(login);
+  const newLogin = { ...login, password: "a brand new password" };
+  const recover = (recoveryCode: string) =>
+    recoverAccountKey({
+      recoveryWrappedKey: account.keys.recoveryWrappedKey,
+      recoveryCode,
+      login: newLogin,
+    });
+  const typed = account.recoveryCode.toLowerCase().replaceAll("-", " ");
+  const recovered = await recover(typed);
+  if (!recovered) throw new Error("expected the code to work");
+
+  const { authKey, wrappingKey } = await derivePasswordKeys(newLogin);
+  expect(recovered.authKey).toBe(authKey);
+  const accountKey = await unwrapAccountKey(recovered.wrappedKey, wrappingKey);
+  expect(await deriveFieldKey(accountKey, "notes")).toEqual(
+    await deriveFieldKey(account.accountKey, "notes"),
+  );
+
+  const another = await createAccountKey(login);
+  expect(await recover(another.recoveryCode)).toBeNull();
+});
+
+// As above: if this fails, every recovery code saved so far has stopped working.
+test("a recovery code made by the first version still works", async () => {
+  const keys = await recoverAccountKey({
+    recoveryWrappedKey:
+      "StMj7hk-A9QcqsY8tQtIlPw4vqx9JgxUORg18MJr4vvy2H2GERTYWz-JGHFRy8DrmVFzBAH2u4q4MKv7",
+    recoveryCode: "GKVM-5ZE1-9Y41-B3PK-CSME-CJP1-6X4H-0HT8",
+    login,
+  });
+  if (!keys) throw new Error("expected the code to work");
+  const { wrappingKey } = await derivePasswordKeys(login);
+  const accountKey = await unwrapAccountKey(keys.wrappedKey, wrappingKey);
+  expect((await deriveFieldKey(accountKey, "notes")).toHex()).toBe(
+    "ce2018d23b387d61192032098af64893a0f936dbac4d107c9d68b4e97928d143",
+  );
 });

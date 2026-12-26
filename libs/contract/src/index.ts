@@ -32,7 +32,8 @@ export type Collection = z.infer<typeof CollectionSchema>;
 const INVALID_EMAIL = "Expected an email address";
 const INVALID_AUTH_KEY =
   "Expected an authKey from @sync/account-key, never the password itself";
-const INVALID_WRAPPED_KEY = "Expected a wrappedKey from @sync/account-key";
+const INVALID_WRAPPED_KEY =
+  "Expected a wrappedKey and a recoveryWrappedKey from @sync/account-key";
 
 // Lowercased, so one address can't hold two accounts.
 const EmailSchema = z
@@ -59,16 +60,23 @@ const CredentialsSchema = z.object(
 );
 export type Credentials = z.infer<typeof CredentialsSchema>;
 
-/** Everything `createAccountKey` makes for the server. */
-const AccountKeysSchema = z.object({
+/** What a new password changes. */
+const PasswordKeysSchema = z.object({
   authKey: AuthKeySchema,
   wrappedKey: WrappedKeySchema,
+});
+export type PasswordKeys = z.infer<typeof PasswordKeysSchema>;
+
+/** Everything `createAccountKey` makes for the server. */
+const AccountKeysSchema = z.extend(PasswordKeysSchema, {
+  /** The same account key, wrapped by the user's recovery code instead. */
+  recoveryWrappedKey: WrappedKeySchema,
 });
 export type AccountKeys = z.infer<typeof AccountKeysSchema>;
 
 const NewCredentialsSchema = z.object(
   { email: EmailSchema, ...AccountKeysSchema.shape },
-  "Expected a JSON body with an email, an authKey and a wrappedKey",
+  "Expected a JSON body with an email, an authKey, a wrappedKey and a recoveryWrappedKey",
 );
 export type NewCredentials = z.infer<typeof NewCredentialsSchema>;
 
@@ -113,7 +121,12 @@ export const contract = {
     read: oc
       .route({ method: "POST", path: "/reset/read" })
       .input(z.object({ secret: ResetSecretSchema }))
-      .output(z.object({ email: z.string() })),
+      .output(z.object({ email: z.string(), recoveryWrappedKey: z.string() })),
+    /** Keeps the account key, and so the user's data. */
+    recover: oc
+      .route({ method: "POST", path: "/reset/recover", successStatus: 204 })
+      .input(z.object({ secret: ResetSecretSchema, keys: PasswordKeysSchema }))
+      .output(z.void()),
     /** Replaces the user with a new one with the same email, and deletes their data. */
     startOver: oc
       .route({ method: "POST", path: "/reset/start-over", successStatus: 204 })

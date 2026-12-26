@@ -126,8 +126,8 @@ function CreateReset({ user }: { user: User }) {
   return (
     <>
       <DialogDescription>
-        You’ll get a link to send them. Using it deletes their synced data, which
-        can’t be read without their old password. Until then, that still works.
+        You’ll get a link to send them. They need their recovery code to keep
+        their data. Their password works until they use the link.
       </DialogDescription>
       {error && <Message tone="danger">{error}</Message>}
       <DialogActions>

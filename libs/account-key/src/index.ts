@@ -2,6 +2,9 @@
 // that say nothing of each other: the server gets one to check at sign-in, and the other unwraps the
 // account key, which the server stores only wrapped.
 //
+// The server stores a second copy, wrapped by a recovery code that only the user has. With it they
+// can set a new password and keep their data.
+//
 // Changing any constant or label below locks every existing account out of its data.
 
 export const MIN_PASSWORD_LENGTH = 12;
@@ -10,6 +13,9 @@ export const MIN_PASSWORD_LENGTH = 12;
 const PBKDF2_ITERATIONS = 600_000;
 const KEY_BYTES = 32;
 const IV_BYTES = 12;
+const RECOVERY_CODE_LENGTH = 32;
+/** Crockford's base 32, which leaves out I, L, O and U, as they are easy to misread. */
+const RECOVERY_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const BASE64URL = { alphabet: "base64url", omitPadding: true } as const;
 
 export type Login = { email: string; password: string };
@@ -23,7 +29,9 @@ type PasswordKeys = {
 
 export type NewAccount = {
   /** For the server to store. It gives back the `wrappedKey` at sign-in. */
-  keys: { authKey: string; wrappedKey: string };
+  keys: { authKey: string; wrappedKey: string; recoveryWrappedKey: string };
+  /** Show it to the user to save, and never send it anywhere. It can't be shown again. */
+  recoveryCode: string;
   accountKey: CryptoKey;
 };
 
@@ -34,12 +42,46 @@ export type NewAccount = {
 export async function createAccountKey(login: Login): Promise<NewAccount> {
   checkPasswordLength(login.password);
   const { authKey, wrappingKey } = await derivePasswordKeys(login);
+  const recoveryCode = createRecoveryCode();
   const secret = crypto.getRandomValues(new Uint8Array(KEY_BYTES));
 
   return {
-    keys: { authKey, wrappedKey: await wrap(secret, wrappingKey) },
+    keys: {
+      authKey,
+      wrappedKey: await wrap(secret, wrappingKey),
+      recoveryWrappedKey: await wrap(
+        secret,
+        await deriveRecoveryKey(recoveryCode),
+      ),
+    },
+    recoveryCode,
     accountKey: await importSecret(secret),
   };
+}
+
+/**
+ * For setting a new password with the recovery code, which stays good for next time. Returns null if
+ * the code is wrong, and throws if the password is too short.
+ */
+export async function recoverAccountKey({
+  recoveryWrappedKey,
+  recoveryCode,
+  login,
+}: {
+  recoveryWrappedKey: string;
+  recoveryCode: string;
+  login: Login;
+}): Promise<{ authKey: string; wrappedKey: string } | null> {
+  checkPasswordLength(login.password);
+  const recoveryKey = await deriveRecoveryKey(recoveryCode);
+  let secret: ArrayBuffer;
+  try {
+    secret = await unwrap(recoveryWrappedKey, recoveryKey);
+  } catch {
+    return null;
+  }
+  const { authKey, wrappingKey } = await derivePasswordKeys(login);
+  return { authKey, wrappedKey: await wrap(secret, wrappingKey) };
 }
 
 /** For signing in: send the `authKey`, then pass the `wrappingKey` to `unwrapAccountKey`. */
@@ -95,6 +137,27 @@ function checkPasswordLength(password: string): void {
       `Expected a password of at least ${MIN_PASSWORD_LENGTH} characters`,
     );
   }
+}
+
+/** 160 random bits, in groups of four characters. */
+function createRecoveryCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(RECOVERY_CODE_LENGTH));
+  // Each character is as likely as any other, as 256 is a multiple of the alphabet's 32.
+  const characters = [...bytes]
+    .map((byte) => RECOVERY_ALPHABET.charAt(byte % RECOVERY_ALPHABET.length))
+    .join("");
+  return characters.replace(/.{4}(?=.)/g, "$&-");
+}
+
+/** Forgives how the code was typed. It's random, so it needs none of the stretching a password does. */
+async function deriveRecoveryKey(recoveryCode: string): Promise<CryptoKey> {
+  const characters = recoveryCode
+    .toUpperCase()
+    .replace(/O/g, "0")
+    .replace(/[IL]/g, "1")
+    .replace(/[^0-9A-Z]/g, "");
+  const secret = await importSecret(encode(characters));
+  return deriveWrappingKey(secret, "sync-recovery");
 }
 
 async function wrap(

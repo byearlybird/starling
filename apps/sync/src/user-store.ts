@@ -4,6 +4,7 @@ import type {
   AccountKeys,
   Credentials,
   NewCredentials,
+  PasswordKeys,
   Reset,
   Session,
   User,
@@ -26,6 +27,7 @@ export function openDatabase(path: string): Database {
       email TEXT NOT NULL UNIQUE,
       auth_key_hash TEXT NOT NULL,
       wrapped_key TEXT NOT NULL,
+      recovery_wrapped_key TEXT NOT NULL,
       created_at_ms INTEGER NOT NULL
     ) STRICT
   `);
@@ -59,16 +61,24 @@ export async function createUser(
 
 function insertUser(
   db: Database,
-  { email, wrappedKey }: Omit<NewCredentials, "authKey">,
+  { email, wrappedKey, recoveryWrappedKey }: Omit<NewCredentials, "authKey">,
   authKeyHash: string,
   nowMs: number,
 ): User | null {
   const user: User = { id: randomUUID(), email, createdAtMs: nowMs };
   const { changes } = db
     .query(
-      "INSERT INTO users (id, email, auth_key_hash, wrapped_key, created_at_ms) VALUES (?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING",
+      `INSERT INTO users (id, email, auth_key_hash, wrapped_key, recovery_wrapped_key, created_at_ms)
+       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING`,
     )
-    .run(user.id, user.email, authKeyHash, wrappedKey, user.createdAtMs);
+    .run(
+      user.id,
+      user.email,
+      authKeyHash,
+      wrappedKey,
+      recoveryWrappedKey,
+      user.createdAtMs,
+    );
   return changes === 1 ? user : null;
 }
 
@@ -91,10 +101,12 @@ export function deleteUser(db: Database, userId: string): void {
   db.query("DELETE FROM users WHERE id = ?").run(userId);
 }
 
-export async function findUserByCredentials(
+/** Returns null if the email or key is wrong. */
+export async function startSession(
   db: Database,
   { email, authKey }: Credentials,
-): Promise<Pick<Session, "user" | "wrappedKey"> | null> {
+  nowMs: number,
+): Promise<Session | null> {
   const row = db
     .query<User & { authKeyHash: string; wrappedKey: string }, [string]>(
       `SELECT ${USER_COLUMNS}, auth_key_hash AS authKeyHash, wrapped_key AS wrappedKey FROM users WHERE email = ?`,
@@ -108,7 +120,16 @@ export async function findUserByCredentials(
 
   const { authKeyHash, wrappedKey, ...user } = row;
   const isRightKey = await Bun.password.verify(authKey, authKeyHash);
-  return isRightKey ? { user, wrappedKey } : null;
+  if (!isRightKey) return null;
+
+  // A reset during the slow check above has signed the user out everywhere, so this must not sign
+  // the old password back in. Nothing can run between here and issuing the token.
+  const isUnchanged = db
+    .query("SELECT 1 FROM users WHERE id = ? AND auth_key_hash = ?")
+    .get(user.id, authKeyHash);
+  return isUnchanged
+    ? { user, wrappedKey, ...issueToken(db, user.id, nowMs) }
+    : null;
 }
 
 /** Only the hash is stored, so a leaked database doesn't leak usable tokens. */
@@ -154,15 +175,21 @@ export function createReset(db: Database, userId: string, nowMs: number): Reset 
   return { secret, expiresAtMs };
 }
 
+type ResettingUser = {
+  id: string;
+  email: string;
+  recoveryWrappedKey: string;
+};
+
 /** Returns null if the reset was used or replaced, or has expired. */
 export function findUserByReset(
   db: Database,
   secret: string,
   nowMs: number,
-): Pick<User, "id" | "email"> | null {
+): ResettingUser | null {
   return db
-    .query<Pick<User, "id" | "email">, [string, number]>(
-      `SELECT users.id, users.email
+    .query<ResettingUser, [string, number]>(
+      `SELECT users.id, users.email, users.recovery_wrapped_key AS recoveryWrappedKey
        FROM resets JOIN users ON users.id = resets.user_id
        WHERE resets.secret_hash = ? AND resets.expires_at_ms > ?`,
     )
@@ -175,6 +202,28 @@ function consumeReset(db: Database, secret: string, nowMs: number): boolean {
     .query("DELETE FROM resets WHERE secret_hash = ? AND expires_at_ms > ?")
     .run(hashToken(secret), nowMs);
   return changes === 1;
+}
+
+/** Sets a new password and signs the user out everywhere. Returns false if the reset is invalid. */
+export async function recoverUser(
+  db: Database,
+  secret: string,
+  { authKey, wrappedKey }: PasswordKeys,
+  nowMs: number,
+): Promise<boolean> {
+  // Before the slow hash, so that guesses are cheap to refuse.
+  const user = findUserByReset(db, secret, nowMs);
+  if (!user) return false;
+  const authKeyHash = await Bun.password.hash(authKey);
+
+  return db.transaction(() => {
+    if (!consumeReset(db, secret, nowMs)) return false;
+    db.query(
+      "UPDATE users SET auth_key_hash = ?, wrapped_key = ? WHERE id = ?",
+    ).run(authKeyHash, wrappedKey, user.id);
+    db.query("DELETE FROM tokens WHERE user_id = ?").run(user.id);
+    return true;
+  })();
 }
 
 /**
