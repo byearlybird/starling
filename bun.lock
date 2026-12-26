@@ -27,6 +27,10 @@
         "@orpc/client": "^1.17.4",
         "@orpc/contract": "^1.17.4",
         "@orpc/openapi-client": "^1.17.4",
+        "@phosphor-icons/react": "^2.1.10",
+        "@starlingdb/core": "^0.4.1",
+        "@starlingdb/react": "^0.4.1",
+        "@starlingdb/worker": "^0.4.1",
         "@sync/contract": "workspace:*",
         "@sync/router": "workspace:*",
         "nanostores": "^1.5.5",
@@ -137,6 +141,10 @@
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
     "@starlingdb/core": ["@starlingdb/core@0.4.1", "", {}, "sha512-k4tHUIn0QqVSbojupwwzKp46DQB16jn+s0x2EDVxwJoJBcbH+k2gzzntmNgttBHcCVCvMBaVII2fbWhpqWyoZg=="],
+
+    "@starlingdb/react": ["@starlingdb/react@0.4.1", "", { "peerDependencies": { "@starlingdb/worker": "^0.4.1", "react": "^19" } }, "sha512-dImMuCF/ZCjqrzcH6qDaUeU3kBjo70AYPNqKqL4uAdhtGhW7vFl3j+nxS/UTV2LaF1iWVBg1+YOwjWzIbXfviw=="],
+
+    "@starlingdb/worker": ["@starlingdb/worker@0.4.1", "", { "peerDependencies": { "@starlingdb/core": "^0.4.1" } }, "sha512-CJwWwbJjJwTLWXV5gNFWknp5cnb+RgxUCzbq8eUMtEgIgsQ9bn9Vg5sfVdAQ1PUvWtFpd1YaAD60KZ+KNU7ESQ=="],
 
     "@sync/contract": ["@sync/contract@workspace:libs/contract"],
 

@@ -13,7 +13,7 @@ bun dev                # or `bun start` in production, behind HTTPS
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
 - `apps/sync`: Sync itself, the API and the dashboard
-- `apps/demo`: an example app that signs its users up and in through Sync. With `bun dev` running, start it with `bun dev:demo` and open http://localhost:3001.
+- `apps/demo`: an example todo list that signs its users up and in through Sync, and syncs their todos between devices. With `bun dev` running, start it with `bun dev:demo` and open http://localhost:3001.
 - `libs/contract`: the API contract, imported as `@sync/contract`
 - `libs/router`: the router both apps use, imported as `@sync/router`. See [its README](libs/router/README.md).
 

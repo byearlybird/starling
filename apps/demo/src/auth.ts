@@ -11,7 +11,7 @@ import {
 } from "@sync/contract";
 
 /** Bun fills this in when it bundles the page, and `index.ts` checks that it's set. */
-const SYNC_URL = process.env.BUN_PUBLIC_SYNC_URL!;
+export const SYNC_URL = process.env.BUN_PUBLIC_SYNC_URL!;
 
 /** Kept in localStorage, so a reload stays signed in. */
 const TOKEN_KEY = "token";
@@ -22,13 +22,16 @@ const publicContract = { auth: contract.auth };
 const api: ContractRouterClient<typeof publicContract> = createORPCClient(
   new OpenAPILink(publicContract, {
     url: new URL(API_PATH, SYNC_URL),
-    headers: () => {
-      const token = localStorage.getItem(TOKEN_KEY);
-      return token ? { authorization: `Bearer ${token}` } : {};
-    },
+    headers: readAuthHeaders,
     plugins: [new ResponseValidationPlugin(publicContract)],
   }),
 );
+
+/** Empty if nobody is signed in. */
+export function readAuthHeaders(): Record<string, string> {
+  const token = localStorage.getItem(TOKEN_KEY);
+  return token ? { authorization: `Bearer ${token}` } : {};
+}
 
 export async function signUp(credentials: Credentials): Promise<User> {
   return startSession(await api.auth.signUp(credentials));
