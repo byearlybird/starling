@@ -29,5 +29,14 @@ export default defineRailway(() => {
     },
   });
 
-  return project("sync", { resources: [sync, data] });
+  const demo = service("demo", {
+    source: github("byearlybird/sync", { branch: "main" }),
+    start: "bun run start:demo",
+    healthcheck: "/",
+    env: {
+      BUN_PUBLIC_SYNC_URL: `https://${sync.env.RAILWAY_PUBLIC_DOMAIN}`,
+    },
+  });
+
+  return project("sync", { resources: [sync, data, demo] });
 });

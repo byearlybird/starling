@@ -9,7 +9,9 @@
   ],
   "scripts": {
     "dev": "bun --hot apps/sync/src/index.ts",
+    "dev:demo": "BUN_PUBLIC_SYNC_URL=http://localhost:3000 bun --hot apps/demo/src/index.ts",
     "start": "NODE_ENV=production bun apps/sync/src/index.ts",
+    "start:demo": "NODE_ENV=production bun apps/demo/src/index.ts",
     "build": "bun run --filter @sync/sync build",
     "typecheck": "bun check"
   },

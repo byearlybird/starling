@@ -1,4 +1,7 @@
 {
   "version": "0.0.1",
-  "configurations": [{ "name": "sync", "runtimeExecutable": "bun", "runtimeArgs": ["dev"], "port": 3000 }]
+  "configurations": [
+    { "name": "sync", "runtimeExecutable": "bun", "runtimeArgs": ["dev"], "port": 3000 },
+    { "name": "demo", "runtimeExecutable": "bun", "runtimeArgs": ["dev:demo"], "port": 3001 }
+  ]
 }

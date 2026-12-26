@@ -13,25 +13,29 @@ bun dev                # or `bun start` in production, behind HTTPS
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
 - `apps/sync`: Sync itself, the API and the dashboard
+- `apps/demo`: an example app that signs its users up and in through Sync. With `bun dev` running, start it with `bun dev:demo` and open http://localhost:3001.
 - `libs/contract`: the API contract, imported as `@sync/contract`
 
 Behind a reverse proxy, set `TRUST_PROXY=true` so rate limits apply to each client rather than to the proxy. If the proxy sends `X-Real-IP` instead of `X-Forwarded-For`, set `TRUST_PROXY=x-real-ip`. Leave it off otherwise, or clients can dodge the limits.
 
 ## Deploy to Railway
 
-`.railway/railway.ts` declares the service, its settings and the volume that holds the database. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
+`.railway/railway.ts` declares Sync, the volume that holds its database, and the demo. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
 
 1. Create an empty Railway project just for Sync. Applying **deletes** anything in the project that the file doesn't declare.
 2. Run `railway login`, then `railway link`.
 3. Run `railway config plan` to preview, then `railway config apply`.
-4. Set `ADMIN_PASSWORD` on the service in Railway. It won't start without one.
-5. Generate a domain in the service's networking settings.
+4. Set `ADMIN_PASSWORD` on the `sync` service in Railway. It won't start without one.
+5. Generate a domain for `sync` in its networking settings, then one for `demo`.
+6. Redeploy `demo`, which finds Sync by its domain and won't start without one.
+
+Anyone who signs up in the demo gets a real account in this Sync. To go without the demo, remove it from the file before applying.
 
 ## Auth API
 
 Send and receive JSON, with a `Content-Type: application/json` header on any body. Failures are `{ code, status, message }`, plus oRPC's own `defined` flag: `message` is fit to show, and `code` is for your app to act on, such as `EMAIL_TAKEN`.
 
-`libs/contract` defines every route's path, input, reply and custom error codes as an [oRPC](https://orpc.dev) contract. The server implements it and the dashboard's client is typed from it.
+`libs/contract` defines every route's path, input, reply and custom error codes as an [oRPC](https://orpc.dev) contract. The server implements it, and the dashboard's and the demo's clients are typed from it.
 
 | Request | Body | Returns |
 | --- | --- | --- |
