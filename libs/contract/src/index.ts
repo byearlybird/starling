@@ -59,15 +59,24 @@ const CredentialsSchema = z.object(
 );
 export type Credentials = z.infer<typeof CredentialsSchema>;
 
+/** Everything `createAccountKey` makes for the server. */
+const AccountKeysSchema = z.object({
+  authKey: AuthKeySchema,
+  wrappedKey: WrappedKeySchema,
+});
+export type AccountKeys = z.infer<typeof AccountKeysSchema>;
+
 const NewCredentialsSchema = z.object(
-  {
-    email: EmailSchema,
-    authKey: AuthKeySchema,
-    wrappedKey: WrappedKeySchema,
-  },
+  { email: EmailSchema, ...AccountKeysSchema.shape },
   "Expected a JSON body with an email, an authKey and a wrappedKey",
 );
 export type NewCredentials = z.infer<typeof NewCredentialsSchema>;
+
+/** Lets whoever holds it set the user's password, once. The dashboard makes it into a link. */
+const ResetSchema = z.object({ secret: z.string(), expiresAtMs: z.number() });
+export type Reset = z.infer<typeof ResetSchema>;
+
+const ResetSecretSchema = z.string("Expected a secret");
 
 const SessionSchema = z.object({
   user: UserSchema,
@@ -99,6 +108,19 @@ export const contract = {
       .output(z.object({ user: UserSchema })),
   },
 
+  /** The API behind the page that a reset link opens. An invalid secret is `NOT_FOUND`. */
+  reset: {
+    read: oc
+      .route({ method: "POST", path: "/reset/read" })
+      .input(z.object({ secret: ResetSecretSchema }))
+      .output(z.object({ email: z.string() })),
+    /** Replaces the user with a new one with the same email, and deletes their data. */
+    startOver: oc
+      .route({ method: "POST", path: "/reset/start-over", successStatus: 204 })
+      .input(z.object({ secret: ResetSecretSchema, keys: AccountKeysSchema }))
+      .output(z.void()),
+  },
+
   /** The API behind the dashboard. Everything but the session needs the admin signed in. */
   admin: {
     session: {
@@ -122,6 +144,15 @@ export const contract = {
       list: oc
         .route({ method: "GET", path: "/admin/users" })
         .output(z.object({ users: z.array(UserSchema) })),
+      /** Any reset the user already had stops working. */
+      createReset: oc
+        .route({
+          method: "POST",
+          path: "/admin/users/{id}/reset",
+          successStatus: 201,
+        })
+        .input(z.object({ id: z.string() }))
+        .output(z.object({ reset: ResetSchema })),
       delete: oc
         .route({
           method: "DELETE",

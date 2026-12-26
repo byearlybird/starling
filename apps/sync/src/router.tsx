@@ -2,6 +2,7 @@ import { createRouter, pending, redirect } from "@sync/router";
 import { api } from "./client";
 import { ErrorPage } from "./ErrorPage";
 import { NotFound } from "./NotFound";
+import { readReset, ResetPassword } from "./ResetPassword";
 import { $session } from "./session";
 import { SignIn } from "./SignIn";
 import { UserFile } from "./UserFile";
@@ -14,6 +15,8 @@ export const router = createRouter({
   error: ErrorPage,
 
   routes: (route) => [
+    // For users, so it needs no admin session.
+    route("/reset", { loader: readReset, component: ResetPassword }),
     route("", {
       guard: ({ context }) => {
         if (context.kind === "loading") return pending();

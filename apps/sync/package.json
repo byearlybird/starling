@@ -16,6 +16,7 @@
     "@orpc/server": "^1.17.4",
     "@phosphor-icons/react": "^2.1.10",
     "@starlingdb/core": "^0.4.1",
+    "@sync/account-key": "workspace:*",
     "@sync/contract": "workspace:*",
     "@sync/router": "workspace:*",
     "bun-plugin-tailwind": "^0.1.2",

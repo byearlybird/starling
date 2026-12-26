@@ -12,12 +12,15 @@ import {
   SESSION_DURATION_MS,
 } from "./admin-session";
 import { createApiRoutes } from "./api";
-import type { Collection, Session, User, UserFile } from "@sync/contract";
+import type { Collection, Reset, Session, User, UserFile } from "@sync/contract";
 import {
+  createReset,
   createUser,
+  findUserByReset,
   findUserByToken,
   issueToken,
   openDatabase,
+  RESET_DURATION_MS,
   TOKEN_DURATION_MS,
 } from "./user-store";
 
@@ -378,6 +381,10 @@ test("managing users needs the admin, not a user token", async () => {
     ).status,
   ).toBe(401);
   expect(
+    (await call("POST", `/api/admin/users/${user.id}/reset`, { headers }))
+      .status,
+  ).toBe(401);
+  expect(
     (await call("DELETE", `/api/admin/users/${user.id}`, { headers })).status,
   ).toBe(401);
 });
@@ -411,4 +418,64 @@ test("an admin session ends at its expiry, if altered, or when the password chan
   expect(
     isSessionTokenValid(deriveSessionKey("a new password"), token, 0),
   ).toBe(false);
+});
+
+const newKeys = {
+  authKey: "n".repeat(43),
+  wrappedKey: "x".repeat(80),
+};
+
+async function signInStatus(email: string, authKey: string) {
+  const body = { email, authKey };
+  return (await call("POST", "/api/auth/sign-in", { body })).status;
+}
+
+test("the admin makes a reset link, which works once", async () => {
+  const headers = await signInAsAdmin();
+  const email = "forgot@example.com";
+  const { user, token } = await createSignedInUser(email);
+  const created = await call("POST", `/api/admin/users/${user.id}/reset`, {
+    headers,
+  });
+  const { secret } = ((await created.json()) as { reset: Reset }).reset;
+  const startOver = () =>
+    call("POST", "/api/reset/start-over", { body: { secret, keys: newKeys } });
+
+  const statuses = (await Promise.all([startOver(), startOver()])).map(
+    (response) => response.status,
+  );
+  expect(statuses.sort()).toEqual([204, 404]);
+  expect(
+    (await call("GET", "/api/auth/user", { headers: bearer(token) })).status,
+  ).toBe(401);
+  expect(await signInStatus(email, keysFor(email).authKey)).toBe(401);
+  expect(await signInStatus(email, newKeys.authKey)).toBe(200);
+});
+
+test("starting over deletes the user's data, and gives them a new ID", async () => {
+  const email = "starts.over@example.com";
+  const { user, token } = await createSignedInUser(email);
+  await createDevice(token, "notes").sync();
+  const { secret } = createReset(db, user.id, Date.now());
+
+  await call("POST", "/api/reset/start-over", {
+    body: { secret, keys: newKeys },
+  });
+
+  expect(readdirSync(filesDir)).not.toContain(user.id);
+  expect(findUserByToken(db, token, Date.now())).toBeNull();
+  const signIn = await call("POST", "/api/auth/sign-in", {
+    body: { email, authKey: newKeys.authKey },
+  });
+  expect(((await signIn.json()) as Session).user.id).not.toBe(user.id);
+});
+
+test("a reset link expires, and stops working when another is made", async () => {
+  const { user } = await createSignedInUser("links@example.com");
+  const first = createReset(db, user.id, 0);
+  expect(findUserByReset(db, first.secret, RESET_DURATION_MS - 1)).not.toBeNull();
+  expect(findUserByReset(db, first.secret, RESET_DURATION_MS)).toBeNull();
+
+  createReset(db, user.id, 0);
+  expect(findUserByReset(db, first.secret, 1)).toBeNull();
 });

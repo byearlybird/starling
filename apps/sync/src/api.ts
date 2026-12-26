@@ -9,6 +9,7 @@ import { auth } from "./auth-routes";
 import { API_PATH } from "@sync/contract";
 import { createSyncRoute } from "./database-routes";
 import type { Context } from "./orpc";
+import { reset } from "./reset-routes";
 import {
   createRateLimiter,
   readClientKey,
@@ -50,6 +51,12 @@ const adminHandler = new OpenAPIHandler(
     plugins: [new ResponseHeadersPlugin()],
     clientInterceptors: [onError(explainError)],
   },
+);
+
+/** Only for the page that Sync itself serves, so other origins aren't allowed. */
+const resetHandler = new OpenAPIHandler(
+  { reset },
+  { clientInterceptors: [onError(explainError)] },
 );
 
 /** Routes for `Bun.serve`. */
@@ -96,6 +103,7 @@ export function createApiRoutes({
   return {
     [`${API_PATH}/*`]: notFound,
     [`${API_PATH}/auth/*`]: serveWith(authHandler),
+    [`${API_PATH}/reset/*`]: serveWith(resetHandler),
     [`${API_PATH}/admin/*`]: serveWith(adminHandler),
     [`${API_PATH}/databases/:name/sync`]: createSyncRoute({ db, filesDir }),
   };

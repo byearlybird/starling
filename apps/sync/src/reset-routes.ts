@@ -1,0 +1,28 @@
+import { ORPCError } from "@orpc/server";
+import { os } from "./orpc";
+import { deleteUserFiles } from "./user-files";
+import { findUserByReset, replaceUser } from "./user-store";
+
+export const reset = os.reset.router({
+  read: os.reset.read.handler(({ input, context: { db } }) => {
+    const user = findUserByReset(db, input.secret, Date.now());
+    if (!user) throw invalidReset();
+    return { email: user.email };
+  }),
+
+  startOver: os.reset.startOver.handler(
+    async ({ input, context: { db, filesDir } }) => {
+      const { secret, keys } = input;
+      const oldUserId = await replaceUser(db, secret, keys, Date.now());
+      if (!oldUserId) throw invalidReset();
+      // After their tokens are revoked, so a sync can't bring the files back.
+      deleteUserFiles(filesDir, oldUserId);
+    },
+  ),
+});
+
+function invalidReset() {
+  return new ORPCError("NOT_FOUND", {
+    message: "This link has expired or was already used. Ask for a new one.",
+  });
+}

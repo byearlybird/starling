@@ -68,12 +68,11 @@ export function Login() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        {isNewUser && (
-          <FieldDescription>
-            At least {MIN_PASSWORD_LENGTH} characters. Your todos can’t be read
-            without it, and nobody can recover it for you.
-          </FieldDescription>
-        )}
+        <FieldDescription>
+          {isNewUser
+            ? `At least ${MIN_PASSWORD_LENGTH} characters`
+            : "Forgot it? Ask whoever runs this app for a reset link."}
+        </FieldDescription>
       </Field>
       {error && <Message tone="danger">{error}</Message>}
       <Button type="submit" disabled={isPending}>

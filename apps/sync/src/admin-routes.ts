@@ -8,7 +8,7 @@ import {
 } from "./admin-session";
 import { os, rateLimited, type Context } from "./orpc";
 import { deleteUserFiles, listUserFiles, readUserFile } from "./user-files";
-import { deleteUser, findUser, listUsers } from "./user-store";
+import { createReset, deleteUser, findUser, listUsers } from "./user-store";
 
 const SESSION_COOKIE = "admin_session";
 
@@ -50,6 +50,11 @@ export const admin = os.admin.router({
     list: os.admin.users.list.handler(({ context }) => ({
       users: listUsers(context.db),
     })),
+
+    createReset: os.admin.users.createReset.handler(({ input, context }) => {
+      const user = requireUser(context, input.id);
+      return { reset: createReset(context.db, user.id, Date.now()) };
+    }),
 
     delete: os.admin.users.delete.handler(({ input, context }) => {
       const user = requireUser(context, input.id);

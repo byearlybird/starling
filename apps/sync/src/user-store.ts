@@ -1,8 +1,16 @@
 import { Database } from "bun:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import type { Credentials, NewCredentials, Session, User } from "@sync/contract";
+import type {
+  AccountKeys,
+  Credentials,
+  NewCredentials,
+  Reset,
+  Session,
+  User,
+} from "@sync/contract";
 
 export const TOKEN_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+export const RESET_DURATION_MS = 60 * 60 * 1000;
 
 const USER_COLUMNS =
   "users.id, users.email, users.created_at_ms AS createdAtMs";
@@ -28,6 +36,13 @@ export function openDatabase(path: string): Database {
       expires_at_ms INTEGER NOT NULL
     ) STRICT
   `);
+  db.run(`
+    CREATE TABLE IF NOT EXISTS resets (
+      user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+      secret_hash TEXT NOT NULL UNIQUE,
+      expires_at_ms INTEGER NOT NULL
+    ) STRICT
+  `);
   db.run("CREATE INDEX IF NOT EXISTS tokens_user_id ON tokens (user_id)");
   return db;
 }
@@ -35,11 +50,20 @@ export function openDatabase(path: string): Database {
 /** Returns null if the email is taken. */
 export async function createUser(
   db: Database,
-  { email, authKey, wrappedKey }: NewCredentials,
+  credentials: NewCredentials,
   nowMs: number,
 ): Promise<User | null> {
+  const authKeyHash = await Bun.password.hash(credentials.authKey);
+  return insertUser(db, credentials, authKeyHash, nowMs);
+}
+
+function insertUser(
+  db: Database,
+  { email, wrappedKey }: Omit<NewCredentials, "authKey">,
+  authKeyHash: string,
+  nowMs: number,
+): User | null {
   const user: User = { id: randomUUID(), email, createdAtMs: nowMs };
-  const authKeyHash = await Bun.password.hash(authKey);
   const { changes } = db
     .query(
       "INSERT INTO users (id, email, auth_key_hash, wrapped_key, created_at_ms) VALUES (?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING",
@@ -62,7 +86,7 @@ export function findUser(db: Database, userId: string): User | null {
     .get(userId);
 }
 
-/** Also revokes the user's tokens. */
+/** Also revokes the user's tokens and any reset. */
 export function deleteUser(db: Database, userId: string): void {
   db.query("DELETE FROM users WHERE id = ?").run(userId);
 }
@@ -118,6 +142,63 @@ export function findUserByToken(
 
 export function revokeToken(db: Database, token: string): void {
   db.query("DELETE FROM tokens WHERE token_hash = ?").run(hashToken(token));
+}
+
+/** Replaces any reset the user already had. Like a token, only its hash is stored. */
+export function createReset(db: Database, userId: string, nowMs: number): Reset {
+  const secret = randomBytes(32).toString("base64url");
+  const expiresAtMs = nowMs + RESET_DURATION_MS;
+  db.query(
+    "REPLACE INTO resets (user_id, secret_hash, expires_at_ms) VALUES (?, ?, ?)",
+  ).run(userId, hashToken(secret), expiresAtMs);
+  return { secret, expiresAtMs };
+}
+
+/** Returns null if the reset was used or replaced, or has expired. */
+export function findUserByReset(
+  db: Database,
+  secret: string,
+  nowMs: number,
+): Pick<User, "id" | "email"> | null {
+  return db
+    .query<Pick<User, "id" | "email">, [string, number]>(
+      `SELECT users.id, users.email
+       FROM resets JOIN users ON users.id = resets.user_id
+       WHERE resets.secret_hash = ? AND resets.expires_at_ms > ?`,
+    )
+    .get(hashToken(secret), nowMs);
+}
+
+/** Returns false if the reset is invalid, such as when another request has just used it. */
+function consumeReset(db: Database, secret: string, nowMs: number): boolean {
+  const { changes } = db
+    .query("DELETE FROM resets WHERE secret_hash = ? AND expires_at_ms > ?")
+    .run(hashToken(secret), nowMs);
+  return changes === 1;
+}
+
+/**
+ * Replaces the user with a new one with the same email, and returns the old one's ID. The new ID
+ * keeps what the old key encrypted, on their devices too, out of the new databases. Returns null if
+ * the reset is invalid.
+ */
+export async function replaceUser(
+  db: Database,
+  secret: string,
+  keys: AccountKeys,
+  nowMs: number,
+): Promise<string | null> {
+  // Before the slow hash, so that guesses are cheap to refuse.
+  const user = findUserByReset(db, secret, nowMs);
+  if (!user) return null;
+  const authKeyHash = await Bun.password.hash(keys.authKey);
+
+  return db.transaction(() => {
+    if (!consumeReset(db, secret, nowMs)) return null;
+    deleteUser(db, user.id);
+    insertUser(db, { email: user.email, ...keys }, authKeyHash, nowMs);
+    return user.id;
+  })();
 }
 
 function hashToken(token: string): string {

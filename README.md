@@ -70,7 +70,9 @@ const fieldKey = await deriveFieldKey(accountKey, "my-app");
 
 Your app chooses which fields to encrypt, and encrypts them before it stores them in StarlingDB. **Sync, and the admin in its dashboard, can read every field you don't.** Record IDs, field names, and when things sync are always visible. The demo encrypts each todo's title, in `apps/demo/src/encryption.ts`.
 
-A forgotten password can't be reset, and nobody can recover what it protected.
+### Forgotten passwords
+
+In the dashboard, **Reset password** makes a link to send to the user. It works once, within an hour. On the page it opens, they set a new password and start over: that deletes their synced data, in every app, and gives them a new user ID. **Nobody can recover data for a user who has forgotten their password.**
 
 ## Sync API
 
