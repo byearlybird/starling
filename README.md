@@ -10,7 +10,17 @@ bun dev                # or `bun start` in production, behind HTTPS
 
 `bun test` runs the tests and `bun check` type checks. Data lives in `data/sync.sqlite`.
 
-Behind a reverse proxy, set `TRUST_PROXY=true` so rate limits apply to each client rather than to the proxy. Leave it off otherwise, or clients can dodge the limits.
+Behind a reverse proxy, set `TRUST_PROXY=true` so rate limits apply to each client rather than to the proxy. If the proxy sends `X-Real-IP` instead of `X-Forwarded-For`, set `TRUST_PROXY=x-real-ip`. Leave it off otherwise, or clients can dodge the limits.
+
+## Deploy to Railway
+
+`.railway/railway.ts` declares the service, its settings and the volume that holds the database. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
+
+1. Create an empty Railway project just for Sync. Applying **deletes** anything in the project that the file doesn't declare.
+2. Run `railway login`, then `railway link`.
+3. Run `railway config plan` to preview, then `railway config apply`.
+4. Set `ADMIN_PASSWORD` on the service in Railway. It won't start without one.
+5. Generate a domain in the service's networking settings.
 
 ## Auth API
 

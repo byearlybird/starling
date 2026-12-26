@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { createRateLimiter, rateLimited, toClientKey } from "./rate-limit";
+import {
+  createRateLimiter,
+  rateLimited,
+  toClientKey,
+  type TrustProxy,
+} from "./rate-limit";
 
 test("each client gets its own allowance until the window resets", () => {
   const takeSlot = createRateLimiter({ maxRequests: 2, windowMs: 1000 });
@@ -20,8 +25,8 @@ test("IPv6 clients are grouped by /64, and IPv4 ones aren't grouped", () => {
 });
 
 async function statusesFor(
-  trustProxy: boolean,
-  forwardedFor: string[],
+  trustProxy: TrustProxy,
+  headersPerRequest: Record<string, string>[],
 ): Promise<number[]> {
   const handler = rateLimited(
     { maxRequests: 1, windowMs: 60_000, trustProxy },
@@ -29,22 +34,48 @@ async function statusesFor(
   );
   const connection = { requestIP: () => ({ address: "10.0.0.1" }) };
   const statuses: number[] = [];
-  for (const value of forwardedFor) {
-    const req = new Request("http://localhost", {
-      headers: { "x-forwarded-for": value },
-    });
+  for (const headers of headersPerRequest) {
+    const req = new Request("http://localhost", { headers });
     statuses.push((await handler(req, connection)).status);
   }
   return statuses;
 }
 
-test("without a proxy, X-Forwarded-For can't be used to dodge the limit", async () => {
-  expect(await statusesFor(false, ["1.1.1.1", "2.2.2.2"])).toEqual([200, 429]);
+test("without a proxy, headers can't be used to dodge the limit", async () => {
+  expect(
+    await statusesFor(false, [
+      { "x-forwarded-for": "1.1.1.1", "x-real-ip": "1.1.1.1" },
+      { "x-forwarded-for": "2.2.2.2", "x-real-ip": "2.2.2.2" },
+    ]),
+  ).toEqual([200, 429]);
 });
 
 test("behind a proxy, clients are told apart by the address it appended", async () => {
-  expect(await statusesFor(true, ["1.1.1.1", "2.2.2.2"])).toEqual([200, 200]);
   expect(
-    await statusesFor(true, ["6.6.6.6, 1.1.1.1", "7.7.7.7, 1.1.1.1"]),
+    await statusesFor(true, [
+      { "x-forwarded-for": "1.1.1.1" },
+      { "x-forwarded-for": "2.2.2.2" },
+    ]),
+  ).toEqual([200, 200]);
+  expect(
+    await statusesFor(true, [
+      { "x-forwarded-for": "6.6.6.6, 1.1.1.1", "x-real-ip": "6.6.6.6" },
+      { "x-forwarded-for": "7.7.7.7, 1.1.1.1", "x-real-ip": "7.7.7.7" },
+    ]),
+  ).toEqual([200, 429]);
+});
+
+test("behind a proxy that sets X-Real-IP, only that header counts", async () => {
+  expect(
+    await statusesFor("x-real-ip", [
+      { "x-real-ip": "1.1.1.1" },
+      { "x-real-ip": "2.2.2.2" },
+    ]),
+  ).toEqual([200, 200]);
+  expect(
+    await statusesFor("x-real-ip", [
+      { "x-real-ip": "1.1.1.1", "x-forwarded-for": "6.6.6.6" },
+      { "x-real-ip": "1.1.1.1", "x-forwarded-for": "7.7.7.7" },
+    ]),
   ).toEqual([200, 429]);
 });

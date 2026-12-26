@@ -9,7 +9,7 @@ import {
 } from "./admin-session";
 import { CREDENTIALS_ERROR, parseCredentials } from "./credentials";
 import { errorResponse, readJson } from "./http";
-import { rateLimited } from "./rate-limit";
+import { rateLimited, type TrustProxy } from "./rate-limit";
 import { createUser, deleteUser, listUsers, type User } from "./user-store";
 
 const SESSION_COOKIE = "admin_session";
@@ -22,8 +22,7 @@ export type AdminRoutesOptions = {
   adminPassword: string;
   /** Browsers drop Secure cookies on plain HTTP, so this is off in development. */
   secureCookie: boolean;
-  /** See `rateLimited`. */
-  trustProxy: boolean;
+  trustProxy: TrustProxy;
 };
 
 /** The API behind the dashboard. Everything but the session needs the admin signed in. */

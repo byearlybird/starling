@@ -5,15 +5,21 @@ type ConnectionInfo = {
   requestIP(req: Request): { address: string } | null;
 };
 
+/**
+ * How to find the client's address when a reverse proxy sits in front, since
+ * connections then all come from the proxy.
+ *
+ * - `false`: there is no proxy. Any header is whatever the client claims, and
+ *   trusting it would let them dodge the limit.
+ * - `true`: the proxy appends the address to X-Forwarded-For.
+ * - `"x-real-ip"`: the proxy sets X-Real-IP, as Railway's does.
+ */
+export type TrustProxy = boolean | "x-real-ip";
+
 type RateLimitOptions = {
   maxRequests: number;
   windowMs: number;
-  /**
-   * Whether a reverse proxy sits in front. If so, connections all come from
-   * the proxy and the client is in X-Forwarded-For. If not, that header is
-   * whatever the client claims, and trusting it would let them dodge the limit.
-   */
-  trustProxy: boolean;
+  trustProxy: TrustProxy;
 };
 
 /** Counts live in memory: a restart clears them, and each process has its own. */
@@ -65,14 +71,21 @@ export function createRateLimiter({
 function readClientKey(
   req: Request,
   server: ConnectionInfo,
-  trustProxy: boolean,
+  trustProxy: TrustProxy,
 ): string {
-  // The proxy appends the address it saw, so only the last entry is trustworthy.
-  const forwardedAddress = trustProxy
-    ? req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim()
-    : undefined;
-  const address = forwardedAddress || server.requestIP(req)?.address;
+  const address =
+    readProxiedAddress(req, trustProxy) || server.requestIP(req)?.address;
   return address ? toClientKey(address) : "unknown";
+}
+
+function readProxiedAddress(
+  req: Request,
+  trustProxy: TrustProxy,
+): string | undefined {
+  if (!trustProxy) return undefined;
+  if (trustProxy === "x-real-ip") return req.headers.get("x-real-ip")?.trim();
+  // The proxy appends the address it saw, so only the last entry is trustworthy.
+  return req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
 }
 
 /** Groups IPv6 by /64, since one customer usually gets that whole range to pick addresses from. */

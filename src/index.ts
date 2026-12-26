@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { createAdminRoutes } from "./admin-routes";
 import { createAuthRoutes } from "./auth-routes";
 import index from "./index.html";
+import type { TrustProxy } from "./rate-limit";
 import { openDatabase } from "./user-store";
 
 const DATA_DIR = "data";
@@ -48,10 +49,13 @@ function readAdminPassword(): string {
   return password;
 }
 
-function readTrustProxy(): boolean {
+function readTrustProxy(): TrustProxy {
   const value = process.env.TRUST_PROXY || "false";
+  if (value === "x-real-ip") return value;
   if (value !== "true" && value !== "false") {
-    throw new Error(`TRUST_PROXY must be "true" or "false", not "${value}"`);
+    throw new Error(
+      `TRUST_PROXY must be "true", "false" or "x-real-ip", not "${value}"`,
+    );
   }
   return value === "true";
 }

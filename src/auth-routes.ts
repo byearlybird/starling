@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { CREDENTIALS_ERROR, parseCredentials } from "./credentials";
 import { errorResponse, readJson } from "./http";
-import { rateLimited } from "./rate-limit";
+import { rateLimited, type TrustProxy } from "./rate-limit";
 import {
   createUser,
   findUserByCredentials,
@@ -12,8 +12,7 @@ import {
 
 type AuthRoutesOptions = {
   db: Database;
-  /** See `rateLimited`. */
-  trustProxy: boolean;
+  trustProxy: TrustProxy;
 };
 
 /** The public API that apps call to sign their users up and in. */
