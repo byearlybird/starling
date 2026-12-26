@@ -202,18 +202,9 @@ test("too many attempts are refused, invalid ones included, until a stated time"
   }
 });
 
-test("the admin creates a user and deletes them, revoking their tokens", async () => {
+test("the admin deletes a user, revoking their tokens", async () => {
   const headers = await signInAsAdmin();
-  const credentials = { email: "managed@example.com", password: "password1" };
-  const created = await call("POST", "/api/admin/users", {
-    headers,
-    body: credentials,
-  });
-  expect(created.status).toBe(201);
-  const { user } = (await created.json()) as { user: User };
-
-  const signIn = await call("POST", "/api/auth/sign-in", { body: credentials });
-  const { token } = (await signIn.json()) as Session;
+  const { user, token } = await createSignedInUser("managed@example.com");
   expect(
     (await call("DELETE", `/api/admin/users/${user.id}`, { headers })).status,
   ).toBe(204);
@@ -383,9 +374,6 @@ test("managing users needs the admin, not a user token", async () => {
         headers,
       })
     ).status,
-  ).toBe(401);
-  expect(
-    (await call("POST", "/api/admin/users", { headers, body: {} })).status,
   ).toBe(401);
   expect(
     (await call("DELETE", `/api/admin/users/${user.id}`, { headers })).status,

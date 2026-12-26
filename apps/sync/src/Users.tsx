@@ -7,11 +7,7 @@ import {
   DialogPopup,
   DialogTitle,
   DialogTrigger,
-  Field,
-  FieldDescription,
-  FieldLabel,
   EmptyState,
-  Input,
   ListRow,
   ListRowContent,
   ListRowDetail,
@@ -21,8 +17,8 @@ import {
   ScrollAreaViewport,
 } from "@byearlybird/ui";
 import { UsersIcon } from "@phosphor-icons/react";
-import { MIN_USER_PASSWORD_LENGTH, type User } from "@sync/contract";
-import { useState, type FormEvent } from "react";
+import type { User } from "@sync/contract";
+import { useState } from "react";
 import { api } from "./client";
 import { signOut } from "./session-actions";
 import { useAction } from "./use-action";
@@ -53,7 +49,6 @@ export function Users({
             <Button intent="ghost" onClick={handleSignOut}>
               Sign out
             </Button>
-            <AddUserDialog onAdded={handleChange} />
           </header>
 
           {error && <Message tone="danger">{error}</Message>}
@@ -61,7 +56,7 @@ export function Users({
             <EmptyState
               icon={UsersIcon}
               title="No users yet"
-              detail="Add one here, or have your app sign them up."
+              detail="They show up here once your app signs them up."
             />
           )}
           <ul>
@@ -84,76 +79,6 @@ export function Users({
         </main>
       </ScrollAreaViewport>
     </ScrollArea>
-  );
-}
-
-function AddUserDialog({ onAdded }: { onAdded: () => void }) {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger render={<Button />}>Add user</DialogTrigger>
-      <DialogPopup>
-        <DialogTitle>Add user</DialogTitle>
-        <AddUserForm
-          onAdded={() => {
-            setIsOpen(false);
-            onAdded();
-          }}
-        />
-      </DialogPopup>
-    </Dialog>
-  );
-}
-
-/** Kept apart from its dialog, which unmounts it on close and so clears the fields. */
-function AddUserForm({ onAdded }: { onAdded: () => void }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const { error, isPending, run } = useAction();
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    void run(async () => {
-      await api.admin.users.create({ email, password });
-      onAdded();
-    });
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-5">
-      <Field>
-        <FieldLabel>Email</FieldLabel>
-        <Input
-          type="email"
-          autoComplete="off"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-      </Field>
-      <Field>
-        <FieldLabel>Password</FieldLabel>
-        <Input
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={MIN_USER_PASSWORD_LENGTH}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        <FieldDescription>
-          At least {MIN_USER_PASSWORD_LENGTH} characters
-        </FieldDescription>
-      </Field>
-      {error && <Message tone="danger">{error}</Message>}
-      <DialogActions>
-        <DialogCancel />
-        <Button type="submit" disabled={isPending}>
-          Add user
-        </Button>
-      </DialogActions>
-    </form>
   );
 }
 

@@ -75,16 +75,14 @@ const SessionSchema = z.object({
 });
 export type Session = z.infer<typeof SessionSchema>;
 
-const EMAIL_TAKEN = {
-  EMAIL_TAKEN: { status: 409, message: "That email is already in use" },
-};
-
 export const contract = {
   /** The public API that apps call to sign their users up and in. */
   auth: {
     signUp: oc
       .route({ method: "POST", path: "/auth/sign-up", successStatus: 201 })
-      .errors(EMAIL_TAKEN)
+      .errors({
+        EMAIL_TAKEN: { status: 409, message: "That email is already in use" },
+      })
       .input(NewCredentialsSchema)
       .output(SessionSchema),
     signIn: oc
@@ -122,11 +120,6 @@ export const contract = {
       list: oc
         .route({ method: "GET", path: "/admin/users" })
         .output(z.object({ users: z.array(UserSchema) })),
-      create: oc
-        .route({ method: "POST", path: "/admin/users", successStatus: 201 })
-        .errors(EMAIL_TAKEN)
-        .input(NewCredentialsSchema)
-        .output(z.object({ user: UserSchema })),
       delete: oc
         .route({
           method: "DELETE",
