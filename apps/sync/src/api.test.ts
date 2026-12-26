@@ -5,6 +5,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { AllowedOrigins } from "./allowed-origins";
 import {
   createSessionToken,
   deriveSessionKey,
@@ -35,7 +36,7 @@ afterAll(() => {
 });
 
 /** Each server counts rate limits afresh. */
-function startServer() {
+function startServer(allowedOrigins: AllowedOrigins = "*") {
   return Bun.serve({
     port: 0,
     routes: createApiRoutes({
@@ -44,6 +45,7 @@ function startServer() {
       adminPassword,
       secureCookie: true,
       trustProxy: "none",
+      allowedOrigins,
     }),
   });
 }
@@ -282,6 +284,32 @@ test("a sync can be called from another origin, refusals included", async () => 
   );
   const refusal = await call("POST", path, { body: {} });
   expect(refusal.headers.get("access-control-allow-origin")).toBe("*");
+});
+
+test("only allowed origins can call the auth and sync APIs, once they're listed", async () => {
+  const allowed = "https://app.example.com";
+  const restricted = startServer([allowed, "http://localhost:3001"]);
+  try {
+    for (const [method, path] of [
+      ["OPTIONS", "/api/auth/sign-in"],
+      ["GET", "/api/auth/user"],
+      ["OPTIONS", "/api/databases/notes/sync"],
+      ["POST", "/api/databases/notes/sync"],
+    ] as const) {
+      const allowedOriginFor = async (origin: string) => {
+        const response = await call(method, path, {
+          headers: { origin },
+          baseUrl: restricted.url,
+        });
+        expect(response.headers.get("vary")).toContain("Origin");
+        return response.headers.get("access-control-allow-origin");
+      };
+      expect(await allowedOriginFor(allowed)).toBe(allowed);
+      expect(await allowedOriginFor("https://elsewhere.example")).toBeNull();
+    }
+  } finally {
+    restricted.stop(true);
+  }
 });
 
 test("the admin lists a user's files, which are deleted with the user", async () => {

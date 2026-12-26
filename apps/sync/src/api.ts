@@ -3,6 +3,7 @@ import type { Database } from "bun:sqlite";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { CORSPlugin, ResponseHeadersPlugin } from "@orpc/server/plugins";
+import type { AllowedOrigins } from "./allowed-origins";
 import { admin } from "./admin-routes";
 import { deriveSessionKey } from "./admin-session";
 import { auth } from "./auth-routes";
@@ -24,25 +25,8 @@ type ApiOptions = {
   adminPassword: string;
   secureCookie: boolean;
   trustProxy: TrustProxy;
+  allowedOrigins: AllowedOrigins;
 };
-
-const authHandler = new OpenAPIHandler(
-  { auth },
-  {
-    plugins: [
-      // Any origin is safe here: these routes ignore cookies, so another site
-      // can't act as a user without already holding their token.
-      new CORSPlugin({
-        origin: "*",
-        allowMethods: ["GET", "POST"],
-        allowHeaders: ["Authorization", "Content-Type"],
-        exposeHeaders: ["Retry-After"],
-      }),
-      new ResponseHeadersPlugin(),
-    ],
-    clientInterceptors: [onError(explainError)],
-  },
-);
 
 /** Apart from auth's, as these routes trust a cookie and so must not allow other origins. */
 const adminHandler = new OpenAPIHandler(
@@ -66,6 +50,7 @@ export function createApiRoutes({
   adminPassword,
   secureCookie,
   trustProxy,
+  allowedOrigins,
 }: ApiOptions) {
   const shared = {
     db,
@@ -102,11 +87,35 @@ export function createApiRoutes({
 
   return {
     [`${API_PATH}/*`]: notFound,
-    [`${API_PATH}/auth/*`]: serveWith(authHandler),
+    [`${API_PATH}/auth/*`]: serveWith(createAuthHandler(allowedOrigins)),
     [`${API_PATH}/reset/*`]: serveWith(resetHandler),
     [`${API_PATH}/admin/*`]: serveWith(adminHandler),
-    [`${API_PATH}/databases/:name/sync`]: createSyncRoute({ db, filesDir }),
+    [`${API_PATH}/databases/:name/sync`]: createSyncRoute({
+      db,
+      filesDir,
+      allowedOrigins,
+    }),
   };
+}
+
+function createAuthHandler(allowedOrigins: AllowedOrigins) {
+  return new OpenAPIHandler(
+    { auth },
+    {
+      plugins: [
+        // Even "*" is safe here: these routes ignore cookies, so another site
+        // can't act as a user without already holding their token.
+        new CORSPlugin({
+          origin: allowedOrigins,
+          allowMethods: ["GET", "POST"],
+          allowHeaders: ["Authorization", "Content-Type"],
+          exposeHeaders: ["Retry-After"],
+        }),
+        new ResponseHeadersPlugin(),
+      ],
+      clientInterceptors: [onError(explainError)],
+    },
+  );
 }
 
 /** Shaped like oRPC's own errors, so every failure reads the same. */

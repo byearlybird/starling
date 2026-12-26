@@ -22,6 +22,8 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
 
 Behind a reverse proxy, set `TRUST_PROXY=true` so rate limits apply to each client rather than to the proxy. If the proxy sends `X-Real-IP` instead of `X-Forwarded-For`, set `TRUST_PROXY=x-real-ip`. Leave it off otherwise, or clients can dodge the limits.
 
+Any website can use the auth and sync APIs by default. To allow only your own, set `ALLOWED_ORIGINS` to a comma-separated list, such as `https://app.example.com,http://localhost:3001`. Browsers enforce this, so it doesn't stop scripts or native apps. The admin API never allows other origins.
+
 ## Deploy to Railway
 
 `.railway/railway.ts` declares Sync, the volume that holds its data, and the demo. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
