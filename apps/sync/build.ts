@@ -1,26 +1,23 @@
 import tailwind from "bun-plugin-tailwind";
-import { rm } from "node:fs/promises";
-import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const outdir = path.join(process.cwd(), "dist");
-await rm(outdir, { recursive: true, force: true });
+const outfile = "dist/sync";
 
-const entrypoints = [...new Bun.Glob("src/**/*.html").scanSync()];
-
-const result = await Bun.build({
-  entrypoints,
-  outdir,
+await Bun.build({
+  entrypoints: [
+    "src/index.ts",
+    // StarlingDB reads this from beside its own code at startup, which the bundler can't see.
+    fileURLToPath(import.meta.resolve("@starlingdb/core/starlingdb_bg.wasm")),
+  ],
   plugins: [tailwind],
   minify: true,
-  target: "browser",
-  sourcemap: "linked",
+  loader: { ".wasm": "file" },
+  // Bun adds a hash by default, and StarlingDB looks for the original name.
+  naming: { asset: "[name].[ext]" },
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
+  compile: { outfile },
 });
 
-for (const output of result.outputs) {
-  console.log(
-    ` ${path.relative(process.cwd(), output.path)}  ${(output.size / 1024).toFixed(1)} KB`,
-  );
-}
+console.log(`Built ${outfile}`);

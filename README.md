@@ -10,6 +10,8 @@ bun dev                # or `bun start` in production, behind HTTPS
 
 `bun test` runs the tests and `bun check` type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`.
 
+`bun run build` compiles Sync and its dashboard into a single executable, `apps/sync/dist/sync`, for the current platform. It reads the same settings from the environment or a `.env` in the directory you run it from, and keeps `data/` there too.
+
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
 - `apps/sync`: Sync itself, the API and the dashboard
