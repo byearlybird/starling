@@ -12,7 +12,7 @@ import {
   SESSION_DURATION_MS,
 } from "./admin-session";
 import { createApiRoutes } from "./api";
-import type { Session, User, UserFile } from "@sync/contract";
+import type { Collection, Session, User, UserFile } from "@sync/contract";
 import {
   createUser,
   findUserByToken,
@@ -310,6 +310,49 @@ test("the admin lists a user's files, which are deleted with the user", async ()
   expect(readdirSync(filesDir)).not.toContain(user.id);
 });
 
+test("the admin reads what a user's file holds, up to 100 records a collection", async () => {
+  const headers = await signInAsAdmin();
+  const { user, token } = await createSignedInUser("contents@example.com");
+  const device = createDevice(token, "notes");
+  for (let i = 0; i < 101; i++) {
+    device.add(`n${String(i).padStart(3, "0")}`, `note ${i}`);
+  }
+  await device.sync();
+
+  const response = await call(
+    "GET",
+    `/api/admin/users/${user.id}/files/notes.starling`,
+    { headers },
+  );
+  const { collections } = (await response.json()) as {
+    collections: Collection[];
+  };
+  expect(collections).toHaveLength(1);
+  expect(collections[0]).toMatchObject({ name: "notes", recordCount: 101 });
+  expect(collections[0]?.records).toHaveLength(100);
+  expect(collections[0]?.records[0]).toEqual({
+    id: "n000",
+    values: { text: "note 0" },
+  });
+});
+
+test("reading a file that isn't the user's finds nothing, and creates nothing", async () => {
+  const headers = await signInAsAdmin();
+  const owner = await createSignedInUser("owner@example.com");
+  const other = await createSignedInUser("other@example.com");
+  await createDevice(owner.token, "notes").sync();
+  await createDevice(other.token, "work").sync();
+
+  const names = ["notes.starling", `..%2F${owner.user.id}%2Fnotes.starling`];
+  for (const name of names) {
+    const path = `/api/admin/users/${other.user.id}/files/${name}`;
+    expect((await call("GET", path, { headers })).status).toBe(404);
+  }
+  expect(readdirSync(path.join(filesDir, other.user.id))).toEqual([
+    "work.starling",
+  ]);
+});
+
 test("an ID that isn't a user's never reaches the file system", async () => {
   const headers = await signInAsAdmin();
   const { token } = await createSignedInUser("bystander@example.com");
@@ -333,6 +376,13 @@ test("managing users needs the admin, not a user token", async () => {
   expect((await call("GET", "/api/admin/users", { headers })).status).toBe(401);
   expect(
     (await call("GET", `/api/admin/users/${user.id}/files`, { headers })).status,
+  ).toBe(401);
+  expect(
+    (
+      await call("GET", `/api/admin/users/${user.id}/files/notes.starling`, {
+        headers,
+      })
+    ).status,
   ).toBe(401);
   expect(
     (await call("POST", "/api/admin/users", { headers, body: {} })).status,

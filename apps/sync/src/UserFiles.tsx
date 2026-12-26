@@ -37,7 +37,14 @@ export function UserFiles({
             {files.map((file) => (
               <ListRow key={file.name} render={<li />}>
                 <ListRowContent className="select-text">
-                  <ListRowTitle>{file.name}</ListRowTitle>
+                  <ListRowTitle>
+                    <a
+                      href={`/users/${user.id}/files/${file.name}`}
+                      className="underline"
+                    >
+                      {file.name}
+                    </a>
+                  </ListRowTitle>
                   <ListRowDetail className="text-label">
                     {formatSize(file.sizeBytes)}, changed{" "}
                     {new Date(file.modifiedAtMs).toLocaleString()}

@@ -7,7 +7,7 @@ import {
   SESSION_DURATION_MS,
 } from "./admin-session";
 import { os, rateLimited, type Context } from "./orpc";
-import { deleteUserFiles, listUserFiles } from "./user-files";
+import { deleteUserFiles, listUserFiles, readUserFile } from "./user-files";
 import { createUser, deleteUser, findUser, listUsers } from "./user-store";
 
 const SESSION_COOKIE = "admin_session";
@@ -69,6 +69,15 @@ export const admin = os.admin.router({
     files: os.admin.users.files.handler(({ input, context }) => {
       const user = requireUser(context, input.id);
       return { user, files: listUserFiles(context.filesDir, user.id) };
+    }),
+
+    file: os.admin.users.file.handler(({ input, context }) => {
+      const user = requireUser(context, input.id);
+      const collections = readUserFile(context.filesDir, user.id, input.name);
+      if (!collections) {
+        throw new ORPCError("NOT_FOUND", { message: "No such file" });
+      }
+      return { user, name: input.name, collections };
     }),
   }),
 });

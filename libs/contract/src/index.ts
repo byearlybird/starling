@@ -21,6 +21,16 @@ const UserFileSchema = z.object({
 });
 export type UserFile = z.infer<typeof UserFileSchema>;
 
+/** One of a database's collections, with only its first records, in order of their IDs. */
+const CollectionSchema = z.object({
+  name: z.string(),
+  recordCount: z.number(),
+  records: z.array(
+    z.object({ id: z.string(), values: z.record(z.string(), z.unknown()) }),
+  ),
+});
+export type Collection = z.infer<typeof CollectionSchema>;
+
 const INVALID_EMAIL = "Expected an email address";
 const INVALID_USER_PASSWORD = `Expected a password of at least ${MIN_USER_PASSWORD_LENGTH} characters`;
 
@@ -129,6 +139,16 @@ export const contract = {
         .route({ method: "GET", path: "/admin/users/{id}/files" })
         .input(z.object({ id: z.string() }))
         .output(z.object({ user: UserSchema, files: z.array(UserFileSchema) })),
+      file: oc
+        .route({ method: "GET", path: "/admin/users/{id}/files/{name}" })
+        .input(z.object({ id: z.string(), name: z.string() }))
+        .output(
+          z.object({
+            user: UserSchema,
+            name: z.string(),
+            collections: z.array(CollectionSchema),
+          }),
+        ),
     },
   },
 };
