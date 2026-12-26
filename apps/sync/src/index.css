@@ -1,2 +1,10 @@
 @import "@fontsource-variable/karla";
 @import "@byearlybird/ui/theme.css";
+
+/* Teal, to stay clear of the red that marks a destructive action. */
+@theme {
+  --color-accent: light-dark(#0f766e, #5eead4);
+  --color-accent-hover: light-dark(#115e59, #99f6e4);
+  --color-accent-border: light-dark(#b5e3dc, #1f4a45);
+  --color-accent-fill: light-dark(#0d9488, var(--color-accent));
+}

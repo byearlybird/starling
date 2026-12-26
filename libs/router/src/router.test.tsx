@@ -108,6 +108,27 @@ test("nests a page in its layouts, each with its own data", async () => {
   stop();
 });
 
+test("gives a layout the params of the page inside it", () => {
+  const router = createRouter({
+    ...fallbacks,
+    routes: (route) => [
+      route("", {
+        component: ({ params }: { params: { id?: string } }) => (
+          <p>{params.id ?? "none"}</p>
+        ),
+        children: (route) => [route("/", {}), route("/users/:id", {})],
+      }),
+    ],
+  });
+  const stop = router.$view.listen(() => {});
+  const html = () => renderToStaticMarkup(<router.Routes />);
+
+  expect(html()).toBe("<p>none</p>");
+  router.push("/users/:id", { id: "a" });
+  expect(html()).toBe("<p>a</p>");
+  stop();
+});
+
 test("runs only the loaders whose params or search changed", async () => {
   const { router, calls, $session, stop } = createTeamsApp();
   const push = async (

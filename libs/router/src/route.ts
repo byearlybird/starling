@@ -56,7 +56,10 @@ export type RouteOptions<
     context: Context;
     signal: AbortSignal;
   }) => Data | Promise<Data>;
-  /** With `children`, it's their layout, and receives the current one as a prop. */
+  /**
+   * With `children`, it's their layout, and receives the current one as a prop. `params` then also
+   * holds the current page's own, which a layout can declare as optional: `{ id?: string }`.
+   */
   component?: ComponentType<{
     params: PathParams<Path>;
     search: Search;

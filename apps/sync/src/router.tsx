@@ -5,9 +5,8 @@ import { NotFound } from "./NotFound";
 import { readReset, ResetPassword } from "./ResetPassword";
 import { $session } from "./session";
 import { SignIn } from "./SignIn";
-import { UserFile } from "./UserFile";
-import { UserFiles } from "./UserFiles";
-import { Users } from "./Users";
+import { loadUserPage, UserPage } from "./UserPage";
+import { NoUserOpen, UsersLayout } from "./UsersLayout";
 
 export const router = createRouter({
   context: $session,
@@ -35,18 +34,22 @@ export const router = createRouter({
             if (context.kind === "signed-out") return redirect("/sign-in");
           },
           children: (route) => [
-            route("/", {
+            route("", {
               loader: async () => (await api.admin.users.list()).users,
-              component: Users,
-            }),
-            route("/users/:id", {
-              loader: ({ params }) => api.admin.users.files({ id: params.id }),
-              component: UserFiles,
-            }),
-            route("/users/:id/files/:name", {
-              search: ({ collection }) => ({ collection }),
-              loader: ({ params }) => api.admin.users.file(params),
-              component: UserFile,
+              component: UsersLayout,
+              children: (route) => [
+                route("/", { component: NoUserOpen }),
+                route("/users/:id", {
+                  search: ({ collection }) => ({ collection }),
+                  loader: ({ params }) => loadUserPage(params),
+                  component: UserPage,
+                }),
+                route("/users/:id/files/:name", {
+                  search: ({ collection }) => ({ collection }),
+                  loader: ({ params }) => loadUserPage(params),
+                  component: UserPage,
+                }),
+              ],
             }),
           ],
         }),
