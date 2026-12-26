@@ -3,9 +3,15 @@ import type { ContractRouterClient } from "@orpc/contract";
 import { ResponseValidationPlugin } from "@orpc/contract/plugins";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
 import {
+  deriveFieldKey,
+  derivePasswordKeys,
+  unwrapAccountKey,
+  type Login,
+  type NewAccount,
+} from "@sync/account-key";
+import {
   API_PATH,
   contract,
-  type Credentials,
   type Session,
   type User,
 } from "@sync/contract";
@@ -13,8 +19,9 @@ import {
 /** Bun fills this in when it bundles the page, and `index.ts` checks that it's set. */
 export const SYNC_URL = process.env.BUN_PUBLIC_SYNC_URL!;
 
-/** Kept in localStorage, so a reload stays signed in. */
+// Kept in localStorage, so a reload stays signed in and can still decrypt.
 const TOKEN_KEY = "token";
+const FIELD_KEY_KEY = "field-key";
 
 /** Just the public API: the admin's is closed to other origins. */
 const publicContract = { auth: contract.auth };
@@ -33,17 +40,32 @@ export function readAuthHeaders(): Record<string, string> {
   return token ? { authorization: `Bearer ${token}` } : {};
 }
 
-export async function signUp(credentials: Credentials): Promise<User> {
-  return startSession(await api.auth.signUp(credentials));
+/** Encrypts the signed-in user's private fields, as `encryption.ts` takes it. */
+export function readFieldKey(): string {
+  const fieldKey = localStorage.getItem(FIELD_KEY_KEY);
+  if (!fieldKey) throw new Error("Read the field key with nobody signed in");
+  return fieldKey;
 }
 
-export async function signIn(credentials: Credentials): Promise<User> {
-  return startSession(await api.auth.signIn(credentials));
+export async function signUp(
+  email: string,
+  { keys, accountKey }: NewAccount,
+): Promise<User> {
+  return startSession(await api.auth.signUp({ email, ...keys }), accountKey);
+}
+
+export async function signIn(login: Login): Promise<User> {
+  const { authKey, wrappingKey } = await derivePasswordKeys(login);
+  const session = await api.auth.signIn({ email: login.email, authKey });
+  const accountKey = await unwrapAccountKey(session.wrappedKey, wrappingKey);
+  return startSession(session, accountKey);
 }
 
 /** Returns null if nobody is signed in, or their token has expired or been revoked. */
 export async function readCurrentUser(): Promise<User | null> {
-  if (!localStorage.getItem(TOKEN_KEY)) return null;
+  const canResume =
+    localStorage.getItem(TOKEN_KEY) && localStorage.getItem(FIELD_KEY_KEY);
+  if (!canResume) return null;
   try {
     const { user } = await api.auth.user();
     return user;
@@ -51,14 +73,14 @@ export async function readCurrentUser(): Promise<User | null> {
     if (!(error instanceof ORPCError) || error.code !== "UNAUTHORIZED") {
       throw error;
     }
-    localStorage.removeItem(TOKEN_KEY);
+    endSession();
     return null;
   }
 }
 
 export async function signOut(): Promise<void> {
   await api.auth.signOut();
-  localStorage.removeItem(TOKEN_KEY);
+  endSession();
 }
 
 export function logAndDescribeError(error: unknown): string {
@@ -78,7 +100,17 @@ export function logUnexpectedError(error: unknown): void {
   if (!(error instanceof ORPCError)) console.error(error);
 }
 
-function startSession({ user, token }: Session): User {
+async function startSession(
+  { user, token }: Session,
+  accountKey: CryptoKey,
+): Promise<User> {
+  const fieldKey = await deriveFieldKey(accountKey, "demo");
+  localStorage.setItem(FIELD_KEY_KEY, fieldKey.toBase64());
   localStorage.setItem(TOKEN_KEY, token);
   return user;
+}
+
+function endSession(): void {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(FIELD_KEY_KEY);
 }

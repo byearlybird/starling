@@ -6,7 +6,7 @@ import {
   Input,
   Message,
 } from "@byearlybird/ui";
-import { MIN_USER_PASSWORD_LENGTH } from "@sync/contract";
+import { createAccountKey, MIN_PASSWORD_LENGTH } from "@sync/account-key";
 import { useState, type FormEvent } from "react";
 import { logAndDescribeError } from "./auth";
 import { signIn, signUp } from "./session";
@@ -23,10 +23,14 @@ export function Login() {
     setIsPending(true);
     setError(null);
     try {
-      const submit = isNewUser ? signUp : signIn;
-      await submit({ email, password });
+      if (isNewUser) {
+        await signUp(email, await createAccountKey({ email, password }));
+      } else {
+        await signIn({ email, password });
+      }
     } catch (error) {
       setError(logAndDescribeError(error));
+    } finally {
       setIsPending(false);
     }
   }
@@ -60,13 +64,14 @@ export function Login() {
           type="password"
           autoComplete={isNewUser ? "new-password" : "current-password"}
           required
-          minLength={isNewUser ? MIN_USER_PASSWORD_LENGTH : undefined}
+          minLength={isNewUser ? MIN_PASSWORD_LENGTH : undefined}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
         {isNewUser && (
           <FieldDescription>
-            At least {MIN_USER_PASSWORD_LENGTH} characters
+            At least {MIN_PASSWORD_LENGTH} characters. Your todos can’t be read
+            without it, and nobody can recover it for you.
           </FieldDescription>
         )}
       </Field>

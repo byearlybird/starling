@@ -1,4 +1,5 @@
-import type { Credentials, User } from "@sync/contract";
+import type { Login, NewAccount } from "@sync/account-key";
+import type { User } from "@sync/contract";
 import { atom } from "nanostores";
 import * as auth from "./auth";
 
@@ -21,12 +22,15 @@ export async function readSession(): Promise<void> {
   }
 }
 
-export async function signUp(credentials: Credentials): Promise<void> {
-  $session.set({ kind: "signed-in", user: await auth.signUp(credentials) });
+export async function signUp(
+  email: string,
+  account: NewAccount,
+): Promise<void> {
+  $session.set({ kind: "signed-in", user: await auth.signUp(email, account) });
 }
 
-export async function signIn(credentials: Credentials): Promise<void> {
-  $session.set({ kind: "signed-in", user: await auth.signIn(credentials) });
+export async function signIn(login: Login): Promise<void> {
+  $session.set({ kind: "signed-in", user: await auth.signIn(login) });
 }
 
 export async function signOut(): Promise<void> {

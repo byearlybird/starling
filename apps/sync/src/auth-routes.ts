@@ -15,19 +15,20 @@ export const auth = os.auth.router({
     .handler(async ({ input, context: { db }, errors }) => {
       const user = await createUser(db, input, Date.now());
       if (!user) throw errors.EMAIL_TAKEN();
-      return { user, ...issueToken(db, user.id, Date.now()) };
+      const { wrappedKey } = input;
+      return { user, wrappedKey, ...issueToken(db, user.id, Date.now()) };
     }),
 
   signIn: os.auth.signIn
     .use(rateLimited("signIn"))
     .handler(async ({ input, context: { db } }) => {
-      const user = await findUserByCredentials(db, input);
-      if (!user) {
+      const found = await findUserByCredentials(db, input);
+      if (!found) {
         throw new ORPCError("UNAUTHORIZED", {
           message: "Wrong email or password",
         });
       }
-      return { user, ...issueToken(db, user.id, Date.now()) };
+      return { ...found, ...issueToken(db, found.user.id, Date.now()) };
     }),
 
   signOut: os.auth.signOut.handler(({ context: { db, reqHeaders } }) => {

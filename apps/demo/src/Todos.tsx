@@ -14,7 +14,7 @@ import { useStore } from "@nanostores/react";
 import { ListChecksIcon } from "@phosphor-icons/react";
 import type { User } from "@sync/contract";
 import { useState, type FormEvent } from "react";
-import { logAndDescribeError } from "./auth";
+import { logAndDescribeError, readFieldKey } from "./auth";
 import { useDatabase, useQuery, useSyncStatus } from "./database-client";
 import { $session, signOut } from "./session";
 
@@ -28,8 +28,10 @@ export function Todos() {
 }
 
 function TodoList({ user }: { user: User }) {
+  // Read once, as signing out clears it while this page is still up.
+  const [fieldKey] = useState(readFieldKey);
   const db = useDatabase(["todos", user.id]);
-  const todos = useQuery(["todos", user.id], "all");
+  const todos = useQuery(["todos", user.id], "all", fieldKey);
   const syncStatus = useSyncStatus(["todos", user.id]);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -63,7 +65,7 @@ function TodoList({ user }: { user: User }) {
             </Button>
           </header>
 
-          <AddTodoForm onAdd={(title) => run(() => db.mutate.add(title))} />
+          <AddTodoForm onAdd={(title) => run(() => db.mutate.add(title, fieldKey))} />
           {error && <Message tone="danger">{error}</Message>}
           {todos.data?.length === 0 && (
             <EmptyState

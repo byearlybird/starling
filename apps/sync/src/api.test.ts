@@ -71,18 +71,28 @@ function bearer(token: string) {
   return { authorization: `Bearer ${token}` };
 }
 
+/** The server only stores and compares these, so any of the right length will do. */
+function keysFor(email: string) {
+  return {
+    email,
+    authKey: "a".repeat(43),
+    wrappedKey: "w".repeat(80),
+  };
+}
+
 test("a user signs up, signs in elsewhere, and signs out of one session", async () => {
   const signUp = await call("POST", "/api/auth/sign-up", {
-    body: { email: "Ada@Example.com", password: "password1" },
+    body: keysFor("Ada@Example.com"),
   });
   expect(signUp.status).toBe(201);
   const first = (await signUp.json()) as Session;
   expect(first.user.email).toBe("ada@example.com");
 
   const signIn = await call("POST", "/api/auth/sign-in", {
-    body: { email: "ada@example.com", password: "password1" },
+    body: keysFor("ada@example.com"),
   });
   const second = (await signIn.json()) as Session;
+  expect(second.wrappedKey).toBe(keysFor("").wrappedKey);
 
   expect(
     (await call("POST", "/api/auth/sign-out", { headers: bearer(first.token) }))
@@ -102,50 +112,42 @@ test("a user signs up, signs in elsewhere, and signs out of one session", async 
 test("sign-up rejects a taken email and invalid credentials", async () => {
   await createUser(
     db,
-    { email: "taken@example.com", password: "password1" },
+    keysFor("taken@example.com"),
     0,
   );
   const statusFor = async (body: unknown) =>
     (await call("POST", "/api/auth/sign-up", { body })).status;
 
   expect(
-    await statusFor({ email: "TAKEN@example.com", password: "password1" }),
+    await statusFor(keysFor("TAKEN@example.com")),
   ).toBe(409);
-  expect(await statusFor({ email: "nope", password: "password1" })).toBe(400);
-  expect(await statusFor({ email: "new@example.com", password: "short" })).toBe(
-    400,
-  );
+  expect(await statusFor(keysFor("nope"))).toBe(400);
+  const { wrappedKey, ...withoutWrappedKey } = keysFor("new@example.com");
+  expect(await statusFor(withoutWrappedKey)).toBe(400);
   expect(await statusFor(null)).toBe(400);
 });
 
 test("a wrong password and an unknown email look the same", async () => {
   await createUser(
     db,
-    { email: "known@example.com", password: "password1" },
+    keysFor("known@example.com"),
     0,
   );
   const wrongPassword = await call("POST", "/api/auth/sign-in", {
-    body: { email: "known@example.com", password: "password2" },
+    body: { email: "known@example.com", authKey: "b".repeat(43) },
   });
   const unknownEmail = await call("POST", "/api/auth/sign-in", {
-    body: { email: "unknown@example.com", password: "password1" },
+    body: keysFor("unknown@example.com"),
   });
   expect(wrongPassword.status).toBe(401);
   expect(unknownEmail.status).toBe(401);
   expect(await wrongPassword.json()).toEqual(await unknownEmail.json());
 });
 
-test("a password shorter than today's minimum can still sign in", async () => {
-  const credentials = { email: "early@example.com", password: "short" };
-  await createUser(db, credentials, 0);
-  const signIn = await call("POST", "/api/auth/sign-in", { body: credentials });
-  expect(signIn.status).toBe(200);
-});
-
 test("a user token expires", async () => {
   const user = await createUser(
     db,
-    { email: "expiring@example.com", password: "password1" },
+    keysFor("expiring@example.com"),
     0,
   );
   if (!user) throw new Error("expected a new user");
@@ -172,16 +174,16 @@ test("the admin API can't be called from another origin", async () => {
   }
 });
 
-test("a refusal says why, in a message fit to show", async () => {
+test("a refusal says why, such as an app sending the password itself", async () => {
   const refusal = async (path: string, body: unknown) =>
     (await call("POST", path, { body })).json();
 
   expect(
-    await refusal("/api/auth/sign-up", { email: "nope", password: "short" }),
+    await refusal("/api/auth/sign-up", { email: "nope", authKey: "a raw password", wrappedKey: "" }),
   ).toMatchObject({
     code: "BAD_REQUEST",
     message:
-      "Expected an email address; Expected a password of at least 8 characters",
+      "Expected an email address; Expected an authKey from @sync/account-key, never the password itself; Expected a wrappedKey from @sync/account-key",
   });
   expect(await refusal("/api/nope", {})).toMatchObject({ code: "NOT_FOUND" });
 });
@@ -218,7 +220,7 @@ test("the admin deletes a user, revoking their tokens", async () => {
 });
 
 async function createSignedInUser(email: string) {
-  const user = await createUser(db, { email, password: "password1" }, 0);
+  const user = await createUser(db, keysFor(email), 0);
   if (!user) throw new Error("expected a new user");
   return { user, token: issueToken(db, user.id, Date.now()).token };
 }
@@ -358,7 +360,7 @@ test("an ID that isn't a user's never reaches the file system", async () => {
 test("managing users needs the admin, not a user token", async () => {
   const user = await createUser(
     db,
-    { email: "plain@example.com", password: "password1" },
+    keysFor("plain@example.com"),
     Date.now(),
   );
   if (!user) throw new Error("expected a new user");

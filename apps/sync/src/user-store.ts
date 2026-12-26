@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import type { Credentials, Session, User } from "@sync/contract";
+import type { Credentials, NewCredentials, Session, User } from "@sync/contract";
 
 export const TOKEN_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -16,7 +16,8 @@ export function openDatabase(path: string): Database {
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       email TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL,
+      auth_key_hash TEXT NOT NULL,
+      wrapped_key TEXT NOT NULL,
       created_at_ms INTEGER NOT NULL
     ) STRICT
   `);
@@ -34,16 +35,16 @@ export function openDatabase(path: string): Database {
 /** Returns null if the email is taken. */
 export async function createUser(
   db: Database,
-  { email, password }: Credentials,
+  { email, authKey, wrappedKey }: NewCredentials,
   nowMs: number,
 ): Promise<User | null> {
   const user: User = { id: randomUUID(), email, createdAtMs: nowMs };
-  const passwordHash = await Bun.password.hash(password);
+  const authKeyHash = await Bun.password.hash(authKey);
   const { changes } = db
     .query(
-      "INSERT INTO users (id, email, password_hash, created_at_ms) VALUES (?, ?, ?, ?) ON CONFLICT (email) DO NOTHING",
+      "INSERT INTO users (id, email, auth_key_hash, wrapped_key, created_at_ms) VALUES (?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING",
     )
-    .run(user.id, user.email, passwordHash, user.createdAtMs);
+    .run(user.id, user.email, authKeyHash, wrappedKey, user.createdAtMs);
   return changes === 1 ? user : null;
 }
 
@@ -68,21 +69,22 @@ export function deleteUser(db: Database, userId: string): void {
 
 export async function findUserByCredentials(
   db: Database,
-  { email, password }: Credentials,
-): Promise<User | null> {
+  { email, authKey }: Credentials,
+): Promise<Pick<Session, "user" | "wrappedKey"> | null> {
   const row = db
-    .query<User & { passwordHash: string }, [string]>(
-      `SELECT ${USER_COLUMNS}, password_hash AS passwordHash FROM users WHERE email = ?`,
+    .query<User & { authKeyHash: string; wrappedKey: string }, [string]>(
+      `SELECT ${USER_COLUMNS}, auth_key_hash AS authKeyHash, wrapped_key AS wrappedKey FROM users WHERE email = ?`,
     )
     .get(email);
   if (!row) {
     // Take as long as a wrong password would, so timing doesn't reveal which emails exist.
-    await Bun.password.hash(password);
+    await Bun.password.hash(authKey);
     return null;
   }
 
-  const { passwordHash, ...user } = row;
-  return (await Bun.password.verify(password, passwordHash)) ? user : null;
+  const { authKeyHash, wrappedKey, ...user } = row;
+  const isRightKey = await Bun.password.verify(authKey, authKeyHash);
+  return isRightKey ? { user, wrappedKey } : null;
 }
 
 /** Only the hash is stored, so a leaked database doesn't leak usable tokens. */
@@ -90,7 +92,7 @@ export function issueToken(
   db: Database,
   userId: string,
   nowMs: number,
-): Omit<Session, "user"> {
+): Pick<Session, "token" | "expiresAtMs"> {
   db.query("DELETE FROM tokens WHERE expires_at_ms <= ?").run(nowMs);
 
   const token = randomBytes(32).toString("base64url");

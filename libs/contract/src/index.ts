@@ -4,8 +4,6 @@ import * as z from "zod/mini";
 /** Every path below is under this one. */
 export const API_PATH = "/api";
 
-export const MIN_USER_PASSWORD_LENGTH = 8;
-
 const UserSchema = z.object({
   id: z.string(),
   email: z.string(),
@@ -32,7 +30,9 @@ const CollectionSchema = z.object({
 export type Collection = z.infer<typeof CollectionSchema>;
 
 const INVALID_EMAIL = "Expected an email address";
-const INVALID_USER_PASSWORD = `Expected a password of at least ${MIN_USER_PASSWORD_LENGTH} characters`;
+const INVALID_AUTH_KEY =
+  "Expected an authKey from @sync/account-key, never the password itself";
+const INVALID_WRAPPED_KEY = "Expected a wrappedKey from @sync/account-key";
 
 // Lowercased, so one address can't hold two accounts.
 const EmailSchema = z
@@ -43,33 +43,35 @@ const EmailSchema = z
     z.regex(/^[^\s@]+@[^\s@]+$/, INVALID_EMAIL),
   );
 
-const EXPECTED_CREDENTIALS =
-  "Expected a JSON body with an email and a password";
+/** 32 bytes as base64url. Exact, so an app that sends the password itself is refused. */
+const AuthKeySchema = z
+  .string(INVALID_AUTH_KEY)
+  .check(z.regex(/^[A-Za-z0-9_-]{43}$/, INVALID_AUTH_KEY));
 
-/** Any password may be tried, so raising the minimum length can't lock out existing users. */
+/** 60 bytes as base64url: an IV, then the encrypted account key and its tag. */
+const WrappedKeySchema = z
+  .string(INVALID_WRAPPED_KEY)
+  .check(z.regex(/^[A-Za-z0-9_-]{80}$/, INVALID_WRAPPED_KEY));
+
 const CredentialsSchema = z.object(
-  {
-    email: EmailSchema,
-    password: z
-      .string("Expected a password")
-      .check(z.minLength(1, "Expected a password")),
-  },
-  EXPECTED_CREDENTIALS,
+  { email: EmailSchema, authKey: AuthKeySchema },
+  "Expected a JSON body with an email and an authKey",
 );
 export type Credentials = z.infer<typeof CredentialsSchema>;
 
 const NewCredentialsSchema = z.object(
   {
     email: EmailSchema,
-    password: z
-      .string(INVALID_USER_PASSWORD)
-      .check(z.minLength(MIN_USER_PASSWORD_LENGTH, INVALID_USER_PASSWORD)),
+    authKey: AuthKeySchema,
+    wrappedKey: WrappedKeySchema,
   },
-  EXPECTED_CREDENTIALS,
+  "Expected a JSON body with an email, an authKey and a wrappedKey",
 );
+export type NewCredentials = z.infer<typeof NewCredentialsSchema>;
 
 const SessionSchema = z.object({
   user: UserSchema,
+  wrappedKey: WrappedKeySchema,
   token: z.string(),
   expiresAtMs: z.number(),
 });
