@@ -1,0 +1,4 @@
+{
+  "version": "0.0.1",
+  "configurations": [{ "name": "sync", "runtimeExecutable": "bun", "runtimeArgs": ["dev"], "port": 3000 }]
+}

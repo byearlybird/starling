@@ -1,0 +1,28 @@
+# Sync
+
+A backend-as-a-service in a box. So far: user accounts and tokens for your apps, and a dashboard to manage them.
+
+```bash
+bun install
+cp .env.example .env   # then set ADMIN_PASSWORD
+bun dev                # or `bun start` in production, behind HTTPS
+```
+
+`bun test` runs the tests and `bun check` type checks. Data lives in `data/sync.sqlite`.
+
+Behind a reverse proxy, set `TRUST_PROXY=true` so rate limits apply to each client rather than to the proxy. Leave it off otherwise, or clients can dodge the limits.
+
+## Auth API
+
+Send and receive JSON. Failures are `{ "error": string }`.
+
+| Request | Body | Returns |
+| --- | --- | --- |
+| `POST /api/auth/sign-up` | `{ email, password }` | `{ user, token, expiresAtMs }` |
+| `POST /api/auth/sign-in` | `{ email, password }` | `{ user, token, expiresAtMs }` |
+| `GET /api/auth/user` | | `{ user }` |
+| `POST /api/auth/sign-out` | | nothing; revokes the token |
+
+Sign-up allows 20 requests an hour per IP address, and sign-in 20 a minute. Past that they return 429 with a `Retry-After` header in seconds.
+
+The last two need `Authorization: Bearer <token>`. To authenticate a request in your own backend, forward its token to `GET /api/auth/user`.
