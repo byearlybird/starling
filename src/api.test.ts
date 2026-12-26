@@ -1,49 +1,50 @@
 import { afterAll, expect, test } from "bun:test";
-import { createAdminRoutes, type UserList } from "./admin-routes";
 import {
   createSessionToken,
   deriveSessionKey,
   isSessionTokenValid,
   SESSION_DURATION_MS,
 } from "./admin-session";
-import { createAuthRoutes } from "./auth-routes";
+import { createApiRoutes } from "./api";
+import type { Session, User } from "./contract";
 import {
   createUser,
   findUserByToken,
   issueToken,
   openDatabase,
   TOKEN_DURATION_MS,
-  type IssuedToken,
-  type User,
 } from "./user-store";
-
-type Session = { user: User } & IssuedToken;
 
 const adminPassword = "correct horse battery";
 const db = openDatabase(":memory:");
-const server = Bun.serve({
-  port: 0,
-  routes: {
-    ...createAuthRoutes({ db, trustProxy: false }),
-    ...createAdminRoutes({
+const server = startServer();
+afterAll(() => server.stop(true));
+
+/** Each server counts rate limits afresh. */
+function startServer() {
+  return Bun.serve({
+    port: 0,
+    routes: createApiRoutes({
       db,
       adminPassword,
       secureCookie: true,
       trustProxy: false,
     }),
-  },
-  fetch: () => new Response(null, { status: 404 }),
-});
-afterAll(() => server.stop(true));
+  });
+}
 
 function call(
   method: string,
   path: string,
-  options: { body?: unknown; headers?: Record<string, string> } = {},
+  options: {
+    body?: unknown;
+    headers?: Record<string, string>;
+    baseUrl?: URL;
+  } = {},
 ) {
-  return fetch(new URL(path, server.url), {
+  return fetch(new URL(path, options.baseUrl ?? server.url), {
     method,
-    headers: options.headers,
+    headers: { "content-type": "application/json", ...options.headers },
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
 }
@@ -145,6 +146,44 @@ test("the auth API can be called from another origin", async () => {
   expect(failure.headers.get("access-control-allow-origin")).toBe("*");
 });
 
+test("the admin API can't be called from another origin", async () => {
+  const headers = { origin: "https://elsewhere.example" };
+  for (const method of ["OPTIONS", "GET"]) {
+    const response = await call(method, "/api/admin/session", { headers });
+    expect(response.headers.get("access-control-allow-origin")).toBeNull();
+  }
+});
+
+test("a refusal says why, in a message fit to show", async () => {
+  const refusal = async (path: string, body: unknown) =>
+    (await call("POST", path, { body })).json();
+
+  expect(
+    await refusal("/api/auth/sign-in", { email: "nope", password: "short" }),
+  ).toMatchObject({
+    code: "BAD_REQUEST",
+    message:
+      "Expected an email address; Expected a password of at least 8 characters",
+  });
+  expect(await refusal("/api/nope", {})).toMatchObject({ code: "NOT_FOUND" });
+});
+
+test("too many attempts are refused, invalid ones included, until a stated time", async () => {
+  const limited = startServer();
+  try {
+    const attempt = () =>
+      call("POST", "/api/auth/sign-in", { body: {}, baseUrl: limited.url });
+    for (let i = 0; i < 20; i++) expect((await attempt()).status).toBe(400);
+
+    const refused = await attempt();
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(refused.headers.get("access-control-allow-origin")).toBe("*");
+  } finally {
+    limited.stop(true);
+  }
+});
+
 test("the admin creates a user and deletes them, revoking their tokens", async () => {
   const headers = await signInAsAdmin();
   const credentials = { email: "managed@example.com", password: "password1" };
@@ -165,7 +204,7 @@ test("the admin creates a user and deletes them, revoking their tokens", async (
   ).toBe(401);
 
   const list = await call("GET", "/api/admin/users", { headers });
-  const { users } = (await list.json()) as UserList;
+  const { users } = (await list.json()) as { users: User[] };
   expect(users).not.toContainEqual(user);
 });
 

@@ -1,7 +1,5 @@
-import type { Database } from "bun:sqlite";
-import { CREDENTIALS_ERROR, parseCredentials } from "./credentials";
-import { errorResponse, readJson } from "./http";
-import { rateLimited, type TrustProxy } from "./rate-limit";
+import { ORPCError } from "@orpc/server";
+import { os, rateLimited } from "./orpc";
 import {
   createUser,
   findUserByCredentials,
@@ -10,105 +8,49 @@ import {
   revokeToken,
 } from "./user-store";
 
-type AuthRoutesOptions = {
-  db: Database;
-  trustProxy: TrustProxy;
-};
+export const auth = os.auth.router({
+  signUp: os.auth.signUp
+    .use(rateLimited("signUp"))
+    .handler(async ({ input, context: { db }, errors }) => {
+      const user = await createUser(db, input, Date.now());
+      if (!user) throw errors.EMAIL_TAKEN();
+      return { user, ...issueToken(db, user.id, Date.now()) };
+    }),
 
-/** The public API that apps call to sign their users up and in. */
-export function createAuthRoutes({ db, trustProxy }: AuthRoutesOptions) {
-  return {
-    "/api/auth/sign-up": {
-      OPTIONS: preflight,
-      POST: withCors(
-        rateLimited(
-          { maxRequests: 20, windowMs: 60 * 60 * 1000, trustProxy },
-          async (req) => {
-            const credentials = parseCredentials(await readJson(req));
-            if (!credentials) return errorResponse(400, CREDENTIALS_ERROR);
+  signIn: os.auth.signIn
+    .use(rateLimited("signIn"))
+    .handler(async ({ input, context: { db } }) => {
+      const user = await findUserByCredentials(db, input);
+      if (!user) {
+        throw new ORPCError("UNAUTHORIZED", {
+          message: "Wrong email or password",
+        });
+      }
+      return { user, ...issueToken(db, user.id, Date.now()) };
+    }),
 
-            const user = await createUser(db, credentials, Date.now());
-            if (!user)
-              return errorResponse(409, "That email is already in use");
-            return Response.json(
-              { user, ...issueToken(db, user.id, Date.now()) },
-              { status: 201 },
-            );
-          },
-        ),
-      ),
-    },
+  signOut: os.auth.signOut.handler(({ context: { db, reqHeaders } }) => {
+    const token = readBearerToken(reqHeaders);
+    if (!token) {
+      throw new ORPCError("UNAUTHORIZED", {
+        message: "Expected an Authorization: Bearer header",
+      });
+    }
+    revokeToken(db, token);
+  }),
 
-    "/api/auth/sign-in": {
-      OPTIONS: preflight,
-      POST: withCors(
-        rateLimited(
-          { maxRequests: 20, windowMs: 60 * 1000, trustProxy },
-          async (req) => {
-            const credentials = parseCredentials(await readJson(req));
-            if (!credentials) return errorResponse(400, CREDENTIALS_ERROR);
+  user: os.auth.user.handler(({ context: { db, reqHeaders } }) => {
+    const token = readBearerToken(reqHeaders);
+    const user = token && findUserByToken(db, token, Date.now());
+    if (!user) {
+      throw new ORPCError("UNAUTHORIZED", {
+        message: "Missing, expired or revoked token",
+      });
+    }
+    return { user };
+  }),
+});
 
-            const user = await findUserByCredentials(db, credentials);
-            if (!user) return errorResponse(401, "Wrong email or password");
-            return Response.json({
-              user,
-              ...issueToken(db, user.id, Date.now()),
-            });
-          },
-        ),
-      ),
-    },
-
-    "/api/auth/sign-out": {
-      OPTIONS: preflight,
-      POST: withCors((req: Request) => {
-        const token = readBearerToken(req);
-        if (!token)
-          return errorResponse(401, "Expected an Authorization: Bearer header");
-        revokeToken(db, token);
-        return new Response(null, { status: 204 });
-      }),
-    },
-
-    "/api/auth/user": {
-      OPTIONS: preflight,
-      GET: withCors((req: Request) => {
-        const token = readBearerToken(req);
-        const user = token && findUserByToken(db, token, Date.now());
-        if (!user)
-          return errorResponse(401, "Missing, expired or revoked token");
-        return Response.json({ user });
-      }),
-    },
-  };
-}
-
-function readBearerToken(req: Request): string | null {
-  return (
-    req.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1] ?? null
-  );
-}
-
-// Any origin is safe here: these routes ignore cookies, so another site can't
-// act as a user without already holding their token.
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type",
-  "Access-Control-Expose-Headers": "Retry-After",
-};
-
-function preflight(): Response {
-  return new Response(null, { status: 204, headers: CORS_HEADERS });
-}
-
-function withCors<Args extends unknown[]>(
-  handler: (...args: Args) => Response | Promise<Response>,
-) {
-  return async (...args: Args): Promise<Response> => {
-    const response = await handler(...args);
-    for (const [name, value] of Object.entries(CORS_HEADERS))
-      response.headers.set(name, value);
-    return response;
-  };
+function readBearerToken(headers: Headers): string | null {
+  return headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1] ?? null;
 }

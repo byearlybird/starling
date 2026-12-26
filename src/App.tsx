@@ -1,6 +1,6 @@
 import { Message } from "@byearlybird/ui";
 import { useEffect, useState } from "react";
-import { errorMessage, fetchSignedIn } from "./admin-client";
+import { api, errorMessage } from "./client";
 import "./index.css";
 import { SignIn } from "./SignIn";
 import { Users } from "./Users";
@@ -15,8 +15,8 @@ export function App() {
   const [view, setView] = useState<View>({ name: "loading" });
 
   useEffect(() => {
-    fetchSignedIn().then(
-      (signedIn) =>
+    api.admin.session.read().then(
+      ({ signedIn }) =>
         setView(signedIn ? { name: "signed-in" } : { name: "signed-out" }),
       (error: unknown) =>
         setView({ name: "failed", message: errorMessage(error) }),

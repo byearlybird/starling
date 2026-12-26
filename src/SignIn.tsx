@@ -1,6 +1,6 @@
 import { Button, Field, FieldError, FieldLabel, Input } from "@byearlybird/ui";
 import { useState, type FormEvent } from "react";
-import { errorMessage, signIn } from "./admin-client";
+import { api, errorMessage } from "./client";
 
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [password, setPassword] = useState("");
@@ -12,7 +12,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
     setIsPending(true);
     setError(null);
     try {
-      await signIn(password);
+      await api.admin.session.create({ password });
       onSignedIn();
     } catch (error) {
       setError(errorMessage(error));

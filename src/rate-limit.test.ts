@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   createRateLimiter,
-  rateLimited,
+  readClientKey,
   toClientKey,
   type TrustProxy,
 } from "./rate-limit";
@@ -24,58 +24,30 @@ test("IPv6 clients are grouped by /64, and IPv4 ones aren't grouped", () => {
   expect(toClientKey("::ffff:203.0.113.7")).toBe("203.0.113.7");
 });
 
-async function statusesFor(
+function clientKeyFor(
   trustProxy: TrustProxy,
-  headersPerRequest: Record<string, string>[],
-): Promise<number[]> {
-  const handler = rateLimited(
-    { maxRequests: 1, windowMs: 60_000, trustProxy },
-    () => new Response(),
-  );
+  headers: Record<string, string>,
+): string {
+  const req = new Request("http://localhost", { headers });
   const connection = { requestIP: () => ({ address: "10.0.0.1" }) };
-  const statuses: number[] = [];
-  for (const headers of headersPerRequest) {
-    const req = new Request("http://localhost", { headers });
-    statuses.push((await handler(req, connection)).status);
-  }
-  return statuses;
+  return readClientKey(req, connection, trustProxy);
 }
 
-test("without a proxy, headers can't be used to dodge the limit", async () => {
-  expect(
-    await statusesFor(false, [
-      { "x-forwarded-for": "1.1.1.1", "x-real-ip": "1.1.1.1" },
-      { "x-forwarded-for": "2.2.2.2", "x-real-ip": "2.2.2.2" },
-    ]),
-  ).toEqual([200, 429]);
+test("without a proxy, headers can't be used to dodge the limit", () => {
+  const headers = { "x-forwarded-for": "1.1.1.1", "x-real-ip": "1.1.1.1" };
+  expect(clientKeyFor(false, headers)).toBe("10.0.0.1");
 });
 
-test("behind a proxy, clients are told apart by the address it appended", async () => {
-  expect(
-    await statusesFor(true, [
-      { "x-forwarded-for": "1.1.1.1" },
-      { "x-forwarded-for": "2.2.2.2" },
-    ]),
-  ).toEqual([200, 200]);
-  expect(
-    await statusesFor(true, [
-      { "x-forwarded-for": "6.6.6.6, 1.1.1.1", "x-real-ip": "6.6.6.6" },
-      { "x-forwarded-for": "7.7.7.7, 1.1.1.1", "x-real-ip": "7.7.7.7" },
-    ]),
-  ).toEqual([200, 429]);
+test("behind a proxy, clients are told apart by the address it appended", () => {
+  expect(clientKeyFor(true, { "x-forwarded-for": "1.1.1.1" })).toBe("1.1.1.1");
+  const spoofed = {
+    "x-forwarded-for": "6.6.6.6, 1.1.1.1",
+    "x-real-ip": "6.6.6.6",
+  };
+  expect(clientKeyFor(true, spoofed)).toBe("1.1.1.1");
 });
 
-test("behind a proxy that sets X-Real-IP, only that header counts", async () => {
-  expect(
-    await statusesFor("x-real-ip", [
-      { "x-real-ip": "1.1.1.1" },
-      { "x-real-ip": "2.2.2.2" },
-    ]),
-  ).toEqual([200, 200]);
-  expect(
-    await statusesFor("x-real-ip", [
-      { "x-real-ip": "1.1.1.1", "x-forwarded-for": "6.6.6.6" },
-      { "x-real-ip": "1.1.1.1", "x-forwarded-for": "7.7.7.7" },
-    ]),
-  ).toEqual([200, 429]);
+test("behind a proxy that sets X-Real-IP, only that header counts", () => {
+  const headers = { "x-real-ip": "1.1.1.1", "x-forwarded-for": "6.6.6.6" };
+  expect(clientKeyFor("x-real-ip", headers)).toBe("1.1.1.1");
 });

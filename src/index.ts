@@ -1,7 +1,6 @@
 import { serve } from "bun";
 import { mkdirSync } from "node:fs";
-import { createAdminRoutes } from "./admin-routes";
-import { createAuthRoutes } from "./auth-routes";
+import { createApiRoutes } from "./api";
 import index from "./index.html";
 import type { TrustProxy } from "./rate-limit";
 import { openDatabase } from "./user-store";
@@ -23,10 +22,7 @@ const server = serve({
   routes: {
     // Serve index.html for all unmatched routes.
     "/*": index,
-    "/api/*": () => Response.json({ error: "Not found" }, { status: 404 }),
-
-    ...createAuthRoutes({ db, trustProxy }),
-    ...createAdminRoutes({
+    ...createApiRoutes({
       db,
       adminPassword,
       secureCookie: !isDevelopment,

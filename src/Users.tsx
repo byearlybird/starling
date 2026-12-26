@@ -22,15 +22,8 @@ import {
 } from "@byearlybird/ui";
 import { UsersIcon } from "@phosphor-icons/react";
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  createUser,
-  deleteUser,
-  errorMessage,
-  fetchUsers,
-  signOut,
-} from "./admin-client";
-import { MIN_USER_PASSWORD_LENGTH } from "./credentials";
-import type { User } from "./user-store";
+import { api, errorMessage } from "./client";
+import { MIN_USER_PASSWORD_LENGTH, type User } from "./contract";
 
 export function Users({ onSignedOut }: { onSignedOut: () => void }) {
   const [users, setUsers] = useState<User[] | null>(null);
@@ -38,7 +31,8 @@ export function Users({ onSignedOut }: { onSignedOut: () => void }) {
 
   async function reload() {
     try {
-      setUsers(await fetchUsers());
+      const { users } = await api.admin.users.list();
+      setUsers(users);
       setError(null);
     } catch (error) {
       setError(errorMessage(error));
@@ -47,7 +41,7 @@ export function Users({ onSignedOut }: { onSignedOut: () => void }) {
 
   async function handleSignOut() {
     try {
-      await signOut();
+      await api.admin.session.delete();
       onSignedOut();
     } catch (error) {
       setError(errorMessage(error));
@@ -125,7 +119,7 @@ function AddUserForm({ onAdded }: { onAdded: () => void }) {
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
-      await createUser({ email, password });
+      await api.admin.users.create({ email, password });
       onAdded();
     });
   }
@@ -178,7 +172,7 @@ function DeleteUserDialog({
 
   function handleDelete() {
     void run(async () => {
-      await deleteUser(user.id);
+      await api.admin.users.delete({ id: user.id });
       onDeleted();
     });
   }

@@ -1,10 +1,8 @@
 import { Database } from "bun:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import type { Credentials, Session, User } from "./contract";
 
 export const TOKEN_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
-
-export type User = { id: string; email: string; createdAtMs: number };
-export type IssuedToken = { token: string; expiresAtMs: number };
 
 const USER_COLUMNS =
   "users.id, users.email, users.created_at_ms AS createdAtMs";
@@ -36,7 +34,7 @@ export function openDatabase(path: string): Database {
 /** Returns null if the email is taken. */
 export async function createUser(
   db: Database,
-  { email, password }: { email: string; password: string },
+  { email, password }: Credentials,
   nowMs: number,
 ): Promise<User | null> {
   const user: User = { id: randomUUID(), email, createdAtMs: nowMs };
@@ -66,7 +64,7 @@ export function deleteUser(db: Database, userId: string): boolean {
 
 export async function findUserByCredentials(
   db: Database,
-  { email, password }: { email: string; password: string },
+  { email, password }: Credentials,
 ): Promise<User | null> {
   const row = db
     .query<User & { passwordHash: string }, [string]>(
@@ -88,7 +86,7 @@ export function issueToken(
   db: Database,
   userId: string,
   nowMs: number,
-): IssuedToken {
+): Omit<Session, "user"> {
   db.query("DELETE FROM tokens WHERE expires_at_ms <= ?").run(nowMs);
 
   const token = randomBytes(32).toString("base64url");

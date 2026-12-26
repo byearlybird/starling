@@ -1,5 +1,3 @@
-import { errorResponse } from "./http";
-
 /** The part of Bun's server that says who is connecting. */
 type ConnectionInfo = {
   requestIP(req: Request): { address: string } | null;
@@ -16,31 +14,11 @@ type ConnectionInfo = {
  */
 export type TrustProxy = boolean | "x-real-ip";
 
-type RateLimitOptions = {
-  maxRequests: number;
-  windowMs: number;
-  trustProxy: TrustProxy;
-};
-
-/** Counts live in memory: a restart clears them, and each process has its own. */
-export function rateLimited<Req extends Request>(
-  { maxRequests, windowMs, trustProxy }: RateLimitOptions,
-  handler: (req: Req) => Response | Promise<Response>,
-) {
-  const takeSlot = createRateLimiter({ maxRequests, windowMs });
-
-  return (req: Req, server: ConnectionInfo): Response | Promise<Response> => {
-    const waitMs = takeSlot(readClientKey(req, server, trustProxy), Date.now());
-    if (waitMs === 0) return handler(req);
-
-    const response = errorResponse(429, "Too many attempts. Try again later.");
-    response.headers.set("Retry-After", String(Math.ceil(waitMs / 1000)));
-    return response;
-  };
-}
+/** Returns how long to wait before trying again, or 0 if the request may go ahead. */
+export type RateLimiter = (clientKey: string, nowMs: number) => number;
 
 /**
- * Returns how long to wait before trying again, or 0 if the request may go ahead.
+ * Counts live in memory: a restart clears them, and each process has its own.
  *
  * All clients share one window, so clearing it is all the cleanup needed. The
  * cost is that a client can fit two windows' worth around the moment it resets.
@@ -51,11 +29,11 @@ export function createRateLimiter({
 }: {
   maxRequests: number;
   windowMs: number;
-}) {
+}): RateLimiter {
   const requestCounts = new Map<string, number>();
   let windowEndsAtMs = 0;
 
-  return (clientKey: string, nowMs: number): number => {
+  return (clientKey, nowMs) => {
     if (nowMs >= windowEndsAtMs) {
       requestCounts.clear();
       windowEndsAtMs = nowMs + windowMs;
@@ -68,7 +46,7 @@ export function createRateLimiter({
   };
 }
 
-function readClientKey(
+export function readClientKey(
   req: Request,
   server: ConnectionInfo,
   trustProxy: TrustProxy,

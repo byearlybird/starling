@@ -24,7 +24,9 @@ Behind a reverse proxy, set `TRUST_PROXY=true` so rate limits apply to each clie
 
 ## Auth API
 
-Send and receive JSON. Failures are `{ "error": string }`.
+Send and receive JSON, with a `Content-Type: application/json` header on any body. Failures are `{ code, status, message }`, plus oRPC's own `defined` flag: `message` is fit to show, and `code` is for your app to act on, such as `EMAIL_TAKEN`.
+
+`src/contract.ts` defines every route's path, input, reply and custom error codes as an [oRPC](https://orpc.dev) contract. The server implements it and the dashboard's client is typed from it.
 
 | Request | Body | Returns |
 | --- | --- | --- |

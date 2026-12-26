@@ -1,0 +1,106 @@
+import { oc } from "@orpc/contract";
+import * as z from "zod/mini";
+
+/** Every path below is under this one. */
+export const API_PATH = "/api";
+
+export const MIN_USER_PASSWORD_LENGTH = 8;
+
+const UserSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  createdAtMs: z.number(),
+});
+export type User = z.infer<typeof UserSchema>;
+
+const INVALID_EMAIL = "Expected an email address";
+const INVALID_USER_PASSWORD = `Expected a password of at least ${MIN_USER_PASSWORD_LENGTH} characters`;
+
+const CredentialsSchema = z.object(
+  {
+    // Lowercased, so one address can't hold two accounts.
+    email: z
+      .string(INVALID_EMAIL)
+      .check(
+        z.trim(),
+        z.toLowerCase(),
+        z.regex(/^[^\s@]+@[^\s@]+$/, INVALID_EMAIL),
+      ),
+    password: z
+      .string(INVALID_USER_PASSWORD)
+      .check(z.minLength(MIN_USER_PASSWORD_LENGTH, INVALID_USER_PASSWORD)),
+  },
+  "Expected a JSON body with an email and a password",
+);
+export type Credentials = z.infer<typeof CredentialsSchema>;
+
+const SessionSchema = z.object({
+  user: UserSchema,
+  token: z.string(),
+  expiresAtMs: z.number(),
+});
+export type Session = z.infer<typeof SessionSchema>;
+
+const EMAIL_TAKEN = {
+  EMAIL_TAKEN: { status: 409, message: "That email is already in use" },
+};
+
+export const contract = {
+  /** The public API that apps call to sign their users up and in. */
+  auth: {
+    signUp: oc
+      .route({ method: "POST", path: "/auth/sign-up", successStatus: 201 })
+      .errors(EMAIL_TAKEN)
+      .input(CredentialsSchema)
+      .output(SessionSchema),
+    signIn: oc
+      .route({ method: "POST", path: "/auth/sign-in" })
+      .input(CredentialsSchema)
+      .output(SessionSchema),
+    signOut: oc
+      .route({ method: "POST", path: "/auth/sign-out", successStatus: 204 })
+      .output(z.void()),
+    user: oc
+      .route({ method: "GET", path: "/auth/user" })
+      .output(z.object({ user: UserSchema })),
+  },
+
+  /** The API behind the dashboard. Everything but the session needs the admin signed in. */
+  admin: {
+    session: {
+      read: oc
+        .route({ method: "GET", path: "/admin/session" })
+        .output(z.object({ signedIn: z.boolean() })),
+      create: oc
+        .route({ method: "POST", path: "/admin/session", successStatus: 204 })
+        .input(
+          z.object(
+            { password: z.string("Expected a password") },
+            "Expected a JSON body with a password",
+          ),
+        )
+        .output(z.void()),
+      delete: oc
+        .route({ method: "DELETE", path: "/admin/session", successStatus: 204 })
+        .output(z.void()),
+    },
+    users: {
+      list: oc
+        .route({ method: "GET", path: "/admin/users" })
+        .output(z.object({ users: z.array(UserSchema) })),
+      create: oc
+        .route({ method: "POST", path: "/admin/users", successStatus: 201 })
+        .errors(EMAIL_TAKEN)
+        .input(CredentialsSchema)
+        .output(z.object({ user: UserSchema })),
+      delete: oc
+        .route({
+          method: "DELETE",
+          path: "/admin/users/{id}",
+          successStatus: 204,
+        })
+        .input(z.object({ id: z.string() }))
+        .output(z.void()),
+    },
+  },
+};
