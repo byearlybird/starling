@@ -15,6 +15,7 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
 - `apps/sync`: Sync itself, the API and the dashboard
 - `apps/demo`: an example app that signs its users up and in through Sync. With `bun dev` running, start it with `bun dev:demo` and open http://localhost:3001.
 - `libs/contract`: the API contract, imported as `@sync/contract`
+- `libs/router`: the router both apps use, imported as `@sync/router`. See [its README](libs/router/README.md).
 
 Behind a reverse proxy, set `TRUST_PROXY=true` so rate limits apply to each client rather than to the proxy. If the proxy sends `X-Real-IP` instead of `X-Forwarded-For`, set `TRUST_PROXY=x-real-ip`. Leave it off otherwise, or clients can dodge the limits.
 

@@ -1,11 +1,15 @@
 import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { App } from "./App";
+import "./index.css";
+import { router } from "./router";
+import { readSession } from "./session-actions";
+
+void readSession();
 
 const elem = document.getElementById("root")!;
 const app = (
   <StrictMode>
-    <App />
+    <router.Routes />
   </StrictMode>
 );
 

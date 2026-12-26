@@ -1,22 +1,20 @@
 import { Button, Field, FieldError, FieldLabel, Input } from "@byearlybird/ui";
 import { useState, type FormEvent } from "react";
-import { api } from "./client";
+import { CenteredPage } from "./CenteredPage";
+import { signIn } from "./session-actions";
 import { useAction } from "./use-action";
 
-export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
+export function SignIn() {
   const [password, setPassword] = useState("");
   const { error, isPending, run } = useAction();
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    void run(async () => {
-      await api.admin.session.create({ password });
-      onSignedIn();
-    });
+    void run(() => signIn(password));
   }
 
   return (
-    <main className="grid h-full place-items-center p-6">
+    <CenteredPage>
       <form
         onSubmit={handleSubmit}
         className="flex w-full max-w-xs flex-col gap-6"
@@ -38,6 +36,6 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           Sign in
         </Button>
       </form>
-    </main>
+    </CenteredPage>
   );
 }

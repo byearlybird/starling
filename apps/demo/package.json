@@ -6,10 +6,13 @@
   "dependencies": {
     "@byearlybird/ui": "^0.2.0",
     "@fontsource-variable/karla": "^6.0.0",
+    "@nanostores/react": "^2.0.1",
     "@orpc/client": "^1.17.4",
     "@orpc/contract": "^1.17.4",
     "@orpc/openapi-client": "^1.17.4",
     "@sync/contract": "workspace:*",
+    "@sync/router": "workspace:*",
+    "nanostores": "^1.5.5",
     "react": "^19",
     "react-dom": "^19",
     "tailwindcss": "^4.1.11"

@@ -21,37 +21,28 @@ import {
   ScrollAreaViewport,
 } from "@byearlybird/ui";
 import { UsersIcon } from "@phosphor-icons/react";
-import { useEffect, useState, type FormEvent } from "react";
-import { api, logAndDescribeError } from "./client";
 import { MIN_USER_PASSWORD_LENGTH, type User } from "@sync/contract";
+import { useState, type FormEvent } from "react";
+import { api } from "./client";
+import { signOut } from "./session-actions";
 import { useAction } from "./use-action";
 
-export function Users({ onSignedOut }: { onSignedOut: () => void }) {
-  const [users, setUsers] = useState<User[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+export function Users({
+  data: users,
+  refresh,
+}: {
+  data: User[];
+  refresh: () => Promise<void>;
+}) {
+  const { error, run } = useAction();
 
-  async function reload() {
-    try {
-      const { users } = await api.admin.users.list();
-      setUsers(users);
-      setError(null);
-    } catch (error) {
-      setError(logAndDescribeError(error));
-    }
+  function handleSignOut() {
+    void run(signOut);
   }
 
-  async function handleSignOut() {
-    try {
-      await api.admin.session.delete();
-      onSignedOut();
-    } catch (error) {
-      setError(logAndDescribeError(error));
-    }
+  function handleChange() {
+    void run(refresh);
   }
-
-  useEffect(() => {
-    void reload();
-  }, []);
 
   return (
     <ScrollArea className="h-full">
@@ -62,11 +53,11 @@ export function Users({ onSignedOut }: { onSignedOut: () => void }) {
             <Button intent="ghost" onClick={handleSignOut}>
               Sign out
             </Button>
-            <AddUserDialog onAdded={reload} />
+            <AddUserDialog onAdded={handleChange} />
           </header>
 
           {error && <Message tone="danger">{error}</Message>}
-          {users?.length === 0 && (
+          {users.length === 0 && (
             <EmptyState
               icon={UsersIcon}
               title="No users yet"
@@ -74,7 +65,7 @@ export function Users({ onSignedOut }: { onSignedOut: () => void }) {
             />
           )}
           <ul>
-            {users?.map((user) => (
+            {users.map((user) => (
               <ListRow key={user.id} render={<li />}>
                 <ListRowContent className="select-text">
                   <ListRowTitle>{user.email}</ListRowTitle>
@@ -82,7 +73,7 @@ export function Users({ onSignedOut }: { onSignedOut: () => void }) {
                     Added {new Date(user.createdAtMs).toLocaleDateString()}
                   </ListRowDetail>
                 </ListRowContent>
-                <DeleteUserDialog user={user} onDeleted={reload} />
+                <DeleteUserDialog user={user} onDeleted={handleChange} />
               </ListRow>
             ))}
           </ul>

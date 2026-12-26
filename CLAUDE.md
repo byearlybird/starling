@@ -1,6 +1,6 @@
 # Sync
 
-A backend-as-a-service in a box, as a monorepo of Bun workspaces: Sync itself, the API and the dashboard (`apps/sync`), an example app that signs its users in through it (`apps/demo`), and the API contract they share (`libs/contract`).
+A backend-as-a-service in a box, as a monorepo of Bun workspaces: Sync itself, the API and the dashboard (`apps/sync`), an example app that signs its users in through it (`apps/demo`), the API contract they share (`libs/contract`), and the router they share (`libs/router`).
 
 Code is a liability. Before adding an abstraction, dependency, option, or test, ask whether it's worth what it costs to own. Prefer boring, obvious code that the next reader can understand without opening other files. Simplicity is the means, not the goal: a clear near-term need, or a small well-named abstraction that replaces repeated boilerplate, is worth its cost.
 

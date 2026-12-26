@@ -6,11 +6,12 @@ import {
   Input,
   Message,
 } from "@byearlybird/ui";
-import { MIN_USER_PASSWORD_LENGTH, type User } from "@sync/contract";
+import { MIN_USER_PASSWORD_LENGTH } from "@sync/contract";
 import { useState, type FormEvent } from "react";
-import { logAndDescribeError, signIn, signUp } from "./auth";
+import { logAndDescribeError } from "./auth";
+import { signIn, signUp } from "./session";
 
-export function Login({ onSignedIn }: { onSignedIn: (user: User) => void }) {
+export function Login() {
   const [isNewUser, setIsNewUser] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,7 +24,7 @@ export function Login({ onSignedIn }: { onSignedIn: (user: User) => void }) {
     setError(null);
     try {
       const submit = isNewUser ? signUp : signIn;
-      onSignedIn(await submit({ email, password }));
+      await submit({ email, password });
     } catch (error) {
       setError(logAndDescribeError(error));
       setIsPending(false);

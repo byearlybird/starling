@@ -1,0 +1,38 @@
+import { createRouter, pending, redirect } from "@sync/router";
+import { api } from "./client";
+import { ErrorPage } from "./ErrorPage";
+import { NotFound } from "./NotFound";
+import { $session } from "./session";
+import { SignIn } from "./SignIn";
+import { Users } from "./Users";
+
+export const router = createRouter({
+  context: $session,
+  notFound: NotFound,
+  error: ErrorPage,
+
+  routes: (route) => [
+    route("", {
+      guard: ({ context }) => {
+        if (context.kind === "loading") return pending();
+        if (context.kind === "failed") throw context.error;
+      },
+      children: (route) => [
+        route("/sign-in", {
+          guard: ({ context }) => {
+            if (context.kind === "signed-in") return redirect("/");
+          },
+          component: SignIn,
+        }),
+
+        route("/", {
+          guard: ({ context }) => {
+            if (context.kind === "signed-out") return redirect("/sign-in");
+          },
+          loader: async () => (await api.admin.users.list()).users,
+          component: Users,
+        }),
+      ],
+    }),
+  ],
+});

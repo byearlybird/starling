@@ -58,11 +58,21 @@ export async function signOut(): Promise<void> {
   localStorage.removeItem(TOKEN_KEY);
 }
 
-/** The server's own messages are written to be shown. Anything else may be a bug, so it's logged. */
 export function logAndDescribeError(error: unknown): string {
-  if (error instanceof ORPCError) return error.message;
-  console.error(error);
-  return `Something went wrong with Sync at ${SYNC_URL}. Is it running?`;
+  logUnexpectedError(error);
+  return describeError(error);
+}
+
+/** The server's own messages are written to be shown. */
+export function describeError(error: unknown): string {
+  return error instanceof ORPCError
+    ? error.message
+    : `Something went wrong with Sync at ${SYNC_URL}. Is it running?`;
+}
+
+/** Anything the server didn't send on purpose may be a bug. */
+export function logUnexpectedError(error: unknown): void {
+  if (!(error instanceof ORPCError)) console.error(error);
 }
 
 function startSession({ user, token }: Session): User {
