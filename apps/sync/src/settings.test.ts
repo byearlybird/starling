@@ -6,6 +6,7 @@ const ADMIN_PASSWORD = "correct horse battery";
 test("only the admin password is required, and a blank setting isn't set", () => {
   const defaults: Settings = {
     ADMIN_PASSWORD,
+    PORT: 3000,
     TRUST_PROXY: "none",
     ALLOWED_ORIGINS: "*",
   };
@@ -33,6 +34,15 @@ test("TRUST_PROXY names the header to trust", () => {
   expect(trustProxyFor("false")).toBe("none");
   expect(trustProxyFor("true")).toBe("x-forwarded-for");
   expect(trustProxyFor("x-real-ip")).toBe("x-real-ip");
+});
+
+test("PORT is a port number", () => {
+  const portFor = (value: string) =>
+    parseSettings({ ADMIN_PASSWORD, PORT: value }).PORT;
+  expect(portFor("3001")).toBe(3001);
+  for (const value of ["0", "65536", "-1", "80.5", "http"]) {
+    expect(() => portFor(value)).toThrow("PORT");
+  }
 });
 
 test("ALLOWED_ORIGINS is * or a comma-separated list", () => {

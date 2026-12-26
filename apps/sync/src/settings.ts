@@ -3,7 +3,7 @@ import { AllowedOriginsSchema } from "./allowed-origins";
 import type { TrustProxy } from "./rate-limit";
 
 const INVALID_ADMIN_PASSWORD =
-  "Set ADMIN_PASSWORD to at least 12 characters (see .env.example)";
+  "Set the environment variable ADMIN_PASSWORD to at least 12 characters";
 
 const TRUST_PROXY_VALUES = {
   false: "none",
@@ -19,15 +19,28 @@ const TrustProxySchema = z.pipe(
   z.transform((value): TrustProxy => TRUST_PROXY_VALUES[value]),
 );
 
-/** The environment variables that `.env.example` describes. */
+const INVALID_PORT = "PORT must be a number from 1 to 65535";
+
+const PortSchema = z.coerce
+  .number(INVALID_PORT)
+  .check(
+    z.int(INVALID_PORT),
+    z.minimum(1, INVALID_PORT),
+    z.maximum(65535, INVALID_PORT),
+  );
+
+/** Read from environment variables. */
 const SettingsSchema = z.object({
   ADMIN_PASSWORD: z
     .string(INVALID_ADMIN_PASSWORD)
     .check(z.minLength(12, INVALID_ADMIN_PASSWORD)),
+  PORT: z._default(PortSchema, 3000),
   TRUST_PROXY: z._default(TrustProxySchema, "none"),
   ALLOWED_ORIGINS: z._default(AllowedOriginsSchema, "*"),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
+
+export const SETTING_NAMES = Object.keys(SettingsSchema.shape);
 
 /** Throws an error that lists everything wrong, as Sync can't start without its settings. */
 export function parseSettings(env: Record<string, string | undefined>): Settings {

@@ -8,9 +8,7 @@ cp .env.example .env   # then set ADMIN_PASSWORD
 bun dev                # or `bun start` in production, behind HTTPS
 ```
 
-`bun test` runs the tests and `bun check` type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`.
-
-`bun run build` compiles Sync and its dashboard into a single executable, `apps/sync/dist/sync`, for the current platform. It reads the same settings from the environment or a `.env` in the directory you run it from, and keeps `data/` there too.
+`bun test` runs the tests, `bun check` type checks, and `bun run build` makes the executable, `apps/sync/dist/starling`. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`.
 
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
@@ -20,9 +18,22 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
 - `libs/account-key`: the keys made from a user's password, imported as `@sync/account-key`
 - `libs/router`: the router both apps use, imported as `@sync/router`. See [its README](libs/router/README.md).
 
-Behind a reverse proxy, set `TRUST_PROXY=true` so rate limits apply to each client rather than to the proxy. If the proxy sends `X-Real-IP` instead of `X-Forwarded-For`, set `TRUST_PROXY=x-real-ip`. Leave it off otherwise, or clients can dodge the limits.
+## Deploy a server per app
 
-Any website can use the auth and sync APIs by default. To allow only your own, set `ALLOWED_ORIGINS` to a comma-separated list, such as `https://app.example.com,http://localhost:3001`. Browsers enforce this, so it doesn't stop scripts or native apps. The admin API never allows other origins.
+`starling` is Sync and its dashboard as a single executable, for Linux and macOS. Install it, or update it, with this. It goes in `~/.local/bin`, or in `/usr/local/bin` if you run it as root:
+
+```bash
+curl -fsSL https://github.com/byearlybird/sync/releases/latest/download/install.sh | sh
+```
+
+Each app gets a folder, and `starling` keeps its users in `data/` in the one you run it in:
+
+```bash
+mkdir notes && cd notes
+ADMIN_PASSWORD='at least 12 characters' PORT=3001 starling serve   # until you press Ctrl+C
+```
+
+Settings are environment variables, listed in `.env.example`; `starling` doesn't read `.env`. Serve it over HTTPS. To back it up, stop it and copy its folder.
 
 ## Deploy to Railway
 

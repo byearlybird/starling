@@ -17,6 +17,7 @@ mkdirSync(DATA_DIR, { recursive: true });
 const db = openDatabase(`${DATA_DIR}/sync.sqlite`);
 
 const server = serve({
+  port: settings.PORT,
   routes: {
     // Serve index.html for all unmatched routes.
     "/*": index,
@@ -31,6 +32,8 @@ const server = serve({
   },
 
   development: isDevelopment && { hmr: true, console: true },
+  // Otherwise, on Linux, a second server on this port would start and take some of its requests.
+  reusePort: false,
 });
 
 console.log(`🚀 Server running at ${server.url}`);

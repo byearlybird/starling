@@ -1,0 +1,30 @@
+# Pushing a tag such as v0.2.0 publishes the executables that install.sh downloads.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun check
+      - run: bun test
+      - name: Build for each platform
+        run: |
+          for platform in linux-x64 linux-arm64 darwin-x64 darwin-arm64; do
+            bun run build --target="bun-$platform" --outfile="dist/starling-$platform"
+            gzip "apps/sync/dist/starling-$platform"
+          done
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes install.sh apps/sync/dist/starling-*.gz
+        env:
+          GH_TOKEN: ${{ github.token }}
