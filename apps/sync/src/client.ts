@@ -2,7 +2,7 @@ import { createORPCClient, ORPCError } from "@orpc/client";
 import type { ContractRouterClient } from "@orpc/contract";
 import { ResponseValidationPlugin } from "@orpc/contract/plugins";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
-import { API_PATH, contract } from "./contract";
+import { API_PATH, contract } from "@sync/contract";
 
 /**
  * Each call rejects with an `ORPCError` when the server refuses it, and with something else when

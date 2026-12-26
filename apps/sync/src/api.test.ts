@@ -6,7 +6,7 @@ import {
   SESSION_DURATION_MS,
 } from "./admin-session";
 import { createApiRoutes } from "./api";
-import type { Session, User } from "./contract";
+import type { Session, User } from "@sync/contract";
 import {
   createUser,
   findUserByToken,

@@ -10,6 +10,11 @@ bun dev                # or `bun start` in production, behind HTTPS
 
 `bun test` runs the tests and `bun check` type checks. Data lives in `data/sync.sqlite`.
 
+Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
+
+- `apps/sync`: Sync itself, the API and the dashboard
+- `libs/contract`: the API contract, imported as `@sync/contract`
+
 Behind a reverse proxy, set `TRUST_PROXY=true` so rate limits apply to each client rather than to the proxy. If the proxy sends `X-Real-IP` instead of `X-Forwarded-For`, set `TRUST_PROXY=x-real-ip`. Leave it off otherwise, or clients can dodge the limits.
 
 ## Deploy to Railway
@@ -26,7 +31,7 @@ Behind a reverse proxy, set `TRUST_PROXY=true` so rate limits apply to each clie
 
 Send and receive JSON, with a `Content-Type: application/json` header on any body. Failures are `{ code, status, message }`, plus oRPC's own `defined` flag: `message` is fit to show, and `code` is for your app to act on, such as `EMAIL_TAKEN`.
 
-`src/contract.ts` defines every route's path, input, reply and custom error codes as an [oRPC](https://orpc.dev) contract. The server implements it and the dashboard's client is typed from it.
+`libs/contract` defines every route's path, input, reply and custom error codes as an [oRPC](https://orpc.dev) contract. The server implements it and the dashboard's client is typed from it.
 
 | Request | Body | Returns |
 | --- | --- | --- |

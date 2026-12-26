@@ -23,7 +23,7 @@ import {
 import { UsersIcon } from "@phosphor-icons/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, errorMessage } from "./client";
-import { MIN_USER_PASSWORD_LENGTH, type User } from "./contract";
+import { MIN_USER_PASSWORD_LENGTH, type User } from "@sync/contract";
 
 export function Users({ onSignedOut }: { onSignedOut: () => void }) {
   const [users, setUsers] = useState<User[] | null>(null);

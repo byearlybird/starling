@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import type { Credentials, Session, User } from "./contract";
+import type { Credentials, Session, User } from "@sync/contract";
 
 export const TOKEN_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 

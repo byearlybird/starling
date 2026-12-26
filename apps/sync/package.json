@@ -1,0 +1,24 @@
+{
+  "name": "@sync/sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun run build.ts"
+  },
+  "dependencies": {
+    "@byearlybird/ui": "^0.2.0",
+    "@fontsource-variable/karla": "^6.0.0",
+    "@orpc/client": "^1.17.4",
+    "@orpc/contract": "^1.17.4",
+    "@orpc/openapi": "^1.17.4",
+    "@orpc/openapi-client": "^1.17.4",
+    "@orpc/server": "^1.17.4",
+    "@phosphor-icons/react": "^2.1.10",
+    "@sync/contract": "workspace:*",
+    "bun-plugin-tailwind": "^0.1.2",
+    "react": "^19",
+    "react-dom": "^19",
+    "tailwindcss": "^4.1.11"
+  }
+}

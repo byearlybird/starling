@@ -6,7 +6,7 @@ import { CORSPlugin, ResponseHeadersPlugin } from "@orpc/server/plugins";
 import { admin } from "./admin-routes";
 import { deriveSessionKey } from "./admin-session";
 import { auth } from "./auth-routes";
-import { API_PATH } from "./contract";
+import { API_PATH } from "@sync/contract";
 import type { Context } from "./orpc";
 import {
   createRateLimiter,

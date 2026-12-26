@@ -22,15 +22,11 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
 
-    "paths": {
-      "@/*": ["./src/*"]
-    },
-
     // Some stricter flags (disabled by default)
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false
   },
 
-  "exclude": ["dist", "node_modules"]
+  "exclude": ["**/dist", "**/node_modules"]
 }

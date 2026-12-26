@@ -1,4 +1,8 @@
 
+[install]
+# Keeps every dependency in the root node_modules, the only one Railway's builder is sure to deploy.
+linker = "hoisted"
+
 [serve.static]
 plugins = ["bun-plugin-tailwind"]
 env = "BUN_PUBLIC_*"
