@@ -5,6 +5,8 @@ import type { RateLimiter } from "./rate-limit";
 
 export type Context = {
   db: Database;
+  /** Holds a directory for each user. */
+  filesDir: string;
   adminPassword: string;
   adminSessionKey: Buffer;
   /** Browsers drop Secure cookies on plain HTTP, so this is off in development. */

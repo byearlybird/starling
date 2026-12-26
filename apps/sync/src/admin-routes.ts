@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import type { User } from "@sync/contract";
 import {
   createSessionToken,
   isSessionTokenValid,
@@ -6,7 +7,8 @@ import {
   SESSION_DURATION_MS,
 } from "./admin-session";
 import { os, rateLimited, type Context } from "./orpc";
-import { createUser, deleteUser, listUsers } from "./user-store";
+import { deleteUserFiles, listUserFiles } from "./user-files";
+import { createUser, deleteUser, findUser, listUsers } from "./user-store";
 
 const SESSION_COOKIE = "admin_session";
 
@@ -58,12 +60,24 @@ export const admin = os.admin.router({
     ),
 
     delete: os.admin.users.delete.handler(({ input, context }) => {
-      if (!deleteUser(context.db, input.id)) {
-        throw new ORPCError("NOT_FOUND", { message: "No such user" });
-      }
+      const user = requireUser(context, input.id);
+      // Files first, so that if they can't be deleted, the user is still there to try again.
+      deleteUserFiles(context.filesDir, user.id);
+      deleteUser(context.db, user.id);
+    }),
+
+    files: os.admin.users.files.handler(({ input, context }) => {
+      const user = requireUser(context, input.id);
+      return { user, files: listUserFiles(context.filesDir, user.id) };
     }),
   }),
 });
+
+function requireUser({ db }: Context, userId: string): User {
+  const user = findUser(db, userId);
+  if (!user) throw new ORPCError("NOT_FOUND", { message: "No such user" });
+  return user;
+}
 
 function isAdmin({ cookies, adminSessionKey }: Context): boolean {
   const token = cookies.get(SESSION_COOKIE);

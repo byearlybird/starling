@@ -1,4 +1,10 @@
+import { sync } from "@starlingdb/core";
+import { Db, memoryFile } from "@starlingdb/core/node";
+import { httpExchange } from "@starlingdb/core/http";
 import { afterAll, expect, test } from "bun:test";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import {
   createSessionToken,
   deriveSessionKey,
@@ -6,7 +12,7 @@ import {
   SESSION_DURATION_MS,
 } from "./admin-session";
 import { createApiRoutes } from "./api";
-import type { Session, User } from "@sync/contract";
+import type { Session, User, UserFile } from "@sync/contract";
 import {
   createUser,
   findUserByToken,
@@ -17,8 +23,12 @@ import {
 
 const adminPassword = "correct horse battery";
 const db = openDatabase(":memory:");
+const filesDir = mkdtempSync(path.join(tmpdir(), "sync-files-"));
 const server = startServer();
-afterAll(() => server.stop(true));
+afterAll(() => {
+  server.stop(true);
+  rmSync(filesDir, { recursive: true });
+});
 
 /** Each server counts rate limits afresh. */
 function startServer() {
@@ -26,6 +36,7 @@ function startServer() {
     port: 0,
     routes: createApiRoutes({
       db,
+      filesDir,
       adminPassword,
       secureCookie: true,
       trustProxy: "none",
@@ -215,6 +226,101 @@ test("the admin creates a user and deletes them, revoking their tokens", async (
   expect(users).not.toContainEqual(user);
 });
 
+async function createSignedInUser(email: string) {
+  const user = await createUser(db, { email, password: "password1" }, 0);
+  if (!user) throw new Error("expected a new user");
+  return { user, token: issueToken(db, user.id, Date.now()).token };
+}
+
+/** A copy of a database, as an app on one of the user's devices holds it. */
+function createDevice(token: string, database: string) {
+  const copy = new Db<{ notes: { text: string } }>(memoryFile());
+  const url = new URL(`/api/databases/${database}/sync`, server.url);
+  return {
+    add: (id: string, text: string) => copy.insert("notes", id, { text }),
+    texts: () => copy.query("notes").map((note) => note.values.text),
+    sync: () => sync(copy, httpExchange(url, bearer(token))),
+  };
+}
+
+test("a user's devices sync each database apart, and from other users", async () => {
+  const ada = await createSignedInUser("ada.syncs@example.com");
+  const grace = await createSignedInUser("grace.syncs@example.com");
+  const phone = createDevice(ada.token, "notes");
+  const tablet = createDevice(ada.token, "notes");
+  const otherDatabase = createDevice(ada.token, "work");
+  const otherUser = createDevice(grace.token, "notes");
+  phone.add("n1", "from the phone");
+  tablet.add("n2", "from the tablet");
+
+  await phone.sync();
+  await Promise.all([tablet.sync(), otherDatabase.sync(), otherUser.sync()]);
+  await phone.sync();
+
+  expect(phone.texts()).toEqual(["from the phone", "from the tablet"]);
+  expect(tablet.texts()).toEqual(phone.texts());
+  expect(otherDatabase.texts()).toEqual([]);
+  expect(otherUser.texts()).toEqual([]);
+});
+
+test("a sync needs a token and a plain database name", async () => {
+  const { token } = await createSignedInUser("names@example.com");
+  const statusFor = async (name: string, headers = bearer(token)) =>
+    (await call("POST", `/api/databases/${name}/sync`, { headers, body: {} }))
+      .status;
+
+  expect(await statusFor("notes", bearer("wrong"))).toBe(401);
+  for (const name of ["..%2Fescape", "a.b", "Notes", "a".repeat(65)]) {
+    expect(await statusFor(name)).toBe(400);
+  }
+});
+
+test("a sync can be called from another origin, refusals included", async () => {
+  const path = "/api/databases/notes/sync";
+  const preflight = await call("OPTIONS", path);
+  expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
+  expect(preflight.headers.get("access-control-allow-headers")).toContain(
+    "Authorization",
+  );
+  const refusal = await call("POST", path, { body: {} });
+  expect(refusal.headers.get("access-control-allow-origin")).toBe("*");
+});
+
+test("the admin lists a user's files, which are deleted with the user", async () => {
+  const headers = await signInAsAdmin();
+  const { user, token } = await createSignedInUser("files@example.com");
+  const filesPath = `/api/admin/users/${user.id}/files`;
+  const listFiles = async () => {
+    const response = await call("GET", filesPath, { headers });
+    return (await response.json()) as { user: User; files: UserFile[] };
+  };
+  expect(await listFiles()).toEqual({ user, files: [] });
+
+  await createDevice(token, "work").sync();
+  await createDevice(token, "notes").sync();
+  const { files } = await listFiles();
+  expect(files.map((file) => file.name)).toEqual([
+    "notes.starling",
+    "work.starling",
+  ]);
+  expect(files[0]?.sizeBytes).toBeGreaterThan(0);
+
+  await call("DELETE", `/api/admin/users/${user.id}`, { headers });
+  expect((await call("GET", filesPath, { headers })).status).toBe(404);
+  expect(readdirSync(filesDir)).not.toContain(user.id);
+});
+
+test("an ID that isn't a user's never reaches the file system", async () => {
+  const headers = await signInAsAdmin();
+  const { token } = await createSignedInUser("bystander@example.com");
+  await createDevice(token, "notes").sync();
+
+  const escape = "/api/admin/users/..%2F";
+  expect((await call("GET", `${escape}/files`, { headers })).status).toBe(404);
+  expect((await call("DELETE", escape, { headers })).status).toBe(404);
+  expect(readdirSync(filesDir)).not.toBeEmpty();
+});
+
 test("managing users needs the admin, not a user token", async () => {
   const user = await createUser(
     db,
@@ -225,6 +331,9 @@ test("managing users needs the admin, not a user token", async () => {
   const headers = bearer(issueToken(db, user.id, Date.now()).token);
 
   expect((await call("GET", "/api/admin/users", { headers })).status).toBe(401);
+  expect(
+    (await call("GET", `/api/admin/users/${user.id}/files`, { headers })).status,
+  ).toBe(401);
   expect(
     (await call("POST", "/api/admin/users", { headers, body: {} })).status,
   ).toBe(401);

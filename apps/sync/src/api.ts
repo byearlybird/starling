@@ -7,6 +7,7 @@ import { admin } from "./admin-routes";
 import { deriveSessionKey } from "./admin-session";
 import { auth } from "./auth-routes";
 import { API_PATH } from "@sync/contract";
+import { createSyncRoute } from "./database-routes";
 import type { Context } from "./orpc";
 import {
   createRateLimiter,
@@ -18,6 +19,7 @@ const MINUTE_MS = 60 * 1000;
 
 type ApiOptions = {
   db: Database;
+  filesDir: string;
   adminPassword: string;
   secureCookie: boolean;
   trustProxy: TrustProxy;
@@ -53,12 +55,14 @@ const adminHandler = new OpenAPIHandler(
 /** Routes for `Bun.serve`. */
 export function createApiRoutes({
   db,
+  filesDir,
   adminPassword,
   secureCookie,
   trustProxy,
 }: ApiOptions) {
   const shared = {
     db,
+    filesDir,
     adminPassword,
     adminSessionKey: deriveSessionKey(adminPassword),
     secureCookie,
@@ -93,6 +97,7 @@ export function createApiRoutes({
     [`${API_PATH}/*`]: notFound,
     [`${API_PATH}/auth/*`]: serveWith(authHandler),
     [`${API_PATH}/admin/*`]: serveWith(adminHandler),
+    [`${API_PATH}/databases/:name/sync`]: createSyncRoute({ db, filesDir }),
   };
 }
 

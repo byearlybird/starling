@@ -55,11 +55,15 @@ export function listUsers(db: Database): User[] {
     .all();
 }
 
-/** Also revokes the user's tokens. Returns false if there is no such user. */
-export function deleteUser(db: Database, userId: string): boolean {
-  return (
-    db.query("DELETE FROM users WHERE id = ? RETURNING id").get(userId) !== null
-  );
+export function findUser(db: Database, userId: string): User | null {
+  return db
+    .query<User, [string]>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`)
+    .get(userId);
+}
+
+/** Also revokes the user's tokens. */
+export function deleteUser(db: Database, userId: string): void {
+  db.query("DELETE FROM users WHERE id = ?").run(userId);
 }
 
 export async function findUserByCredentials(

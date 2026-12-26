@@ -4,6 +4,7 @@ import { ErrorPage } from "./ErrorPage";
 import { NotFound } from "./NotFound";
 import { $session } from "./session";
 import { SignIn } from "./SignIn";
+import { UserFiles } from "./UserFiles";
 import { Users } from "./Users";
 
 export const router = createRouter({
@@ -25,12 +26,20 @@ export const router = createRouter({
           component: SignIn,
         }),
 
-        route("/", {
+        route("", {
           guard: ({ context }) => {
             if (context.kind === "signed-out") return redirect("/sign-in");
           },
-          loader: async () => (await api.admin.users.list()).users,
-          component: Users,
+          children: (route) => [
+            route("/", {
+              loader: async () => (await api.admin.users.list()).users,
+              component: Users,
+            }),
+            route("/users/:id", {
+              loader: ({ params }) => api.admin.users.files({ id: params.id }),
+              component: UserFiles,
+            }),
+          ],
         }),
       ],
     }),

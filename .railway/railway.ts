@@ -20,7 +20,7 @@ export default defineRailway(() => {
     source: github("byearlybird/sync", { branch: "main" }),
     start: "bun run start",
     healthcheck: "/",
-    // The app runs in /app and keeps its database in ./data.
+    // The app runs in /app and keeps its data in ./data.
     volumeMounts: { "/app/data": data },
     env: {
       // Set in Railway, so the password stays out of git.

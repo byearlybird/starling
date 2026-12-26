@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import { readBearerToken } from "./bearer-token";
 import { os, rateLimited } from "./orpc";
 import {
   createUser,
@@ -50,7 +51,3 @@ export const auth = os.auth.router({
     return { user };
   }),
 });
-
-function readBearerToken(headers: Headers): string | null {
-  return headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1] ?? null;
-}

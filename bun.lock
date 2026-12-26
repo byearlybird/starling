@@ -47,6 +47,7 @@
         "@orpc/openapi-client": "^1.17.4",
         "@orpc/server": "^1.17.4",
         "@phosphor-icons/react": "^2.1.10",
+        "@starlingdb/core": "^0.4.1",
         "@sync/contract": "workspace:*",
         "@sync/router": "workspace:*",
         "bun-plugin-tailwind": "^0.1.2",
@@ -134,6 +135,8 @@
     "@phosphor-icons/react": ["@phosphor-icons/react@2.1.10", "", { "peerDependencies": { "react": ">= 16.8", "react-dom": ">= 16.8" } }, "sha512-vt8Tvq8GLjheAZZYa+YG/pW7HDbov8El/MANW8pOAz4eGxrwhnbfrQZq0Cp4q8zBEu8NIhHdnr+r8thnfRSNYA=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
+
+    "@starlingdb/core": ["@starlingdb/core@0.4.1", "", {}, "sha512-k4tHUIn0QqVSbojupwwzKp46DQB16jn+s0x2EDVxwJoJBcbH+k2gzzntmNgttBHcCVCvMBaVII2fbWhpqWyoZg=="],
 
     "@sync/contract": ["@sync/contract@workspace:libs/contract"],
 

@@ -68,7 +68,11 @@ export function Users({
             {users.map((user) => (
               <ListRow key={user.id} render={<li />}>
                 <ListRowContent className="select-text">
-                  <ListRowTitle>{user.email}</ListRowTitle>
+                  <ListRowTitle>
+                    <a href={`/users/${user.id}`} className="underline">
+                      {user.email}
+                    </a>
+                  </ListRowTitle>
                   <ListRowDetail className="text-label">
                     Added {new Date(user.createdAtMs).toLocaleDateString()}
                   </ListRowDetail>
@@ -187,7 +191,8 @@ function DeleteUserDialog({
       <DialogPopup>
         <DialogTitle>Delete {user.email}?</DialogTitle>
         <DialogDescription>
-          They’ll be signed out everywhere. This can’t be undone.
+          They’ll be signed out everywhere, and their files deleted. This can’t be
+          undone.
         </DialogDescription>
         {error && <Message tone="danger">{error}</Message>}
         <DialogActions>

@@ -1,6 +1,6 @@
 # Sync
 
-A backend-as-a-service in a box. So far: user accounts and tokens for your apps, and a dashboard to manage them.
+A backend-as-a-service in a box. So far: user accounts and tokens for your apps, a synced copy of each user's [StarlingDB](https://starlingdb.dev) databases, and a dashboard to manage them.
 
 ```bash
 bun install
@@ -8,7 +8,7 @@ cp .env.example .env   # then set ADMIN_PASSWORD
 bun dev                # or `bun start` in production, behind HTTPS
 ```
 
-`bun test` runs the tests and `bun check` type checks. Data lives in `data/sync.sqlite`.
+`bun test` runs the tests and `bun check` type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`.
 
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
@@ -21,7 +21,7 @@ Behind a reverse proxy, set `TRUST_PROXY=true` so rate limits apply to each clie
 
 ## Deploy to Railway
 
-`.railway/railway.ts` declares Sync, the volume that holds its database, and the demo. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
+`.railway/railway.ts` declares Sync, the volume that holds its data, and the demo. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
 
 1. Create an empty Railway project just for Sync. Applying **deletes** anything in the project that the file doesn't declare.
 2. Run `railway login`, then `railway link`.
@@ -48,3 +48,23 @@ Send and receive JSON, with a `Content-Type: application/json` header on any bod
 Sign-up allows 20 requests an hour per IP address, and sign-in 20 a minute. Past that they return 429 with a `Retry-After` header in seconds.
 
 The last two need `Authorization: Bearer <token>`. To authenticate a request in your own backend, forward its token to `GET /api/auth/user`.
+
+## Sync API
+
+`POST /api/databases/<name>/sync` syncs one of the signed-in user's StarlingDB databases, with the same `Authorization` header. The first sync creates it. Your app picks the name: up to 64 lowercase letters, digits, `-` and `_`.
+
+```ts
+import { sync } from "@starlingdb/core";
+import { httpExchange } from "@starlingdb/core/http";
+
+await sync(
+  db,
+  httpExchange("https://sync.example.com/api/databases/notes/sync", {
+    Authorization: `Bearer ${token}`,
+  }),
+);
+```
+
+With `@starlingdb/worker`, pass the same address and header as `sync.url` and `sync.headers`, and set `sync.pollMs`, as there's no live socket yet. Keep the app and Sync on versions of StarlingDB that speak the same sync protocol.
+
+Deleting a user deletes their databases here, but not the copies on their devices.

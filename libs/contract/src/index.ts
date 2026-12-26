@@ -13,6 +13,14 @@ const UserSchema = z.object({
 });
 export type User = z.infer<typeof UserSchema>;
 
+/** One of the files in a user's directory, each a StarlingDB database. */
+const UserFileSchema = z.object({
+  name: z.string(),
+  sizeBytes: z.number(),
+  modifiedAtMs: z.number(),
+});
+export type UserFile = z.infer<typeof UserFileSchema>;
+
 const INVALID_EMAIL = "Expected an email address";
 const INVALID_USER_PASSWORD = `Expected a password of at least ${MIN_USER_PASSWORD_LENGTH} characters`;
 
@@ -117,6 +125,10 @@ export const contract = {
         })
         .input(z.object({ id: z.string() }))
         .output(z.void()),
+      files: oc
+        .route({ method: "GET", path: "/admin/users/{id}/files" })
+        .input(z.object({ id: z.string() }))
+        .output(z.object({ user: UserSchema, files: z.array(UserFileSchema) })),
     },
   },
 };
