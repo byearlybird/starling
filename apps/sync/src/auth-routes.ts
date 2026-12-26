@@ -1,12 +1,16 @@
 import { ORPCError } from "@orpc/server";
 import { readBearerToken } from "./bearer-token";
 import { os, rateLimited } from "./orpc";
+import { deleteUserFiles } from "./user-files";
 import {
+  changeCredentials,
   createUser,
+  deleteUser,
   findUserByToken,
   issueToken,
   revokeToken,
   startSession,
+  withVerifiedUser,
 } from "./user-store";
 
 export const auth = os.auth.router({
@@ -23,11 +27,7 @@ export const auth = os.auth.router({
     .use(rateLimited("signIn"))
     .handler(async ({ input, context: { db } }) => {
       const session = await startSession(db, input, Date.now());
-      if (!session) {
-        throw new ORPCError("UNAUTHORIZED", {
-          message: "Wrong email or password",
-        });
-      }
+      if (!session) throw wrongCredentials();
       return session;
     }),
 
@@ -51,4 +51,37 @@ export const auth = os.auth.router({
     }
     return { user };
   }),
+
+  // Both share sign-in's limit, so they give no more guesses at a password.
+  changeCredentials: os.auth.changeCredentials
+    .use(rateLimited("signIn"))
+    .handler(async ({ input, context: { db }, errors }) => {
+      const result = await changeCredentials(db, input, Date.now());
+      switch (result.kind) {
+        case "changed":
+          return result.session;
+        case "wrong-credentials":
+          throw wrongCredentials();
+        case "email-taken":
+          throw errors.EMAIL_TAKEN();
+        default:
+          return result satisfies never;
+      }
+    }),
+
+  deleteAccount: os.auth.deleteAccount
+    .use(rateLimited("signIn"))
+    .handler(async ({ input, context: { db, filesDir } }) => {
+      const isDeleted = await withVerifiedUser(db, input, ({ user }) => {
+        // Files first, so that if they can't be deleted, the user is still there to try again.
+        deleteUserFiles(filesDir, user.id);
+        deleteUser(db, user.id);
+        return true;
+      });
+      if (!isDeleted) throw wrongCredentials();
+    }),
 });
+
+function wrongCredentials() {
+  return new ORPCError("UNAUTHORIZED", { message: "Wrong email or password" });
+}

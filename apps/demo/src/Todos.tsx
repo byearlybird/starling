@@ -1,5 +1,6 @@
 import {
   Button,
+  ButtonLink,
   Checkbox,
   EmptyState,
   Input,
@@ -14,9 +15,10 @@ import { useStore } from "@nanostores/react";
 import { ListChecksIcon } from "@phosphor-icons/react";
 import type { User } from "@sync/contract";
 import { useState, type FormEvent } from "react";
-import { logAndDescribeError, readFieldKey } from "./auth";
+import { readFieldKey } from "./auth";
 import { useDatabase, useQuery, useSyncStatus } from "./database-client";
 import { $session, signOut } from "./session";
+import { useAction } from "./use-action";
 
 export function Todos() {
   const session = useStore($session);
@@ -33,16 +35,7 @@ function TodoList({ user }: { user: User }) {
   const db = useDatabase(["todos", user.id]);
   const todos = useQuery(["todos", user.id], "all", fieldKey);
   const syncStatus = useSyncStatus(["todos", user.id]);
-  const [actionError, setActionError] = useState<string | null>(null);
-
-  async function run(action: () => Promise<void>) {
-    setActionError(null);
-    try {
-      await action();
-    } catch (error) {
-      setActionError(logAndDescribeError(error));
-    }
-  }
+  const { error: actionError, run } = useAction();
 
   const error =
     todos.status === "error" ? "Couldn’t open your todos." : actionError;
@@ -60,6 +53,9 @@ function TodoList({ user }: { user: User }) {
                   : user.email}
               </p>
             </div>
+            <ButtonLink intent="ghost" href="/account">
+              Account
+            </ButtonLink>
             <Button intent="ghost" onClick={() => run(signOut)}>
               Sign out
             </Button>

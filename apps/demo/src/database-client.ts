@@ -25,3 +25,8 @@ export const { useDatabase, useQuery, useSyncStatus } = createHooks(client, {
   // page closes, so signing out and quickly back in would sync with the revoked one.
   keepMs: 0,
 });
+
+/** Only this browser's copy. Opened and destroyed at once, it never syncs. */
+export function deleteLocalTodos(userId: string): Promise<void> {
+  return client.open("todos", userId).destroy();
+}

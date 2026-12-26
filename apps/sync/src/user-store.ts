@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type {
   AccountKeys,
   Credentials,
+  CredentialsChange,
   NewCredentials,
   PasswordKeys,
   Reset,
@@ -104,9 +105,62 @@ export function deleteUser(db: Database, userId: string): void {
 /** Returns null if the email or key is wrong. */
 export async function startSession(
   db: Database,
-  { email, authKey }: Credentials,
+  credentials: Credentials,
   nowMs: number,
 ): Promise<Session | null> {
+  return withVerifiedUser(db, credentials, ({ user, wrappedKey }) => ({
+    user,
+    wrappedKey,
+    ...issueToken(db, user.id, nowMs),
+  }));
+}
+
+type CredentialsChangeResult =
+  | { kind: "changed"; session: Session }
+  | { kind: "wrong-credentials" }
+  | { kind: "email-taken" };
+
+/** Also revokes the user's other tokens and any reset. */
+export async function changeCredentials(
+  db: Database,
+  { current, next }: CredentialsChange,
+  nowMs: number,
+): Promise<CredentialsChangeResult> {
+  // Before the check, as nothing slow can come between it and the change.
+  const authKeyHash = await Bun.password.hash(next.authKey);
+
+  const result = await withVerifiedUser(db, current, ({ user }) =>
+    db.transaction((): CredentialsChangeResult => {
+      const { changes } = db
+        .query(
+          "UPDATE OR IGNORE users SET email = ?, auth_key_hash = ?, wrapped_key = ? WHERE id = ?",
+        )
+        .run(next.email, authKeyHash, next.wrappedKey, user.id);
+      if (changes === 0) return { kind: "email-taken" };
+
+      db.query("DELETE FROM tokens WHERE user_id = ?").run(user.id);
+      // A reset page that's already open would make keys from the old email, which never sign in.
+      db.query("DELETE FROM resets WHERE user_id = ?").run(user.id);
+      const session: Session = {
+        user: { ...user, email: next.email },
+        wrappedKey: next.wrappedKey,
+        ...issueToken(db, user.id, nowMs),
+      };
+      return { kind: "changed", session };
+    })(),
+  );
+  return result ?? { kind: "wrong-credentials" };
+}
+
+/**
+ * Returns what `act` does, or null if the email or key is wrong. `act` is synchronous, so nothing
+ * can change the user between the check and what it does.
+ */
+export async function withVerifiedUser<Result>(
+  db: Database,
+  { email, authKey }: Credentials,
+  act: (verified: Pick<Session, "user" | "wrappedKey">) => Result,
+): Promise<Result | null> {
   const row = db
     .query<User & { authKeyHash: string; wrappedKey: string }, [string]>(
       `SELECT ${USER_COLUMNS}, auth_key_hash AS authKeyHash, wrapped_key AS wrappedKey FROM users WHERE email = ?`,
@@ -122,14 +176,12 @@ export async function startSession(
   const isRightKey = await Bun.password.verify(authKey, authKeyHash);
   if (!isRightKey) return null;
 
-  // A reset during the slow check above has signed the user out everywhere, so this must not sign
-  // the old password back in. Nothing can run between here and issuing the token.
+  // The slow check above leaves time for the password to be replaced or the user deleted. The old
+  // password mustn't pass then.
   const isUnchanged = db
     .query("SELECT 1 FROM users WHERE id = ? AND auth_key_hash = ?")
     .get(user.id, authKeyHash);
-  return isUnchanged
-    ? { user, wrappedKey, ...issueToken(db, user.id, nowMs) }
-    : null;
+  return isUnchanged ? act({ user, wrappedKey }) : null;
 }
 
 /** Only the hash is stored, so a leaked database doesn't leak usable tokens. */

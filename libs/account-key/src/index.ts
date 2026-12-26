@@ -41,14 +41,12 @@ export type NewAccount = {
  */
 export async function createAccountKey(login: Login): Promise<NewAccount> {
   checkPasswordLength(login.password);
-  const { authKey, wrappingKey } = await derivePasswordKeys(login);
   const recoveryCode = createRecoveryCode();
   const secret = crypto.getRandomValues(new Uint8Array(KEY_BYTES));
 
   return {
     keys: {
-      authKey,
-      wrappedKey: await wrap(secret, wrappingKey),
+      ...(await wrapForLogin(secret, login)),
       recoveryWrappedKey: await wrap(
         secret,
         await deriveRecoveryKey(recoveryCode),
@@ -80,8 +78,26 @@ export async function recoverAccountKey({
   } catch {
     return null;
   }
-  const { authKey, wrappingKey } = await derivePasswordKeys(login);
-  return { authKey, wrappedKey: await wrap(secret, wrappingKey) };
+  return wrapForLogin(secret, login);
+}
+
+/**
+ * For changing the email or password of a user who knows their password. A new email needs new keys
+ * too, as it's part of how they're made. Sign in with the current login for the `wrappedKey`, and
+ * pass the new one, whole, as `login`. The account key and recovery code stay the same. Throws if
+ * the new password is too short.
+ */
+export async function rewrapAccountKey({
+  wrappedKey,
+  wrappingKey,
+  login,
+}: {
+  wrappedKey: string;
+  wrappingKey: CryptoKey;
+  login: Login;
+}): Promise<{ authKey: string; wrappedKey: string }> {
+  checkPasswordLength(login.password);
+  return wrapForLogin(await unwrap(wrappedKey, wrappingKey), login);
 }
 
 /** For signing in: send the `authKey`, then pass the `wrappingKey` to `unwrapAccountKey`. */
@@ -158,6 +174,15 @@ async function deriveRecoveryKey(recoveryCode: string): Promise<CryptoKey> {
     .replace(/[^0-9A-Z]/g, "");
   const secret = await importSecret(encode(characters));
   return deriveWrappingKey(secret, "sync-recovery");
+}
+
+/** What the server stores for a login. */
+async function wrapForLogin(
+  secret: BufferSource,
+  login: Login,
+): Promise<{ authKey: string; wrappedKey: string }> {
+  const { authKey, wrappingKey } = await derivePasswordKeys(login);
+  return { authKey, wrappedKey: await wrap(secret, wrappingKey) };
 }
 
 async function wrap(

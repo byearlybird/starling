@@ -4,6 +4,7 @@ import {
   deriveFieldKey,
   derivePasswordKeys,
   recoverAccountKey,
+  rewrapAccountKey,
   unwrapAccountKey,
 } from "./index";
 
@@ -76,6 +77,30 @@ test("a recovery code sets a new password and keeps the account key", async () =
 
   const another = await createAccountKey(login);
   expect(await recover(another.recoveryCode)).toBeNull();
+});
+
+test("a new email and password keep the account key", async () => {
+  const account = await createAccountKey(login);
+  const newLogin = { email: "ada@new.example", password: "a brand new password" };
+  const { wrappingKey } = await derivePasswordKeys(login);
+  const rewrap = (nextLogin: typeof login) =>
+    rewrapAccountKey({
+      wrappedKey: account.keys.wrappedKey,
+      wrappingKey,
+      login: nextLogin,
+    });
+  const changed = await rewrap(newLogin);
+
+  const next = await derivePasswordKeys(newLogin);
+  expect(changed.authKey).toBe(next.authKey);
+  const accountKey = await unwrapAccountKey(changed.wrappedKey, next.wrappingKey);
+  expect(await deriveFieldKey(accountKey, "notes")).toEqual(
+    await deriveFieldKey(account.accountKey, "notes"),
+  );
+
+  await expect(rewrap({ ...newLogin, password: "elevenchars" })).rejects.toThrow(
+    RangeError,
+  );
 });
 
 // As above: if this fails, every recovery code saved so far has stopped working.

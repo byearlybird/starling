@@ -1,4 +1,5 @@
 import { createRouter, pending, redirect } from "@sync/router";
+import { Account } from "./Account";
 import { ErrorPage } from "./ErrorPage";
 import { Login } from "./Login";
 import { NotFound } from "./NotFound";
@@ -18,11 +19,14 @@ export const router = createRouter({
         if (context.kind === "failed") throw context.error;
       },
       children: (route) => [
-        route("/", {
+        route("", {
           guard: ({ context }) => {
             if (context.kind === "signed-out") return redirect("/sign-in");
           },
-          component: Todos,
+          children: (route) => [
+            route("/", { component: Todos }),
+            route("/account", { component: Account }),
+          ],
         }),
         route("", {
           component: CenteredPage,

@@ -1,6 +1,6 @@
 import { Button, Checkbox, Message } from "@byearlybird/ui";
 import { useState, type FormEvent } from "react";
-import { logAndDescribeError } from "./auth";
+import { useAction } from "./use-action";
 
 /** Shown before the account is made, so no account has a code that its user never saw. */
 export function RecoveryCode({
@@ -13,19 +13,11 @@ export function RecoveryCode({
   onBack: () => void;
 }) {
   const [isSaved, setIsSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, setIsPending] = useState(false);
+  const { error, isPending, run } = useAction();
 
-  async function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setIsPending(true);
-    setError(null);
-    try {
-      await onSaved();
-    } catch (error) {
-      setError(logAndDescribeError(error));
-      setIsPending(false);
-    }
+    void run(onSaved);
   }
 
   return (

@@ -5,6 +5,7 @@ import { OpenAPILink } from "@orpc/openapi-client/fetch";
 import {
   deriveFieldKey,
   derivePasswordKeys,
+  rewrapAccountKey,
   unwrapAccountKey,
   type Login,
   type NewAccount,
@@ -76,6 +77,28 @@ export async function readCurrentUser(): Promise<User | null> {
     endSession();
     return null;
   }
+}
+
+/** Signs the user out everywhere else. A new email needs new keys as much as a new password does. */
+export async function changeLogin(current: Login, next: Login): Promise<User> {
+  const { authKey, wrappingKey } = await derivePasswordKeys(current);
+  const credentials = { email: current.email, authKey };
+  // For the wrapped key. The change revokes the token that comes with it.
+  const { wrappedKey } = await api.auth.signIn(credentials);
+  const session = await api.auth.changeCredentials({
+    current: credentials,
+    next: {
+      email: next.email,
+      ...(await rewrapAccountKey({ wrappedKey, wrappingKey, login: next })),
+    },
+  });
+  return startSession(session, await unwrapAccountKey(wrappedKey, wrappingKey));
+}
+
+export async function deleteAccount(login: Login): Promise<void> {
+  const { authKey } = await derivePasswordKeys(login);
+  await api.auth.deleteAccount({ email: login.email, authKey });
+  endSession();
 }
 
 export async function signOut(): Promise<void> {

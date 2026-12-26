@@ -80,6 +80,19 @@ const NewCredentialsSchema = z.object(
 );
 export type NewCredentials = z.infer<typeof NewCredentialsSchema>;
 
+/** The email is part of how the keys are made, so changing either means sending all of these. */
+const CredentialsChangeSchema = z.object(
+  {
+    current: CredentialsSchema,
+    next: z.object(
+      { email: EmailSchema, ...PasswordKeysSchema.shape },
+      "Expected next to have an email, an authKey and a wrappedKey",
+    ),
+  },
+  "Expected a JSON body with current and next credentials",
+);
+export type CredentialsChange = z.infer<typeof CredentialsChangeSchema>;
+
 /** Lets whoever holds it set the user's password, once. The dashboard makes it into a link. */
 const ResetSchema = z.object({ secret: z.string(), expiresAtMs: z.number() });
 export type Reset = z.infer<typeof ResetSchema>;
@@ -94,14 +107,14 @@ const SessionSchema = z.object({
 });
 export type Session = z.infer<typeof SessionSchema>;
 
+const EMAIL_TAKEN = { status: 409, message: "That email is already in use" };
+
 export const contract = {
   /** The public API that apps call to sign their users up and in. */
   auth: {
     signUp: oc
       .route({ method: "POST", path: "/auth/sign-up", successStatus: 201 })
-      .errors({
-        EMAIL_TAKEN: { status: 409, message: "That email is already in use" },
-      })
+      .errors({ EMAIL_TAKEN })
       .input(NewCredentialsSchema)
       .output(SessionSchema),
     signIn: oc
@@ -114,6 +127,21 @@ export const contract = {
     user: oc
       .route({ method: "GET", path: "/auth/user" })
       .output(z.object({ user: UserSchema })),
+    /** Changes the email, password or both, and signs the user out everywhere else. */
+    changeCredentials: oc
+      .route({ method: "POST", path: "/auth/change-credentials" })
+      .errors({ EMAIL_TAKEN })
+      .input(CredentialsChangeSchema)
+      .output(SessionSchema),
+    /** Deletes the user's synced data too, in every app. */
+    deleteAccount: oc
+      .route({
+        method: "POST",
+        path: "/auth/delete-account",
+        successStatus: 204,
+      })
+      .input(CredentialsSchema)
+      .output(z.void()),
   },
 
   /** The API behind the page that a reset link opens. An invalid secret is `NOT_FOUND`. */

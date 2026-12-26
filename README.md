@@ -49,10 +49,12 @@ Send and receive JSON, with a `Content-Type: application/json` header on any bod
 | `POST /api/auth/sign-in` | `{ email, authKey }` | `{ user, wrappedKey, token, expiresAtMs }` |
 | `GET /api/auth/user` | | `{ user }` |
 | `POST /api/auth/sign-out` | | nothing; revokes the token |
+| `POST /api/auth/change-credentials` | `{ current: { email, authKey }, next: { email, authKey, wrappedKey } }` | `{ user, wrappedKey, token, expiresAtMs }`; revokes every other token |
+| `POST /api/auth/delete-account` | `{ email, authKey }` | nothing; deletes the user and their synced data, in every app |
 
-Sign-up allows 20 requests an hour per IP address, and sign-in 20 a minute. Past that they return 429 with a `Retry-After` header in seconds.
+Sign-up allows 20 requests an hour per IP address, and sign-in 20 a minute, which changing credentials and deleting an account count towards. Past that they return 429 with a `Retry-After` header in seconds.
 
-The last two need `Authorization: Bearer <token>`. To authenticate a request in your own backend, forward its token to `GET /api/auth/user`.
+`GET /api/auth/user` and sign-out need `Authorization: Bearer <token>`. To authenticate a request in your own backend, forward its token to `GET /api/auth/user`.
 
 ## End-to-end encryption
 
@@ -74,6 +76,23 @@ const fieldKey = await deriveFieldKey(accountKey, "my-app");
 ```
 
 Your app chooses which fields to encrypt, and encrypts them before it stores them in StarlingDB. **Sync, and the admin in its dashboard, can read every field you don't.** Record IDs, field names, and when things sync are always visible. The demo encrypts each todo's title, in `apps/demo/src/encryption.ts`.
+
+### Changing an email or password
+
+The email is part of how a user's keys are made, so a new email needs new keys as much as a new password does. Either way, ask for the current password:
+
+```ts
+const current = await derivePasswordKeys({ email, password });
+const { wrappedKey } = await api.auth.signIn({ email, authKey: current.authKey });
+const login = { email: newEmail, password: newPassword }; // or the same as before
+const keys = await rewrapAccountKey({ wrappedKey, wrappingKey: current.wrappingKey, login });
+const { token } = await api.auth.changeCredentials({
+  current: { email, authKey: current.authKey },
+  next: { email: login.email, ...keys },
+});
+```
+
+The user keeps their ID, data and recovery code. Their other devices are signed out, and any reset link stops working.
 
 ### Forgotten passwords
 

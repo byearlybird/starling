@@ -533,3 +533,79 @@ test("a reset link expires, and stops working when another is made", async () =>
   createReset(db, user.id, 0);
   expect(findUserByReset(db, first.secret, 1)).toBeNull();
 });
+
+test("changing an email and password keeps the user's data, and signs them out elsewhere", async () => {
+  const email = "changes@example.com";
+  const { user, token } = await createSignedInUser(email);
+  const device = createDevice(token, "notes");
+  device.add("n1", "still here");
+  await device.sync();
+  const reset = createReset(db, user.id, Date.now());
+
+  const next = {
+    email: "changed@example.com",
+    authKey: newKeys.authKey,
+    wrappedKey: newKeys.wrappedKey,
+  };
+  const response = await call("POST", "/api/auth/change-credentials", {
+    body: { current: keysFor(email), next },
+  });
+  expect(response.status).toBe(200);
+  const session = (await response.json()) as Session;
+  expect(session.user).toEqual({ ...user, email: next.email });
+
+  expect(findUserByToken(db, token, Date.now())).toBeNull();
+  expect(findUserByReset(db, reset.secret, Date.now())).toBeNull();
+  expect(await startSession(db, keysFor(email), Date.now())).toBeNull();
+  expect(await startSession(db, next, Date.now())).toMatchObject({
+    wrappedKey: next.wrappedKey,
+  });
+  const newDevice = createDevice(session.token, "notes");
+  await newDevice.sync();
+  expect(newDevice.texts()).toEqual(["still here"]);
+
+  // The recovery code still works.
+  const nextReset = createReset(db, user.id, Date.now());
+  expect(findUserByReset(db, nextReset.secret, Date.now())).toMatchObject({
+    recoveryWrappedKey: keysFor(email).recoveryWrappedKey,
+  });
+});
+
+test("a taken email or wrong password changes nothing", async () => {
+  await createUser(db, keysFor("occupied@example.com"), 0);
+  const email = "unchanged@example.com";
+  const { token } = await createSignedInUser(email);
+  const { authKey, wrappedKey } = newKeys;
+  const statusFor = async (currentAuthKey: string, nextEmail: string) => {
+    const response = await call("POST", "/api/auth/change-credentials", {
+      body: {
+        current: { email, authKey: currentAuthKey },
+        next: { email: nextEmail, authKey, wrappedKey },
+      },
+    });
+    return response.status;
+  };
+
+  expect(await statusFor(keysFor(email).authKey, "Occupied@example.com")).toBe(409);
+  expect(await statusFor("b".repeat(43), "free@example.com")).toBe(401);
+  expect(findUserByToken(db, token, Date.now())).toMatchObject({ email });
+  expect(await startSession(db, keysFor(email), Date.now())).not.toBeNull();
+});
+
+test("a user deletes their account and data, but only with their password", async () => {
+  const email = "leaves@example.com";
+  const { user, token } = await createSignedInUser(email);
+  await createDevice(token, "notes").sync();
+  const deleteAccount = async (authKey: string) =>
+    (await call("POST", "/api/auth/delete-account", { body: { email, authKey } }))
+      .status;
+
+  expect(await deleteAccount("b".repeat(43))).toBe(401);
+  expect(readdirSync(filesDir)).toContain(user.id);
+  expect(findUserByToken(db, token, Date.now())).toEqual(user);
+
+  expect(await deleteAccount(keysFor(email).authKey)).toBe(204);
+  expect(readdirSync(filesDir)).not.toContain(user.id);
+  expect(findUserByToken(db, token, Date.now())).toBeNull();
+  expect(await startSession(db, keysFor(email), Date.now())).toBeNull();
+});
