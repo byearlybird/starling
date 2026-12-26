@@ -1,3 +1,56 @@
+# Sync
+
+A backend-as-a-service in a box, as a monorepo of Bun workspaces: Sync itself, the API and the dashboard (`apps/sync`), an example app that signs its users in through it (`apps/demo`), and the API contract they share (`libs/contract`).
+
+Code is a liability. Before adding an abstraction, dependency, option, or test, ask whether it's worth what it costs to own. Prefer boring, obvious code that the next reader can understand without opening other files. Simplicity is the means, not the goal: a clear near-term need, or a small well-named abstraction that replaces repeated boilerplate, is worth its cost.
+
+## Tooling
+
+- Use exclusively ESM.
+- Run commands from the root: `bun <script>`, `bun run --filter <package> <script>`, `bun add --filter <package>`, `bunx`.
+- Before committing: `bun check`, `bun test` and `bun run build` all pass.
+
+## Skills
+
+- Writing or reviewing TypeScript: `writing-typescript`.
+- Styling a component: `styling-components`.
+- Designing a React component's API: `vercel-composition-patterns`.
+- Committing: `writing-commits`.
+- Reviewing code: `code-review-guidelines`.
+
+## Writing code
+
+- Colocate things that change together; design features to be cleanly deletable.
+- Standard library before a dependency; if it's ~30 clear lines, don't install a package.
+- One purpose per change, so a behavior change is never hidden inside a refactor.
+- An expected failure is returned, not thrown, by plain functions: `null` when there is one obvious reason, a `Result` union otherwise. Route handlers turn it into an `ORPCError`, or an error the contract declares. Unions carry a `kind` field, and every `switch` over one is exhaustive.
+- Parse input where it enters from outside: requests, responses, third-party replies and URLs. Trust it after that; IDs are plain strings. `libs/contract` does this for the API's requests. Call a `zod/mini` schema's `safeParse`, or `parse` where a failure should throw, and infer the type from the schema. Data that never crosses a boundary needs only a type.
+
+## Tests
+
+A test earns its place when it fails only if something real is broken, and survives a behavior-preserving refactor.
+
+- Write behavioral tests through public interfaces, tests of tricky logic (parsers, state machines, date math, rate limits, token expiry), regressions pinned to real bugs, integration tests at key boundaries, and property tests for invariants. Keep them fast and deterministic.
+- Suggest deleting tests that fail that bar: ones that mirror the implementation, verify their own mocks, or test the framework or the type system. Keep enough that refactoring stays safe.
+- Fix a flaky test or delete it; a retry hides the cause.
+
+## Documentation
+
+Docs that drift from the code are worse than none, so keep them few and beside the code they describe.
+
+- Document public API boundaries (exported library surfaces, wire protocols, schemas) where callers can't reasonably read the source. If an API needs extensive docs to use correctly, simplify the API.
+- Prefer executable docs (tests, type-checked examples) to prose that can go stale.
+- Keep READMEs lean: what it is, how to run it, how to test it, where things live.
+
+## Product and scope
+
+- Treat requirements as proposals with costs. Separate the user need from the proposed solution.
+- When a request looks expensive for its value, say so with alternatives and tradeoffs: propose the 80% version, make long-term costs visible, and suggest cheaper ways to learn first. When it doesn't, just do it.
+- Be skeptical of rarely used settings, "make it configurable" instead of a decision, and speculative data model commitments.
+- Once a decision is made, commit to it.
+
+## Bun
+
 Default to using Bun instead of Node.js.
 
 - Use `bun <file>` instead of `node <file>` or `ts-node <file>`
@@ -9,7 +62,7 @@ Default to using Bun instead of Node.js.
 - Use `bunx <package> <command>` instead of `npx <package> <command>`
 - Bun automatically loads .env, so don't use dotenv.
 
-## APIs
+### APIs
 
 - `Bun.serve()` supports WebSockets, HTTPS, and routes. Don't use `express`.
 - `bun:sqlite` for SQLite. Don't use `better-sqlite3`.
@@ -19,7 +72,7 @@ Default to using Bun instead of Node.js.
 - Prefer `Bun.file` over `node:fs`'s readFile/writeFile
 - Bun.$`ls` instead of execa.
 
-## Testing
+### Testing
 
 Use `bun test` to run tests.
 
@@ -31,14 +84,14 @@ test("hello world", () => {
 });
 ```
 
-## Type checking
+### Type checking
 
 Use `bun check` to type check the project. It reads `tsconfig.json` and reports the same errors as `tsc`.
 
 - `bun check src/index.ts` checks one file and what it imports
 - `bun --check src/index.ts`, `bun test --check` and `bun build --check` type check first, and do nothing else if there is an error
 
-## Frontend
+### Frontend
 
 Use HTML imports with `Bun.serve()`. Don't use `vite`. HTML imports fully support React, CSS, Tailwind.
 
