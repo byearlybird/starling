@@ -23,7 +23,7 @@ const server = serve({
     "/*": index,
     ...createApiRoutes({
       db,
-      filesDir: `${DATA_DIR}/users`,
+      usersDir: `${DATA_DIR}/users`,
       adminPassword: settings.ADMIN_PASSWORD,
       secureCookie: !isDevelopment,
       trustProxy: settings.TRUST_PROXY,

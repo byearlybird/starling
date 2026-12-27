@@ -1,3 +1,4 @@
+import type { Database } from "bun:sqlite";
 import { ORPCError } from "@orpc/server";
 import type { User } from "@sync/contract";
 import {
@@ -7,7 +8,11 @@ import {
   SESSION_DURATION_MS,
 } from "./admin-session";
 import { os, rateLimited, type Context } from "./orpc";
-import { deleteUserFiles, listUserFiles, readUserFile } from "./user-files";
+import {
+  deleteUserDatabases,
+  listUserDatabases,
+  readUserDatabase,
+} from "./user-databases";
 import { createReset, deleteUser, findUser, listUsers } from "./user-store";
 
 const SESSION_COOKIE = "admin_session";
@@ -52,34 +57,33 @@ export const admin = os.admin.router({
     })),
 
     createReset: os.admin.users.createReset.handler(({ input, context }) => {
-      const user = requireUser(context, input.id);
+      const user = requireUser(context.db, input.id);
       return { reset: createReset(context.db, user.id, Date.now()) };
     }),
 
     delete: os.admin.users.delete.handler(({ input, context }) => {
-      const user = requireUser(context, input.id);
-      // Files first, so that if they can't be deleted, the user is still there to try again.
-      deleteUserFiles(context.filesDir, user.id);
+      const user = requireUser(context.db, input.id);
+      // Databases first, so that if they can't be deleted, the user is still there to try again.
+      deleteUserDatabases(context.usersDir, user.id);
       deleteUser(context.db, user.id);
     }),
 
-    files: os.admin.users.files.handler(({ input, context }) => {
-      const user = requireUser(context, input.id);
-      return { user, files: listUserFiles(context.filesDir, user.id) };
-    }),
+    read: os.admin.users.read.handler(({ input, context: { db, usersDir } }) => {
+      const user = requireUser(db, input.id);
+      const databases = listUserDatabases(usersDir, user.id);
+      const name = input.database ?? databases[0]?.name;
+      if (name === undefined) return { user, databases, openDatabase: null };
 
-    file: os.admin.users.file.handler(({ input, context }) => {
-      const user = requireUser(context, input.id);
-      const collections = readUserFile(context.filesDir, user.id, input.name);
+      const collections = readUserDatabase(usersDir, user.id, name);
       if (!collections) {
-        throw new ORPCError("NOT_FOUND", { message: "No such file" });
+        throw new ORPCError("NOT_FOUND", { message: "No such database" });
       }
-      return { user, name: input.name, collections };
+      return { user, databases, openDatabase: { name, collections } };
     }),
   }),
 });
 
-function requireUser({ db }: Context, userId: string): User {
+function requireUser(db: Database, userId: string): User {
   const user = findUser(db, userId);
   if (!user) throw new ORPCError("NOT_FOUND", { message: "No such user" });
   return user;

@@ -11,13 +11,13 @@ const UserSchema = z.object({
 });
 export type User = z.infer<typeof UserSchema>;
 
-/** One of the files in a user's directory, each a StarlingDB database. */
-const UserFileSchema = z.object({
+/** One of a user's StarlingDB databases, by the name their app syncs it under. */
+const UserDatabaseSchema = z.object({
   name: z.string(),
   sizeBytes: z.number(),
   modifiedAtMs: z.number(),
 });
-export type UserFile = z.infer<typeof UserFileSchema>;
+export type UserDatabase = z.infer<typeof UserDatabaseSchema>;
 
 /** One of a database's collections, with only its first records, in order of their IDs. */
 const CollectionSchema = z.object({
@@ -28,6 +28,16 @@ const CollectionSchema = z.object({
   ),
 });
 export type Collection = z.infer<typeof CollectionSchema>;
+
+const UserDetailsSchema = z.object({
+  user: UserSchema,
+  databases: z.array(UserDatabaseSchema),
+  /** `null` if the user has no databases. */
+  openDatabase: z.nullable(
+    z.object({ name: z.string(), collections: z.array(CollectionSchema) }),
+  ),
+});
+export type UserDetails = z.infer<typeof UserDetailsSchema>;
 
 const INVALID_EMAIL = "Expected an email address";
 const INVALID_AUTH_KEY =
@@ -202,20 +212,11 @@ export const contract = {
         })
         .input(z.object({ id: z.string() }))
         .output(z.void()),
-      files: oc
-        .route({ method: "GET", path: "/admin/users/{id}/files" })
-        .input(z.object({ id: z.string() }))
-        .output(z.object({ user: UserSchema, files: z.array(UserFileSchema) })),
-      file: oc
-        .route({ method: "GET", path: "/admin/users/{id}/files/{name}" })
-        .input(z.object({ id: z.string(), name: z.string() }))
-        .output(
-          z.object({
-            user: UserSchema,
-            name: z.string(),
-            collections: z.array(CollectionSchema),
-          }),
-        ),
+      /** Opens the user's first database unless given the name of another. */
+      read: oc
+        .route({ method: "GET", path: "/admin/users/{id}" })
+        .input(z.object({ id: z.string(), database: z.optional(z.string()) }))
+        .output(UserDetailsSchema),
     },
   },
 };

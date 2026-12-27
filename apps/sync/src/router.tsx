@@ -5,7 +5,7 @@ import { NotFound } from "./NotFound";
 import { readReset, ResetPassword } from "./ResetPassword";
 import { $session } from "./session";
 import { SignIn } from "./SignIn";
-import { loadUserPage, UserPage } from "./UserPage";
+import { UserPage } from "./UserPage";
 import { NoUserOpen, UsersLayout } from "./UsersLayout";
 
 export const router = createRouter({
@@ -41,12 +41,12 @@ export const router = createRouter({
                 route("/", { component: NoUserOpen }),
                 route("/users/:id", {
                   search: ({ collection }) => ({ collection }),
-                  loader: ({ params }) => loadUserPage(params),
+                  loader: ({ params }) => api.admin.users.read(params),
                   component: UserPage,
                 }),
-                route("/users/:id/files/:name", {
+                route("/users/:id/databases/:database", {
                   search: ({ collection }) => ({ collection }),
-                  loader: ({ params }) => loadUserPage(params),
+                  loader: ({ params }) => api.admin.users.read(params),
                   component: UserPage,
                 }),
               ],

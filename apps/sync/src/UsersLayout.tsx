@@ -73,7 +73,7 @@ export function NoUserOpen() {
       <EmptyState
         icon={UserIcon}
         title="No user open"
-        detail="Open one to see their files and records."
+        detail="Open one to see their databases and records."
       />
     </div>
   );

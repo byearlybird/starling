@@ -13,7 +13,7 @@ import {
   SESSION_DURATION_MS,
 } from "./admin-session";
 import { createApiRoutes } from "./api";
-import type { Collection, Reset, Session, User, UserFile } from "@sync/contract";
+import type { Reset, Session, User, UserDetails } from "@sync/contract";
 import {
   createReset,
   createUser,
@@ -28,11 +28,11 @@ import {
 
 const adminPassword = "correct horse battery";
 const db = openDatabase(":memory:");
-const filesDir = mkdtempSync(path.join(tmpdir(), "sync-files-"));
+const usersDir = mkdtempSync(path.join(tmpdir(), "sync-files-"));
 const server = startServer();
 afterAll(() => {
   server.stop(true);
-  rmSync(filesDir, { recursive: true });
+  rmSync(usersDir, { recursive: true });
 });
 
 /** Each server counts rate limits afresh. */
@@ -41,7 +41,7 @@ function startServer(allowedOrigins: AllowedOrigins = "*") {
     port: 0,
     routes: createApiRoutes({
       db,
-      filesDir,
+      usersDir,
       adminPassword,
       secureCookie: true,
       trustProxy: null,
@@ -312,31 +312,37 @@ test("only allowed origins can call the auth and sync APIs, once they're listed"
   }
 });
 
-test("the admin lists a user's files, which are deleted with the user", async () => {
+async function readUser(
+  userId: string,
+  headers: Record<string, string>,
+): Promise<UserDetails> {
+  const response = await call("GET", `/api/admin/users/${userId}`, { headers });
+  return (await response.json()) as UserDetails;
+}
+
+test("the admin sees a user's databases, which are deleted with the user", async () => {
   const headers = await signInAsAdmin();
-  const { user, token } = await createSignedInUser("files@example.com");
-  const filesPath = `/api/admin/users/${user.id}/files`;
-  const listFiles = async () => {
-    const response = await call("GET", filesPath, { headers });
-    return (await response.json()) as { user: User; files: UserFile[] };
-  };
-  expect(await listFiles()).toEqual({ user, files: [] });
+  const { user, token } = await createSignedInUser("databases@example.com");
+  expect(await readUser(user.id, headers)).toEqual({
+    user,
+    databases: [],
+    openDatabase: null,
+  });
 
   await createDevice(token, "work").sync();
   await createDevice(token, "notes").sync();
-  const { files } = await listFiles();
-  expect(files.map((file) => file.name)).toEqual([
-    "notes.starling",
-    "work.starling",
-  ]);
-  expect(files[0]?.sizeBytes).toBeGreaterThan(0);
+  const { databases, openDatabase } = await readUser(user.id, headers);
+  expect(databases.map((database) => database.name)).toEqual(["notes", "work"]);
+  expect(databases[0]?.sizeBytes).toBeGreaterThan(0);
+  expect(openDatabase?.name).toBe("notes");
 
-  await call("DELETE", `/api/admin/users/${user.id}`, { headers });
-  expect((await call("GET", filesPath, { headers })).status).toBe(404);
-  expect(readdirSync(filesDir)).not.toContain(user.id);
+  const userPath = `/api/admin/users/${user.id}`;
+  await call("DELETE", userPath, { headers });
+  expect((await call("GET", userPath, { headers })).status).toBe(404);
+  expect(readdirSync(usersDir)).not.toContain(user.id);
 });
 
-test("the admin reads what a user's file holds, up to 100 records a collection", async () => {
+test("the admin reads what a user's database holds, up to 100 records a collection", async () => {
   const headers = await signInAsAdmin();
   const { user, token } = await createSignedInUser("contents@example.com");
   const device = createDevice(token, "notes");
@@ -344,15 +350,15 @@ test("the admin reads what a user's file holds, up to 100 records a collection",
     device.add(`n${String(i).padStart(3, "0")}`, `note ${i}`);
   }
   await device.sync();
+  await createDevice(token, "a-first-one").sync();
 
   const response = await call(
     "GET",
-    `/api/admin/users/${user.id}/files/notes.starling`,
+    `/api/admin/users/${user.id}?database=notes`,
     { headers },
   );
-  const { collections } = (await response.json()) as {
-    collections: Collection[];
-  };
+  const { openDatabase } = (await response.json()) as UserDetails;
+  const collections = openDatabase?.collections ?? [];
   expect(collections).toHaveLength(1);
   expect(collections[0]).toMatchObject({ name: "notes", recordCount: 101 });
   expect(collections[0]?.records).toHaveLength(100);
@@ -362,19 +368,19 @@ test("the admin reads what a user's file holds, up to 100 records a collection",
   });
 });
 
-test("reading a file that isn't the user's finds nothing, and creates nothing", async () => {
+test("reading a database that isn't the user's finds nothing, and creates nothing", async () => {
   const headers = await signInAsAdmin();
   const owner = await createSignedInUser("owner@example.com");
   const other = await createSignedInUser("other@example.com");
   await createDevice(owner.token, "notes").sync();
   await createDevice(other.token, "work").sync();
 
-  const names = ["notes.starling", `..%2F${owner.user.id}%2Fnotes.starling`];
+  const names = ["notes", `..%2F${owner.user.id}%2Fnotes`];
   for (const name of names) {
-    const path = `/api/admin/users/${other.user.id}/files/${name}`;
+    const path = `/api/admin/users/${other.user.id}?database=${name}`;
     expect((await call("GET", path, { headers })).status).toBe(404);
   }
-  expect(readdirSync(path.join(filesDir, other.user.id))).toEqual([
+  expect(readdirSync(path.join(usersDir, other.user.id))).toEqual([
     "work.starling",
   ]);
 });
@@ -385,9 +391,9 @@ test("an ID that isn't a user's never reaches the file system", async () => {
   await createDevice(token, "notes").sync();
 
   const escape = "/api/admin/users/..%2F";
-  expect((await call("GET", `${escape}/files`, { headers })).status).toBe(404);
+  expect((await call("GET", escape, { headers })).status).toBe(404);
   expect((await call("DELETE", escape, { headers })).status).toBe(404);
-  expect(readdirSync(filesDir)).not.toBeEmpty();
+  expect(readdirSync(usersDir)).not.toBeEmpty();
 });
 
 test("managing users needs the admin, not a user token", async () => {
@@ -401,14 +407,7 @@ test("managing users needs the admin, not a user token", async () => {
 
   expect((await call("GET", "/api/admin/users", { headers })).status).toBe(401);
   expect(
-    (await call("GET", `/api/admin/users/${user.id}/files`, { headers })).status,
-  ).toBe(401);
-  expect(
-    (
-      await call("GET", `/api/admin/users/${user.id}/files/notes.starling`, {
-        headers,
-      })
-    ).status,
+    (await call("GET", `/api/admin/users/${user.id}`, { headers })).status,
   ).toBe(401);
   expect(
     (await call("POST", `/api/admin/users/${user.id}/reset`, { headers }))
@@ -516,7 +515,7 @@ test("starting over deletes the user's data, and gives them a new ID", async () 
     body: { secret, keys: newKeys },
   });
 
-  expect(readdirSync(filesDir)).not.toContain(user.id);
+  expect(readdirSync(usersDir)).not.toContain(user.id);
   expect(findUserByToken(db, token, Date.now())).toBeNull();
   const signIn = await call("POST", "/api/auth/sign-in", {
     body: { email, authKey: newKeys.authKey },
@@ -601,11 +600,11 @@ test("a user deletes their account and data, but only with their password", asyn
       .status;
 
   expect(await deleteAccount("b".repeat(43))).toBe(401);
-  expect(readdirSync(filesDir)).toContain(user.id);
+  expect(readdirSync(usersDir)).toContain(user.id);
   expect(findUserByToken(db, token, Date.now())).toEqual(user);
 
   expect(await deleteAccount(keysFor(email).authKey)).toBe(204);
-  expect(readdirSync(filesDir)).not.toContain(user.id);
+  expect(readdirSync(usersDir)).not.toContain(user.id);
   expect(findUserByToken(db, token, Date.now())).toBeNull();
   expect(await startSession(db, keysFor(email), Date.now())).toBeNull();
 });

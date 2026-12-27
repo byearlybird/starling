@@ -1,7 +1,7 @@
 import { Db, diskFile } from "@starlingdb/core/node";
 import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
-import type { Collection, UserFile } from "@sync/contract";
+import type { Collection, UserDatabase } from "@sync/contract";
 
 // Each user has a directory, named by their ID, with a file for each of their databases. IDs and
 // names become paths here, so only pass the ID of a user who exists, and a name that
@@ -15,23 +15,21 @@ export function isDatabaseName(name: string): boolean {
   return /^[a-z0-9_-]{1,64}$/.test(name);
 }
 
-type UserDatabase = Pick<Db, "answerSync">;
-
 /**
  * The file is made by the first sync. It's open only while answering, which is synchronous, so
  * requests can't collide over it and there is nothing to close when the server stops.
  */
 export function openUserDatabase(
-  filesDir: string,
+  usersDir: string,
   userId: string,
   name: string,
-): UserDatabase {
-  const userDir = path.join(filesDir, userId);
+): Pick<Db, "answerSync"> {
+  const userDir = path.join(usersDir, userId);
   // Not in `answerSync`, where it could bring back the directory of a user deleted since.
   mkdirSync(userDir, { recursive: true });
   return {
     answerSync(request) {
-      const db = new Db(diskFile(path.join(userDir, name + EXTENSION)));
+      const db = new Db(diskFile(databasePath(usersDir, userId, name)));
       try {
         return db.answerSync(request);
       } finally {
@@ -41,32 +39,36 @@ export function openUserDatabase(
   };
 }
 
-export function listUserFiles(filesDir: string, userId: string): UserFile[] {
-  const userDir = path.join(filesDir, userId);
+export function listUserDatabases(
+  usersDir: string,
+  userId: string,
+): UserDatabase[] {
+  const userDir = path.join(usersDir, userId);
   // A user who has never synced has no directory.
   if (!statSync(userDir, { throwIfNoEntry: false })) return [];
   return readdirSync(userDir)
-    .filter((name) => name.endsWith(EXTENSION))
+    .filter((fileName) => fileName.endsWith(EXTENSION))
+    .map((fileName) => path.basename(fileName, EXTENSION))
     .sort()
     .map((name) => {
-      const { size, mtimeMs } = statSync(path.join(userDir, name));
+      const { size, mtimeMs } = statSync(databasePath(usersDir, userId, name));
       return { name, sizeBytes: size, modifiedAtMs: mtimeMs };
     });
 }
 
-/** Takes a name as `listUserFiles` gives it, extension included. `null` if there is no such file. */
-export function readUserFile(
-  filesDir: string,
+/** `null` if the user has no such database. */
+export function readUserDatabase(
+  usersDir: string,
   userId: string,
   name: string,
 ): Collection[] | null {
-  // Opening a missing file would create it, and any other name could lead out of the directory.
-  const isListed = listUserFiles(filesDir, userId).some(
-    (file) => file.name === name,
+  // Opening a missing one would create it, and any other name could lead out of the directory.
+  const isListed = listUserDatabases(usersDir, userId).some(
+    (database) => database.name === name,
   );
   if (!isListed) return null;
 
-  const db = new Db(diskFile(path.join(filesDir, userId, name)));
+  const db = new Db(diskFile(databasePath(usersDir, userId, name)));
   try {
     return db.collections().map((collection) => ({
       name: collection,
@@ -78,6 +80,10 @@ export function readUserFile(
   }
 }
 
-export function deleteUserFiles(filesDir: string, userId: string): void {
-  rmSync(path.join(filesDir, userId), { recursive: true, force: true });
+export function deleteUserDatabases(usersDir: string, userId: string): void {
+  rmSync(path.join(usersDir, userId), { recursive: true, force: true });
+}
+
+function databasePath(usersDir: string, userId: string, name: string): string {
+  return path.join(usersDir, userId, name + EXTENSION);
 }

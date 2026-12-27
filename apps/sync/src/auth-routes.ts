@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { readBearerToken } from "./bearer-token";
 import { os, rateLimited } from "./orpc";
-import { deleteUserFiles } from "./user-files";
+import { deleteUserDatabases } from "./user-databases";
 import {
   changeCredentials,
   createUser,
@@ -71,10 +71,10 @@ export const auth = os.auth.router({
 
   deleteAccount: os.auth.deleteAccount
     .use(rateLimited("signIn"))
-    .handler(async ({ input, context: { db, filesDir } }) => {
+    .handler(async ({ input, context: { db, usersDir } }) => {
       const isDeleted = await withVerifiedUser(db, input, ({ user }) => {
-        // Files first, so that if they can't be deleted, the user is still there to try again.
-        deleteUserFiles(filesDir, user.id);
+        // Databases first, so that if they can't be deleted, the user is still there to try again.
+        deleteUserDatabases(usersDir, user.id);
         deleteUser(db, user.id);
         return true;
       });

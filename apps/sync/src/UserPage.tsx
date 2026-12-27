@@ -5,52 +5,22 @@ import {
   ScrollArea,
   ScrollAreaViewport,
 } from "@byearlybird/ui";
-import { CaretLeftIcon, FilesIcon } from "@phosphor-icons/react";
-import type { Collection, User, UserFile } from "@sync/contract";
-import { api } from "./client";
+import { CaretLeftIcon, DatabaseIcon } from "@phosphor-icons/react";
+import type { User, UserDatabase, UserDetails } from "@sync/contract";
 import { Collections } from "./Collections";
 import { DeleteUserDialog } from "./DeleteUserDialog";
 import { ResetPasswordDialog } from "./ResetPasswordDialog";
 
-type UserPageData = {
-  user: User;
-  files: UserFile[];
-  /** `null` if the user has no files. */
-  openFile: { name: string; collections: Collection[] } | null;
-};
-
-/** Opens the user's first file unless given the name of another. */
-export async function loadUserPage({
-  id,
-  name,
-}: {
-  id: string;
-  name?: string;
-}): Promise<UserPageData> {
-  if (name !== undefined) {
-    const [{ user, files }, openFile] = await Promise.all([
-      api.admin.users.files({ id }),
-      api.admin.users.file({ id, name }),
-    ]);
-    return { user, files, openFile };
-  }
-
-  const { user, files } = await api.admin.users.files({ id });
-  const firstFile = files[0];
-  if (!firstFile) return { user, files, openFile: null };
-
-  const openFile = await api.admin.users.file({ id, name: firstFile.name });
-  return { user, files, openFile };
-}
-
 export function UserPage({
-  data: { user, files, openFile },
+  data: { user, databases, openDatabase },
   search,
 }: {
-  data: UserPageData;
+  data: UserDetails;
   search: { collection?: string };
 }) {
-  const fileDetails = files.find((file) => file.name === openFile?.name);
+  const openDetails = databases.find(
+    (database) => database.name === openDatabase?.name,
+  );
 
   return (
     <ScrollArea className="h-full">
@@ -80,20 +50,24 @@ export function UserPage({
             </div>
           </header>
 
-          {openFile ? (
+          {openDatabase ? (
             <>
-              <FileTabs user={user} files={files} openName={openFile.name} />
+              <DatabaseTabs
+                user={user}
+                databases={databases}
+                openName={openDatabase.name}
+              />
               <Collections
-                collections={openFile.collections}
+                collections={openDatabase.collections}
                 openName={search.collection}
-                detail={fileDetails && describeFile(fileDetails)}
+                detail={openDetails && describeDatabase(openDetails)}
               />
             </>
           ) : (
             <EmptyState
-              icon={FilesIcon}
-              title="No files yet"
-              detail="A database shows up here once their app syncs it."
+              icon={DatabaseIcon}
+              title="No databases yet"
+              detail="They show up here once their app syncs them."
             />
           )}
         </div>
@@ -102,31 +76,31 @@ export function UserPage({
   );
 }
 
-function FileTabs({
+function DatabaseTabs({
   user,
-  files,
+  databases,
   openName,
 }: {
   user: User;
-  files: UserFile[];
+  databases: UserDatabase[];
   openName: string;
 }) {
   return (
-    <NavTabs aria-label="Files" className="px-5 md:px-8">
-      {files.map((file) => (
+    <NavTabs aria-label="Databases" className="px-5 md:px-8">
+      {databases.map((database) => (
         <NavTabsItem
-          key={file.name}
-          href={`/users/${user.id}/files/${file.name}`}
-          active={file.name === openName}
+          key={database.name}
+          href={`/users/${user.id}/databases/${database.name}`}
+          active={database.name === openName}
         >
-          {file.name}
+          {database.name}
         </NavTabsItem>
       ))}
     </NavTabs>
   );
 }
 
-function describeFile({ sizeBytes, modifiedAtMs }: UserFile): string {
+function describeDatabase({ sizeBytes, modifiedAtMs }: UserDatabase): string {
   const modifiedAt = new Date(modifiedAtMs).toLocaleString([], {
     dateStyle: "medium",
     timeStyle: "short",

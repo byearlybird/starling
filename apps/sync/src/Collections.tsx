@@ -24,7 +24,7 @@ export function Collections({
     return (
       <EmptyState
         icon={FilesIcon}
-        title="Nothing in this file yet"
+        title="Nothing in this database yet"
         detail="Records show up here once their app syncs some."
       />
     );
