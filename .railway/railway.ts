@@ -1,6 +1,7 @@
 import {
   defineRailway,
   github,
+  image,
   preserve,
   project,
   service,
@@ -17,11 +18,11 @@ export default defineRailway(() => {
   });
 
   const sync = service("sync", {
-    source: github("byearlybird/sync", { branch: "main" }),
-    start: "bun run start",
-    healthcheck: "/",
-    // The app runs in /app and keeps its data in ./data.
-    volumeMounts: { "/app/data": data },
+    source: image("ghcr.io/byearlybird/starling:0.3.0"),
+    start: "starling serve",
+    healthcheck: "/up",
+    // The image runs in /storage and keeps its data in ./data.
+    volumeMounts: { "/storage/data": data },
     env: {
       // Set in Railway, so the password stays out of git.
       ADMIN_PASSWORD: preserve(),

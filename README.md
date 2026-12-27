@@ -39,7 +39,7 @@ There's also a Docker image for x64, `ghcr.io/byearlybird/starling:<version>`. I
 
 ## Deploy to Railway
 
-`.railway/railway.ts` declares Sync, the volume that holds its data, and the demo. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
+`.railway/railway.ts` declares Sync, from its Docker image, the volume that holds its data, and the demo, from this repository. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
 
 1. Create an empty Railway project just for Sync. Applying **deletes** anything in the project that the file doesn't declare.
 2. Run `railway login`, then `railway link`.
@@ -47,6 +47,8 @@ There's also a Docker image for x64, `ghcr.io/byearlybird/starling:<version>`. I
 4. Set `ADMIN_PASSWORD` on the `sync` service in Railway. It won't start without one.
 5. Generate a domain for `sync` in its networking settings, then one for `demo`.
 6. Redeploy `demo`, which finds Sync by its domain and won't start without one.
+
+To update Sync, change the image's version in the file and apply it again.
 
 Anyone who signs up in the demo gets a real account in this Sync. To go without the demo, remove it from the file before applying.
 
