@@ -14,9 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Installs the version that package.json's `packageManager` names.
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bun check
       - run: bun test
