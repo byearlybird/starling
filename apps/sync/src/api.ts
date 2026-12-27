@@ -7,11 +7,11 @@ import type { AllowedOrigins } from "./allowed-origins";
 import { admin } from "./admin-routes";
 import { deriveSessionKey } from "./admin-session";
 import { auth } from "./auth-routes";
-import { API_PATH } from "@sync/contract";
+import { API_PATH, DATABASES_PATH } from "@sync/contract";
 import { withCors } from "./cors";
-import { createSyncHandler } from "./database-routes";
 import type { Context } from "./orpc";
 import { reset } from "./reset-routes";
+import { sync } from "./sync-route";
 import {
   createRateLimiter,
   readClientKey,
@@ -30,7 +30,7 @@ type ApiOptions = {
 };
 
 const handler = new OpenAPIHandler(
-  { auth, reset, admin },
+  { auth, sync, admin, reset },
   {
     plugins: [new ResponseHeadersPlugin()],
     clientInterceptors: [onError(explainError)],
@@ -77,16 +77,11 @@ export function createApiRoutes({
     return response ?? notFound();
   }
 
-  const syncRoute = withCors(allowedOrigins, createSyncHandler(db, usersDir));
-
   return {
     // Without CORS, as the admin's routes trust a cookie.
     [`${API_PATH}/*`]: serveApi,
     [`${API_PATH}/auth/*`]: withCors(allowedOrigins, serveApi),
-    [`${API_PATH}/databases/:name/sync`]: {
-      OPTIONS: syncRoute,
-      POST: syncRoute,
-    },
+    [`${API_PATH}${DATABASES_PATH}/*`]: withCors(allowedOrigins, serveApi),
   };
 }
 

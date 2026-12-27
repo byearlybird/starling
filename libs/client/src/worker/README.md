@@ -111,7 +111,7 @@ are:
 | Option         |                                                                                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `file`         | The file's name in this origin's OPFS, as you'd pass it to core's `open`, such as `tasks.starling`.                                         |
-| `sync.url`     | Each request of a sync is POSTed here. The server answers with `handleSync` or `db.answerSync`.                                             |
+| `sync.url`     | Each request of a sync is POSTed here. The server answers with `db.answerSync`'s reply.                                                     |
 | `sync.headers` | Sent with every sync request, for example `Authorization`. An object, because it crosses to the worker as a message.                        |
 | `sync.pollMs`  | Also syncs this many milliseconds after each sync ends, to hear of other devices' writes.                                                   |
 
@@ -152,8 +152,8 @@ const client = createClient(databases, {
 A call rejects with the error its query or mutator threw in the worker. An error from the database
 keeps its `code`, such as `"exists"` or `"not-found"`. So does every error this library throws:
 `"invalid"` for a call it can't make, such as an async query, and `"closed"` for a database that
-was closed. A sync that the server refused keeps its HTTP
-`status`.
+was closed. A sync that got no answer has the code `"network"`. One that the server refused has
+`"http"`, and its HTTP `status`.
 
 ## Status
 
@@ -161,8 +161,6 @@ was closed. A sync that the server refused keeps its HTTP
   - `syncing`
   - `synced`
   - `offline`: it couldn't reach the server, and will try again
-  - `gone`: the server answered 410. The server no longer has the
-    database, so syncing stops.
 - `client.status` is the worst status across all your open databases, for a single badge in the
   app.
 - `db.sync()` syncs now. It resolves once the database is in step, and rejects if it can't get there.

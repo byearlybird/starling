@@ -2,10 +2,10 @@ import { createORPCClient, ORPCError } from "@orpc/client";
 import type { ContractRouterClient } from "@orpc/contract";
 import { ResponseValidationPlugin } from "@orpc/contract/plugins";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
-import { API_PATH, contract } from "@sync/contract";
+import { authContract } from "@sync/contract/auth";
+import { API_PATH } from "@sync/contract/paths";
 
-/** Just the public API: the admin's is closed to other origins. */
-const publicContract = { auth: contract.auth };
+const publicContract = { auth: authContract };
 
 /** Pass the user's token with the calls that need one. */
 type CallContext = { token?: string };

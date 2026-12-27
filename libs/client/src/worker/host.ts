@@ -1,9 +1,8 @@
 import { open, sync } from "@starlingdb/core";
 import type { FileAdapter, SharedDb } from "@starlingdb/core";
-import { httpExchange } from "@starlingdb/core/http";
-import type { SyncFetch } from "@starlingdb/core/http";
 import type { DatabaseDefinition } from "./database";
 import { dbError } from "./error";
+import { httpExchange, type SyncFetch } from "./http";
 import type {
   OpenOptions,
   Port,
@@ -109,7 +108,6 @@ class Opened {
   private pollTimer?: ReturnType<typeof setTimeout>;
   private running?: Promise<void>;
   private again = false;
-  private gone = false;
 
   constructor(
     private readonly options: OpenOptions & {
@@ -135,10 +133,7 @@ class Opened {
     this.db.catch(() => {}); // Not lost: the first call on it reports why it didn't open.
     this.tabs = new BroadcastChannel(`@byearlybird/starling-client:${file}`);
     this.tabs.onmessage = () => this.changed(false);
-    if (options.sync) {
-      this.status("syncing");
-      this.sync().catch(() => {});
-    }
+    if (options.sync) this.sync().catch(() => {});
   }
 
   async handle(
@@ -193,8 +188,7 @@ class Opened {
    * resolves after the second one.
    */
   sync(): Promise<void> {
-    if (!this.options.sync || this.gone || this.closed)
-      return Promise.resolve();
+    if (!this.options.sync || this.closed) return Promise.resolve();
     if (this.running) {
       this.again = true;
       return this.running;
@@ -215,10 +209,8 @@ class Opened {
       } while (this.again && !this.closed);
       this.status("synced");
     } catch (error) {
-      if ((error as { code?: unknown } | undefined)?.code === "gone")
-        this.stop();
       // Offline, or the server is down. What was written waits here and goes with the next sync.
-      else this.status("offline");
+      this.status("offline");
       throw error;
     }
   }
@@ -247,17 +239,11 @@ class Opened {
   /** Called when any sync ends, so polling only fills the gaps between syncs. */
   private pollLater() {
     const ms = this.options.sync?.pollMs;
-    if (ms === undefined || this.closed || this.gone) return;
+    if (ms === undefined || this.closed) return;
     clearTimeout(this.pollTimer);
     this.pollTimer = setTimeout(() => {
       if (!this.running) this.sync().catch(() => {});
     }, ms);
-  }
-
-  private stop() {
-    this.gone = true;
-    clearTimeout(this.pollTimer);
-    this.status("gone");
   }
 
   private async close(destroy: boolean) {

@@ -1,7 +1,10 @@
-import { memory, open, sync, type FileAdapter } from "@starlingdb/core";
-import { httpExchange } from "@starlingdb/core/http";
-// Loads StarlingDB's WASM, which `open` would otherwise fetch as a page does.
-import "@starlingdb/core/node";
+import {
+  memory,
+  open,
+  sync,
+  type FileAdapter,
+  type SyncReply,
+} from "@starlingdb/core";
 import { createAccountKey } from "@sync/account-key";
 import {
   connect,
@@ -93,7 +96,16 @@ function openFile(
   return {
     async sync() {
       if (!options.sync) return;
-      await sync(await db, httpExchange(options.sync.url, {}, fetch));
+      const { url } = options.sync;
+      await sync(await db, async (request) => {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(request),
+        });
+        if (!response.ok) throw new Error(`Refused with ${response.status}`);
+        return response.json() as Promise<SyncReply>;
+      });
     },
     close: async () => (await db).close(),
     async destroy() {

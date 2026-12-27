@@ -1,12 +1,10 @@
 import { ORPCError } from "@orpc/server";
-import { readBearerToken } from "./bearer-token";
+import { readBearerToken, requireSignedInUser } from "./bearer-token";
+import { deleteAccount } from "./delete-account";
 import { os, rateLimited } from "./orpc";
-import { deleteUserDatabases } from "./user-databases";
 import {
   changeCredentials,
   createUser,
-  deleteUser,
-  findUserByToken,
   issueToken,
   revokeToken,
   startSession,
@@ -41,16 +39,9 @@ export const auth = os.auth.router({
     revokeToken(db, token);
   }),
 
-  user: os.auth.user.handler(({ context: { db, reqHeaders } }) => {
-    const token = readBearerToken(reqHeaders);
-    const user = token && findUserByToken(db, token, Date.now());
-    if (!user) {
-      throw new ORPCError("UNAUTHORIZED", {
-        message: "Missing, expired or revoked token",
-      });
-    }
-    return { user };
-  }),
+  user: os.auth.user.handler(({ context }) => ({
+    user: requireSignedInUser(context),
+  })),
 
   // Both share sign-in's limit, so they give no more guesses at a password.
   changeCredentials: os.auth.changeCredentials
@@ -73,9 +64,7 @@ export const auth = os.auth.router({
     .use(rateLimited("signIn"))
     .handler(async ({ input, context: { db, usersDir } }) => {
       const isDeleted = await withVerifiedUser(db, input, ({ user }) => {
-        // Databases first, so that if they can't be deleted, the user is still there to try again.
-        deleteUserDatabases(usersDir, user.id);
-        deleteUser(db, user.id);
+        deleteAccount(db, usersDir, user.id);
         return true;
       });
       if (!isDeleted) throw wrongCredentials();

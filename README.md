@@ -14,7 +14,7 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
 
 - `apps/sync`: Sync itself, the API and the dashboard
 - `apps/demo`: an example todo list that signs its users up and in through Sync, and syncs their todos between devices. With `bun dev` running, start it with `bun dev:demo` and open http://localhost:3001.
-- `libs/contract`: the API contract, imported as `@sync/contract`
+- `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@sync/contract`
 - `libs/account-key`: the keys made from a user's password, imported as `@sync/account-key`
 - `libs/client`: an app's side of Sync, published as `@byearlybird/starling-client`. See [its README](libs/client/README.md).
 - `libs/router`: the router both apps use, imported as `@sync/router`. See [its README](libs/router/README.md).
@@ -128,14 +128,16 @@ Without the code, they can only start over: that deletes their synced data, in e
 
 ```ts
 import { sync } from "@starlingdb/core";
-import { httpExchange } from "@starlingdb/core/http";
 
-await sync(
-  db,
-  httpExchange("https://sync.example.com/api/databases/notes/sync", {
-    Authorization: `Bearer ${token}`,
-  }),
-);
+await sync(db, async (request) => {
+  const response = await fetch("https://sync.example.com/api/databases/notes/sync", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  if (!response.ok) throw new Error(`Sync failed: ${response.status}`);
+  return response.json();
+});
 ```
 
 With `@byearlybird/starling-client/worker`, pass the same address and header as `sync.url` and `sync.headers`, and set `sync.pollMs`, to hear of other devices' changes. Keep the app and Sync on versions of StarlingDB that speak the same sync protocol.

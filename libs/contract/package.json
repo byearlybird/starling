@@ -3,9 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./auth": "./src/auth.ts",
+    "./paths": "./src/paths.ts"
+  },
   "dependencies": {
     "@orpc/contract": "^1.17.4",
+    "@starlingdb/core": "^0.4.1",
     "zod": "^4.6.7"
   }
 }

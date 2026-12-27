@@ -1,6 +1,5 @@
-import { sync } from "@starlingdb/core";
+import { sync, type SyncReply } from "@starlingdb/core";
 import { Db, memoryFile } from "@starlingdb/core/node";
-import { httpExchange } from "@starlingdb/core/http";
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -235,11 +234,18 @@ async function createSignedInUser(email: string) {
 /** A copy of a database, as an app on one of the user's devices holds it. */
 function createDevice(token: string, database: string) {
   const copy = new Db<{ notes: { text: string } }>(memoryFile());
-  const url = new URL(`/api/databases/${database}/sync`, server.url);
+  const path = `/api/databases/${database}/sync`;
   return {
     add: (id: string, text: string) => copy.insert("notes", id, { text }),
     texts: () => copy.query("notes").map((note) => note.values.text),
-    sync: () => sync(copy, httpExchange(url, bearer(token))),
+    sync: () =>
+      sync(copy, async (body) => {
+        const response = await call("POST", path, {
+          headers: bearer(token),
+          body,
+        });
+        return response.json() as Promise<SyncReply>;
+      }),
   };
 }
 
@@ -273,6 +279,29 @@ test("a sync needs a token and a plain database name", async () => {
   for (const name of ["..%2Fescape", "a.b", "Notes", "a".repeat(65)]) {
     expect(await statusFor(name)).toBe(400);
   }
+});
+
+test("a sync request that StarlingDB can't read is refused, with the reason", async () => {
+  const { token } = await createSignedInUser("unreadable@example.com");
+  const refusalOf = async (body: string) => {
+    const response = await fetch(
+      new URL("/api/databases/notes/sync", server.url),
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", ...bearer(token) },
+        body,
+      },
+    );
+    expect(response.status).toBe(400);
+    return ((await response.json()) as { message: string }).message;
+  };
+
+  expect(await refusalOf("not json")).toContain("Malformed");
+  expect(await refusalOf('{"v":2,"ranges":"abc"}')).toContain("`ranges`");
+  expect(await refusalOf('{"v":3}')).toContain("version 3");
+  // A bad record is the request's fault too, and not damage in the server's file.
+  const changes = [{ collection: "notes", id: "a", record: "nonsense" }];
+  expect(await refusalOf(JSON.stringify({ v: 2, changes }))).toContain("notes/a");
 });
 
 test("a sync can be called from another origin, refusals included", async () => {

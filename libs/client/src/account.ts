@@ -1,5 +1,4 @@
-import type { SyncFetch } from "@starlingdb/core/http";
-import type { Controls, OpenOptions } from "./worker";
+import type { Controls, OpenOptions, SyncFetch } from "./worker";
 import {
   deriveFieldKey,
   derivePasswordKeys,
@@ -8,11 +7,8 @@ import {
   type Login,
   type NewAccount,
 } from "@sync/account-key";
-import {
-  API_PATH,
-  type Session as ServerSession,
-  type User,
-} from "@sync/contract";
+import type { Session as ServerSession, User } from "@sync/contract/auth";
+import { API_PATH, DATABASES_PATH, syncPath } from "@sync/contract/paths";
 import { bearer, createApi } from "./api";
 import {
   fileName,
@@ -152,7 +148,7 @@ export function connect({
 }: ConnectOptions): Connection {
   const api = createApi(url);
   const storageKey = `${app}:account`;
-  const databasesUrl = new URL(`${API_PATH}/databases/`, url).href;
+  const databasesUrl = new URL(`${API_PATH}${DATABASES_PATH}/`, url).href;
   const readSaved = () => readSavedAccount(storage, storageKey);
 
   let saved = readSaved();
@@ -204,7 +200,7 @@ export function connect({
       return {
         file: path,
         sync: {
-          url: `${databasesUrl}${database}/sync`,
+          url: new URL(API_PATH + syncPath(database), url).href,
           pollMs: syncs === "polling" ? POLL_MS : undefined,
         },
       };

@@ -7,13 +7,10 @@ import {
   secretsMatch,
   SESSION_DURATION_MS,
 } from "./admin-session";
+import { deleteAccount } from "./delete-account";
 import { os, rateLimited, type Context } from "./orpc";
-import {
-  deleteUserDatabases,
-  listUserDatabases,
-  readUserDatabase,
-} from "./user-databases";
-import { createReset, deleteUser, findUser, listUsers } from "./user-store";
+import { listUserDatabases, readUserDatabase } from "./user-databases";
+import { createReset, findUser, listUsers } from "./user-store";
 
 const SESSION_COOKIE = "admin_session";
 
@@ -63,9 +60,7 @@ export const admin = os.admin.router({
 
     delete: os.admin.users.delete.handler(({ input, context }) => {
       const user = requireUser(context.db, input.id);
-      // Databases first, so that if they can't be deleted, the user is still there to try again.
-      deleteUserDatabases(context.usersDir, user.id);
-      deleteUser(context.db, user.id);
+      deleteAccount(context.db, context.usersDir, user.id);
     }),
 
     read: os.admin.users.read.handler(({ input, context: { db, usersDir } }) => {

@@ -1,13 +1,10 @@
-import type { SyncFetch } from "@starlingdb/core/http";
+import type { SyncFetch } from "./http";
 
-/**
- * Whether a database is in step with its server.
- * `gone` means the server said it no longer has the database (410), so syncing stopped.
- */
-export type SyncStatus = "syncing" | "synced" | "offline" | "gone";
+/** Whether a database is in step with its server. */
+export type SyncStatus = "syncing" | "synced" | "offline";
 
 export type SyncOptions = {
-  /** Where each request of a sync is POSTed, as JSON. The server answers with `answerSync`'s reply. */
+  /** Where each request of a sync is POSTed, as JSON. The server answers with `db.answerSync`'s reply, as JSON. */
   url: string;
   /**
    * Headers sent with every request to `url`, such as `Authorization`. They are an object and not

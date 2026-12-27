@@ -12,7 +12,6 @@ import type {
   DatabaseDefinition,
   Handle,
   Openers,
-  OverallStatus,
   SyncStatus,
 } from "../worker";
 import { dbError } from "../worker/error";
@@ -123,18 +122,16 @@ export function createHooks<
    * again after each change. The database stays open until the entry is dropped.
    */
   function entryFor({ key, target, query, args }: Request): Entry {
-    const existing = usableEntry(key);
-    if (existing) return existing;
-    const stale = entries.get(key);
-    clearTimeout(stale?.timer);
-    stale?.drop();
+    const existing = entries.get(key);
+    if (existing && !isStale(existing)) return existing;
+    existing?.drop();
     const [name, ...arg] = target;
     const db = client.open(name, ...arg);
-    let settle!: () => void;
+    const { promise: settled, resolve: settle } = Promise.withResolvers<void>();
     const entry: Entry = {
       db,
       state: PENDING,
-      settled: new Promise((resolve) => (settle = resolve)),
+      settled,
       listeners: new Set(),
       drop,
     };
@@ -166,6 +163,7 @@ export function createHooks<
     const stop = db.onChange(load);
     function drop() {
       dropped = true;
+      clearTimeout(entry.timer);
       stop();
       entries.delete(key);
       void db.close();
@@ -175,11 +173,9 @@ export function createHooks<
     return entry;
   }
 
-  /** Leaves out an entry that is only kept and whose file was destroyed since, as signing out does. */
-  function usableEntry(key: string): Entry | undefined {
-    const entry = entries.get(key);
-    if (entry && !isUsed(entry) && entry.db.closed) return undefined;
-    return entry;
+  /** Whether an entry is only kept, and its file was destroyed since, as signing out does. */
+  function isStale(entry: Entry): boolean {
+    return entry.db.closed && !isUsed(entry);
   }
 
   /** An entry still loading counts as used, for a component that is waiting on it. */
@@ -217,9 +213,10 @@ export function createHooks<
     // `useSyncExternalStore` needs the same array back until a result changes.
     const last = useRef<QueryResult<unknown>[]>([]);
     return useSyncExternalStore(subscribe, () => {
-      const next = requests.map(
-        ({ key }) => usableEntry(key)?.state ?? PENDING,
-      );
+      const next = requests.map(({ key }) => {
+        const entry = entries.get(key);
+        return entry && !isStale(entry) ? entry.state : PENDING;
+      });
       const same =
         next.length === last.current.length &&
         next.every((state, i) => state === last.current[i]);
@@ -352,16 +349,13 @@ export function createHooks<
    * component is mounted. That status is `undefined` until the database is open, or if it doesn't
    * sync.
    */
-  function useSyncStatus(): OverallStatus;
+  function useSyncStatus(): SyncStatus;
   function useSyncStatus<const R extends Ref>(
     database: R,
   ): SyncStatus | undefined;
   function useSyncStatus(database?: Ref): SyncStatus | undefined {
     const overall = useSyncExternalStore(
-      (listener) => {
-        const stop = client.onStatus(listener);
-        return () => void stop();
-      },
+      client.onStatus,
       // Given a database, the overall status isn't shown, so its changes don't render.
       () => (database === undefined ? client.status : undefined),
     );
@@ -400,10 +394,8 @@ export function createHooks<
  * database is opened in an effect, which runs later.
  */
 function waitingDatabase(definition: DatabaseDefinition) {
-  let open!: (db: Handle<DatabaseDefinition>) => void;
-  let opened = new Promise<Handle<DatabaseDefinition>>(
-    (resolve) => (open = resolve),
-  );
+  const first = Promise.withResolvers<Handle<DatabaseDefinition>>();
+  let opened = first.promise;
   const remote = (group: "queries" | "mutators", on: "query" | "mutate") =>
     Object.fromEntries(
       Object.keys(definition[group]).map((name) => [
@@ -420,7 +412,7 @@ function waitingDatabase(definition: DatabaseDefinition) {
     db,
     /** Called each time the effect opens the database. Later calls go to the latest handle. */
     open(handle: Handle<DatabaseDefinition>) {
-      open(handle);
+      first.resolve(handle);
       opened = Promise.resolve(handle);
     },
   };

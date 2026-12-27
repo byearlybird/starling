@@ -1,7 +1,7 @@
 export { ORPCError } from "@orpc/client";
 export { createAccountKey, MIN_PASSWORD_LENGTH } from "@sync/account-key";
 export type { Login, NewAccount } from "@sync/account-key";
-export type { User } from "@sync/contract";
+export type { User } from "@sync/contract/auth";
 export { connect, OtherAccountError } from "./account";
 export type {
   Account,

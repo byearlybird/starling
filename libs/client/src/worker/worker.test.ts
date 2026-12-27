@@ -1,10 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import { memory, type Tx } from "@starlingdb/core";
-import { handleSync, type SyncFetch } from "@starlingdb/core/http";
+import type { Tx } from "@starlingdb/core";
 import { Db, memoryFile } from "@starlingdb/core/node";
 import { createClient } from "./client";
 import { defineDatabase } from "./database";
-import { host } from "./host";
+import type { SyncFetch } from "./http";
 import { createClientInMemory } from "./memory";
 import type { OpenOptions } from "./protocol";
 
@@ -55,11 +54,8 @@ const databases = { tasks: Tasks };
 
 /** A page and a worker. Each file is created in memory the first time it's opened. */
 function setup(fetch?: SyncFetch) {
-  const channel = new MessageChannel();
-  host(channel.port1 as any, databases, memory());
   // Each test says how its database is opened. The opener passes its options on unchanged.
-  const starling = createClient(databases, {
-    worker: () => channel.port2 as any,
+  const starling = createClientInMemory(databases, {
     device: "laptop",
     open: { tasks: (options: OpenOptions) => options },
     fetch,
@@ -69,7 +65,7 @@ function setup(fetch?: SyncFetch) {
 
 /** Answers a sync request as a server would, from its copy. */
 const answerFrom = (server: Db<Schema>, init: RequestInit) =>
-  handleSync(new Request("https://server.example", init), server);
+  Response.json(server.answerSync(JSON.parse(init.body as string)));
 
 async function rejection(promise: Promise<unknown>): Promise<string> {
   try {
@@ -321,7 +317,7 @@ test("onChange is called during a long sync, a few times a second, and for one t
   expect(await slow.query.count()).toBe(20_000);
 });
 
-test("a server that's down makes it offline; one that answers 410 makes it gone, for good", async () => {
+test("a server that's down makes it offline, until a sync gets through", async () => {
   const { starling } = setup();
   globalThis.fetch = (async () => {
     throw new TypeError("Failed to fetch");
@@ -336,14 +332,12 @@ test("a server that's down makes it offline; one that answers 410 makes it gone,
   expect(db.status).toBe("offline");
   expect(starling.status).toBe("offline");
 
-  globalThis.fetch = (async () =>
-    new Response("closed", { status: 410 })) as unknown as typeof fetch;
-  expect(await rejection(db.sync())).toBe(
-    "the server no longer has this database",
-  );
-  expect(db.status).toBe("gone");
-  expect(starling.status).toBe("synced"); // A database that's gone doesn't count against the rest.
-  await db.sync(); // It also no longer tries to sync.
+  const server = new Db<Schema>(memoryFile(), "server");
+  globalThis.fetch = (async (_url: string, init: RequestInit) =>
+    answerFrom(server, init)) as typeof fetch;
+  await db.sync();
+  expect(db.status).toBe("synced");
+  expect(starling.status).toBe("synced");
 });
 
 test("a fetch given to the client sends every request of a sync, from the page", async () => {
@@ -394,12 +388,6 @@ test("through the page's fetch, a refused sync keeps its status, and a failed on
     message: "the sync request to /api/sync did not get an answer",
   });
   expect(db.status).toBe("offline");
-
-  answer = async () => new Response("closed", { status: 410 });
-  expect(await rejection(db.sync())).toBe(
-    "the server no longer has this database",
-  );
-  expect(db.status).toBe("gone");
 });
 
 test("with pollMs, a write on the server arrives without a write here", async () => {

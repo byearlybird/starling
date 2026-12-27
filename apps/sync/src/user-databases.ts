@@ -1,3 +1,4 @@
+import type { SyncReply, SyncRequest } from "@starlingdb/core";
 import { Db, diskFile } from "@starlingdb/core/node";
 import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
@@ -5,38 +6,25 @@ import type { Collection, UserDatabase } from "@sync/contract";
 
 // Each user has a directory, named by their ID, with a file for each of their databases. IDs and
 // names become paths here, so only pass the ID of a user who exists, and a name that
-// `isDatabaseName` accepts.
+// the sync contract accepts.
 
 const EXTENSION = ".starling";
 const MAX_RECORDS_PER_COLLECTION = 100;
 
-/** Lowercase only, as some file systems would keep `Notes` and `notes` in one file. */
-export function isDatabaseName(name: string): boolean {
-  return /^[a-z0-9_-]{1,64}$/.test(name);
-}
-
-/**
- * The file is made by the first sync. It's open only while answering, which is synchronous, so
- * requests can't collide over it and there is nothing to close when the server stops.
- */
-export function openUserDatabase(
+/** The first sync makes the file. It's open only while answering, so there's nothing to close when the server stops. */
+export function answerSync(
   usersDir: string,
   userId: string,
   name: string,
-): Pick<Db, "answerSync"> {
-  const userDir = path.join(usersDir, userId);
-  // Not in `answerSync`, where it could bring back the directory of a user deleted since.
-  mkdirSync(userDir, { recursive: true });
-  return {
-    answerSync(request) {
-      const db = new Db(diskFile(databasePath(usersDir, userId, name)));
-      try {
-        return db.answerSync(request);
-      } finally {
-        db.close();
-      }
-    },
-  };
+  request: SyncRequest,
+): SyncReply {
+  mkdirSync(path.join(usersDir, userId), { recursive: true });
+  const db = new Db(diskFile(databasePath(usersDir, userId, name)));
+  try {
+    return db.answerSync(request);
+  } finally {
+    db.close();
+  }
 }
 
 export function listUserDatabases(

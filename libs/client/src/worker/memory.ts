@@ -1,5 +1,10 @@
 import { memory } from "@starlingdb/core";
-import { createClient, type Client, type Openers } from "./client";
+import {
+  createClient,
+  type Client,
+  type ClientOptions,
+  type Openers,
+} from "./client";
 import type { DatabaseDefinition } from "./database";
 import { host } from "./host";
 import type { Port } from "./protocol";
@@ -14,13 +19,12 @@ export function createClientInMemory<
   Open extends Openers<Databases>,
 >(
   databases: Databases,
-  options: { open: Open; device?: string },
+  options: Omit<ClientOptions<Open>, "worker">,
 ): Client<Databases, Open> {
   const channel = new MessageChannel();
   host(channel.port1 as unknown as Port, databases, memory());
   return createClient(databases, {
+    ...options,
     worker: () => channel.port2 as unknown as Port,
-    device: options.device,
-    open: options.open,
   });
 }

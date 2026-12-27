@@ -1,6 +1,6 @@
-import type { SyncFetch } from "@starlingdb/core/http";
 import type { DatabaseDefinition } from "./database";
 import { dbError } from "./error";
+import type { SyncFetch } from "./http";
 import type {
   OpenOptions,
   Port,
@@ -60,9 +60,6 @@ export type Handle<D extends DatabaseDefinition> = {
   readonly mutate: RemoteAll<D["mutators"]>;
 } & Controls;
 
-/** The status to show for all databases together. It is the worst of their statuses. */
-export type OverallStatus = Exclude<SyncStatus, "gone">;
-
 /**
  * How each database is opened. Each opener turns what the app passes to `open` into the database's
  * options. An opener takes one argument at most, so pass several values in an object.
@@ -97,10 +94,17 @@ export type Client<
     ...arg: Parameters<Open[K]>
   ): string;
   /** The worst status of the open databases that sync. Show it as the app's status. */
-  readonly status: OverallStatus;
-  onStatus(listener: (status: OverallStatus) => void): () => void;
+  readonly status: SyncStatus;
+  onStatus(listener: (status: SyncStatus) => void): () => void;
   /** Closes every database and stops the worker. */
   close(): Promise<void>;
+};
+
+export type ClientOptions<Open> = {
+  worker: () => Port;
+  device?: string;
+  open: Open;
+  fetch?: SyncFetch;
 };
 
 /**
@@ -118,15 +122,7 @@ export type Client<
 export function createClient<
   Databases extends Record<string, DatabaseDefinition>,
   Open extends Openers<Databases>,
->(
-  databases: Databases,
-  options: {
-    worker: () => Port;
-    device?: string;
-    open: Open;
-    fetch?: SyncFetch;
-  },
-): Client<Databases, Open> {
+>(databases: Databases, options: ClientOptions<Open>): Client<Databases, Open> {
   const { device } = options;
   if (device === "") throw dbError("invalid", "`device` must not be empty");
   let worker: Port | undefined;
@@ -136,10 +132,10 @@ export function createClient<
     { resolve: (value: any) => void; reject: (error: Error) => void }
   >();
   const handles = new Map<number, HandleState>();
-  const statusListeners = new Set<(status: OverallStatus) => void>();
+  const statusListeners = new Set<(status: SyncStatus) => void>();
   /** Each open handle, keyed `${database}\n${file}`, with how many opens it has. */
   const shared = new Map<string, { db: Handle<any>; opens: number }>();
-  let overall: OverallStatus = "synced";
+  let overall: SyncStatus = "synced";
 
   function post(message: ToWorker) {
     if (!worker) {
@@ -223,7 +219,7 @@ export function createClient<
 
   function updateOverall() {
     const all = [...handles.values()].map((handle) => handle.status);
-    const next: OverallStatus = all.includes("offline")
+    const next: SyncStatus = all.includes("offline")
       ? "offline"
       : all.includes("syncing")
         ? "syncing"

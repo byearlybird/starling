@@ -74,7 +74,7 @@ useQuery(id ? ["project", id] : null, "tasks"); // null opens nothing
 | `useSuspenseQueries(name, openWith, query, ...args)` | The same list, for a component inside `<Suspense>`. Each `data` is always set.                      |
 | `useDatabase(database)`                              | The database, to call its mutators and `sync`.                                                      |
 | `useSyncStatus()`                                    | The worst status across every open database, for a single badge.                                    |
-| `useSyncStatus(database)`                            | That database's own status, including `gone`.                                                       |
+| `useSyncStatus(database)`                            | That database's own status.                                                                         |
 
 ### Read a query with `useQuery`
 

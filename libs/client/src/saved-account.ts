@@ -1,4 +1,4 @@
-import { UserSchema } from "@sync/contract";
+import { UserSchema } from "@sync/contract/auth";
 import * as z from "zod/mini";
 
 const SavedAccountSchema = z.object({
