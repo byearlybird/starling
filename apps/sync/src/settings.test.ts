@@ -7,7 +7,7 @@ test("only the admin password is required, and a blank setting isn't set", () =>
   const defaults: Settings = {
     ADMIN_PASSWORD,
     PORT: 3000,
-    TRUST_PROXY: "none",
+    TRUST_PROXY: null,
     ALLOWED_ORIGINS: "*",
   };
   expect(parseSettings({ ADMIN_PASSWORD })).toEqual(defaults);
@@ -31,9 +31,9 @@ test("every invalid setting is reported at once, without the password", () => {
 test("TRUST_PROXY names the header to trust", () => {
   const trustProxyFor = (value: string) =>
     parseSettings({ ADMIN_PASSWORD, TRUST_PROXY: value }).TRUST_PROXY;
-  expect(trustProxyFor("false")).toBe("none");
+  expect(trustProxyFor("false")).toBe(null);
   expect(trustProxyFor("true")).toBe("x-forwarded-for");
-  expect(trustProxyFor("x-real-ip")).toBe("x-real-ip");
+  expect(trustProxyFor("Fly-Client-IP")).toBe("Fly-Client-IP");
 });
 
 test("PORT is a port number", () => {

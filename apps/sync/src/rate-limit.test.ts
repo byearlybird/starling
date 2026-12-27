@@ -35,7 +35,7 @@ function clientKeyFor(
 
 test("without a proxy, headers can't be used to dodge the limit", () => {
   const headers = { "x-forwarded-for": "1.1.1.1", "x-real-ip": "1.1.1.1" };
-  expect(clientKeyFor("none", headers)).toBe("10.0.0.1");
+  expect(clientKeyFor(null, headers)).toBe("10.0.0.1");
 });
 
 test("behind a proxy, clients are told apart by the address it appended", () => {
@@ -49,7 +49,7 @@ test("behind a proxy, clients are told apart by the address it appended", () => 
   expect(clientKeyFor("x-forwarded-for", spoofed)).toBe("1.1.1.1");
 });
 
-test("behind a proxy that sets X-Real-IP, only that header counts", () => {
-  const headers = { "x-real-ip": "1.1.1.1", "x-forwarded-for": "6.6.6.6" };
-  expect(clientKeyFor("x-real-ip", headers)).toBe("1.1.1.1");
+test("behind a proxy that sets its own header, only that one counts", () => {
+  const headers = { "fly-client-ip": "1.1.1.1", "x-forwarded-for": "6.6.6.6" };
+  expect(clientKeyFor("Fly-Client-IP", headers)).toBe("1.1.1.1");
 });

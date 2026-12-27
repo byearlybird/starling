@@ -5,18 +5,18 @@ import type { TrustProxy } from "./rate-limit";
 const INVALID_ADMIN_PASSWORD =
   "Set the environment variable ADMIN_PASSWORD to at least 12 characters";
 
-const TRUST_PROXY_VALUES = {
-  false: "none",
-  true: "x-forwarded-for",
-  "x-real-ip": "x-real-ip",
-} as const satisfies Record<string, TrustProxy>;
-
 const TrustProxySchema = z.pipe(
-  z.enum(
-    ["false", "true", "x-real-ip"],
-    'TRUST_PROXY must be "true", "false" or "x-real-ip"',
+  z.string().check(
+    // Every such header has a hyphen, so a mistake such as "yes" isn't taken for one.
+    z.regex(
+      /^(true|false|[A-Za-z\d]+(-[A-Za-z\d]+)+)$/,
+      'TRUST_PROXY must be "true", "false" or a header, such as "x-real-ip"',
+    ),
   ),
-  z.transform((value): TrustProxy => TRUST_PROXY_VALUES[value]),
+  z.transform((value): TrustProxy => {
+    if (value === "false") return null;
+    return value === "true" ? "x-forwarded-for" : value;
+  }),
 );
 
 const INVALID_PORT = "PORT must be a number from 1 to 65535";
@@ -35,7 +35,7 @@ const SettingsSchema = z.object({
     .string(INVALID_ADMIN_PASSWORD)
     .check(z.minLength(12, INVALID_ADMIN_PASSWORD)),
   PORT: z._default(PortSchema, 3000),
-  TRUST_PROXY: z._default(TrustProxySchema, "none"),
+  TRUST_PROXY: z._default(TrustProxySchema, null),
   ALLOWED_ORIGINS: z._default(AllowedOriginsSchema, "*"),
 });
 export type Settings = z.infer<typeof SettingsSchema>;

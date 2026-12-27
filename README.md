@@ -35,6 +35,8 @@ ADMIN_PASSWORD='at least 12 characters' PORT=3001 starling serve   # until you p
 
 Settings are environment variables, listed in `.env.example`; `starling` doesn't read `.env`. Serve it over HTTPS. To back it up, stop it and copy its folder.
 
+There's also a Docker image for x64, `ghcr.io/byearlybird/starling:<version>`. It listens on port 80. Mount a volume at `/storage`, or its users are lost on each deploy. It also works with [ONCE](https://github.com/basecamp/once): pass `ADMIN_PASSWORD` to `once deploy` with `--env`.
+
 ## Deploy to Railway
 
 `.railway/railway.ts` declares Sync, the volume that holds its data, and the demo. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.

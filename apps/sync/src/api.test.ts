@@ -44,7 +44,7 @@ function startServer(allowedOrigins: AllowedOrigins = "*") {
       filesDir,
       adminPassword,
       secureCookie: true,
-      trustProxy: "none",
+      trustProxy: null,
       allowedOrigins,
     }),
   });

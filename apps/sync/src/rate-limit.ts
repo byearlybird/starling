@@ -4,15 +4,13 @@ type ConnectionInfo = {
 };
 
 /**
- * How to find the client's address when a reverse proxy sits in front, since
- * connections then all come from the proxy.
+ * The header in which a reverse proxy says who the client is, since connections
+ * then all come from the proxy.
  *
- * - `"none"`: there is no proxy. Any header is whatever the client claims, and
- *   trusting it would let them dodge the limit.
- * - `"x-forwarded-for"`: the proxy appends the address to that header.
- * - `"x-real-ip"`: the proxy sets that header, as Railway's does.
+ * Null when there is no proxy: any header is then whatever the client claims,
+ * and trusting it would let them dodge the limit.
  */
-export type TrustProxy = "none" | "x-forwarded-for" | "x-real-ip";
+export type TrustProxy = string | null;
 
 /** Returns how long to wait before trying again, or 0 if the request may go ahead. */
 export type RateLimiter = (clientKey: string, nowMs: number) => number;
@@ -60,17 +58,9 @@ function readProxiedAddress(
   req: Request,
   trustProxy: TrustProxy,
 ): string | undefined {
-  switch (trustProxy) {
-    case "none":
-      return undefined;
-    case "x-real-ip":
-      return req.headers.get("x-real-ip")?.trim();
-    case "x-forwarded-for":
-      // The proxy appends the address it saw, so only the last entry is trustworthy.
-      return req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
-    default:
-      return trustProxy satisfies never;
-  }
+  if (trustProxy === null) return undefined;
+  // A proxy may append the address it saw to a list, so only the last entry is trustworthy.
+  return req.headers.get(trustProxy)?.split(",").at(-1)?.trim();
 }
 
 /** Groups IPv6 by /64, since one customer usually gets that whole range to pick addresses from. */
