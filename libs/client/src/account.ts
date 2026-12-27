@@ -1,5 +1,5 @@
 import type { SyncFetch } from "@starlingdb/core/http";
-import type { Controls, OpenOptions } from "@starlingdb/worker";
+import type { Controls, OpenOptions } from "./worker";
 import {
   deriveFieldKey,
   derivePasswordKeys,

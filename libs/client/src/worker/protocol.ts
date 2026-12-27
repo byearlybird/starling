@@ -1,0 +1,73 @@
+import type { SyncFetch } from "@starlingdb/core/http";
+
+/**
+ * Whether a database is in step with its server.
+ * `gone` means the server said it no longer has the database (410), so syncing stopped.
+ */
+export type SyncStatus = "syncing" | "synced" | "offline" | "gone";
+
+export type SyncOptions = {
+  /** Where each request of a sync is POSTed, as JSON. The server answers with `answerSync`'s reply. */
+  url: string;
+  /**
+   * Headers sent with every request to `url`, such as `Authorization`. They are an object and not
+   * a function, because they cross to the worker as a message.
+   */
+  headers?: Record<string, string>;
+  /**
+   * Also syncs this many milliseconds after each sync ends, to hear of other devices' writes.
+   */
+  pollMs?: number;
+};
+
+export type OpenOptions = {
+  /** The database's file in this origin's OPFS, as `open` from `@starlingdb/core` takes it, such as `tasks.starling`. */
+  file: string;
+  sync?: SyncOptions;
+};
+
+/**
+ * Messages from the page to the worker. A call (each message but `open`, `fetched` and
+ * `fetch-failed`) has an `id`, which its `result` or `error` echoes.
+ */
+export type ToWorker =
+  | ({
+      type: "open";
+      handle: number;
+      database: string;
+      device?: string;
+      fetchOnPage: boolean;
+    } & OpenOptions)
+  | {
+      type: "call";
+      id: number;
+      handle: number;
+      group: "queries" | "mutators";
+      name: string;
+      args: unknown[];
+    }
+  | { type: "sync"; id: number; handle: number }
+  | { type: "close"; id: number; handle: number; destroy: boolean }
+  | { type: "fetched"; id: number; status: number; body: string }
+  | { type: "fetch-failed"; id: number; message: string };
+
+export type ToPage =
+  | { type: "result"; id: number; value: unknown }
+  /** `code` is a database error's code, and `status` is the HTTP status of a sync that failed. */
+  | {
+      type: "error";
+      id: number;
+      message: string;
+      code?: string;
+      status?: number;
+    }
+  | { type: "changed"; handle: number }
+  | { type: "status"; handle: number; status: SyncStatus }
+  | { type: "fetch"; id: number; url: string; init: Parameters<SyncFetch>[1] };
+
+/** One end of a channel: a `Worker` on the page, the worker's `self` inside it, or a `MessagePort` in tests. */
+export type Port = {
+  postMessage(message: unknown): void;
+  onmessage: ((event: MessageEvent) => unknown) | null;
+  terminate?(): void;
+};

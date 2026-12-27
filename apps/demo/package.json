@@ -10,8 +10,6 @@
     "@nanostores/react": "^2.0.1",
     "@phosphor-icons/react": "^2.1.10",
     "@starlingdb/core": "^0.4.1",
-    "@starlingdb/react": "^0.4.1",
-    "@starlingdb/worker": "^0.4.1",
     "@sync/router": "workspace:*",
     "nanostores": "^1.5.5",
     "react": "^19",

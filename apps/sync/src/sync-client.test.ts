@@ -83,7 +83,7 @@ function createDevice() {
   return { loadPage };
 }
 
-/** Stands in for `@starlingdb/worker`, which has no way to pass a `fetch` without a worker. */
+/** Stands in for the client's `worker` entry, which has no way to pass a `fetch` without a worker. */
 function openFile(
   options: ReturnType<Connection["openOptions"]>,
   fetch: Connection["fetch"],

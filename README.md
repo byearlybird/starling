@@ -138,6 +138,6 @@ await sync(
 );
 ```
 
-With `@starlingdb/worker`, pass the same address and header as `sync.url` and `sync.headers`, and set `sync.pollMs`, as there's no live socket yet. Keep the app and Sync on versions of StarlingDB that speak the same sync protocol.
+With `@byearlybird/starling-client/worker`, pass the same address and header as `sync.url` and `sync.headers`, and set `sync.pollMs`, to hear of other devices' changes. Keep the app and Sync on versions of StarlingDB that speak the same sync protocol.
 
 Deleting a user deletes their databases here, but not the copies on their devices.

@@ -1,5 +1,5 @@
-import { createHooks } from "@starlingdb/react";
-import { createClient } from "@starlingdb/worker";
+import { createHooks } from "@byearlybird/starling-client/react";
+import { createClient } from "@byearlybird/starling-client/worker";
 import { connect, type DataTarget } from "@byearlybird/starling-client";
 import { atom } from "nanostores";
 import { databases } from "./database";
@@ -27,8 +27,4 @@ export const account = connection.openAccount({
 export const $session = atom(account.session);
 account.subscribe(() => $session.set(account.session));
 
-export const { useDatabase, useQuery, useSyncStatus } = createHooks(client, {
-  // Signing out deletes the file. By default the hooks would hold on to it for a second, and give it
-  // to whoever signed back in by then.
-  keepMs: 0,
-});
+export const { useDatabase, useQuery, useSyncStatus } = createHooks(client);

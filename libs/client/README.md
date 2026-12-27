@@ -3,14 +3,14 @@
 An app's side of [Sync](https://github.com/byearlybird/sync), a backend-as-a-service in a box.
 
 ```bash
-npm install @byearlybird/starling-client @starlingdb/core @starlingdb/worker
+npm install @byearlybird/starling-client @starlingdb/core
 ```
 
-It signs users up and in, keeps them signed in, and tells [`@starlingdb/worker`](https://starlingdb.dev) which files to open and how they sync:
+It signs users up and in, keeps them signed in, and syncs their [StarlingDB](https://starlingdb.dev) databases, which it runs in a web worker:
 
 ```ts
-import { createClient } from "@starlingdb/worker";
 import { connect, createAccountKey, type DataTarget } from "@byearlybird/starling-client";
+import { createClient } from "@byearlybird/starling-client/worker";
 
 const sync = connect({ app: "my-app", url: "https://sync.example.com" });
 
@@ -41,11 +41,11 @@ await account.signIn({ email, password });
 account.subscribe(() => render(account.session));
 ```
 
+[The worker's README](src/worker/README.md) shows how to write `databases` and `worker`, and how to test an app with its databases in memory. [The React README](src/react/README.md) covers the hooks.
+
 For a signed-in user, `account.session.target` holds the `fieldKey` to [encrypt private fields](#encrypt-fields) with. If Sync refuses the user's token, `account.session` turns to `ended`: their data stays on the device, and syncs again once they sign in. Signing out deletes the device's copy, so ask first if `account.hasUnsyncedChanges()`.
 
 An action that Sync refuses rejects with an `ORPCError`, whose `code` is `UNREACHABLE` if Sync can't be reached. Signing in over someone else's data rejects with an `OtherAccountError`. The `message` of both is fit to show.
-
-With `@starlingdb/react`, pass `keepMs: 0` to `createHooks`. Signing out deletes files, and by default the hooks hold on to one for a second, and give it to whoever signs back in by then.
 
 ## Encrypt fields
 

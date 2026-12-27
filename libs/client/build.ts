@@ -6,10 +6,15 @@ import manifest from "./package.json";
 await $`rm -rf dist`;
 
 await Bun.build({
-  entrypoints: ["src/index.ts", "src/fields.ts"],
+  entrypoints: Object.values(manifest.exports),
+  root: "src",
   outdir: "dist",
   target: "browser",
-  external: Object.keys(manifest.dependencies),
+  external: [
+    ...Object.keys(manifest.dependencies),
+    ...Object.keys(manifest.peerDependencies),
+  ],
+  splitting: true,
   dts: true,
 });
 
@@ -22,10 +27,12 @@ await Bun.write(
       private: undefined,
       scripts: undefined,
       devDependencies: undefined,
-      exports: {
-        ".": { types: "./index.d.ts", default: "./index.js" },
-        "./fields": { types: "./fields.d.ts", default: "./fields.js" },
-      },
+      exports: Object.fromEntries(
+        Object.entries(manifest.exports).map(([entry, source]) => {
+          const built = source.replace("./src/", "./").replace(/\.ts$/, "");
+          return [entry, { types: `${built}.d.ts`, default: `${built}.js` }];
+        }),
+      ),
     },
     null,
     2,

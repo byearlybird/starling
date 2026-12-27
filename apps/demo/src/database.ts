@@ -1,4 +1,4 @@
-import { defineDatabase } from "@starlingdb/worker";
+import { defineDatabase } from "@byearlybird/starling-client/worker";
 import { decryptText, encryptText } from "@byearlybird/starling-client/fields";
 
 /** The title is stored encrypted, with the `fieldKey` of the account that `sync.ts` opens. Sync can read the rest. */
