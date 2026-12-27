@@ -16,14 +16,13 @@ import {
   ScrollArea,
   ScrollAreaViewport,
 } from "@byearlybird/ui";
-import { useStore } from "@nanostores/react";
 import { MIN_PASSWORD_LENGTH } from "@byearlybird/starling-client";
 import { useState, type FormEvent } from "react";
-import { $session, account } from "./sync";
+import { account, useSession } from "./sync";
 import { useAction } from "./use-action";
 
 export function Account() {
-  const session = useStore($session);
+  const session = useSession();
 
   // The route's guard is about to replace this page.
   if (session.kind === "signed-out") return null;

@@ -4,8 +4,10 @@ import { expect, test } from "bun:test";
 import { Component, StrictMode, Suspense, act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { defineDatabase } from "../worker";
-import { createClientInMemory } from "../worker/memory";
-import { createHooks } from "./index";
+import { createClient } from "../worker";
+import { memoryWorker } from "../worker/memory";
+import { createStarlingClient } from "../starling-client";
+import { createHooks, createStarlingHooks } from "./index";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -41,7 +43,8 @@ const databases = { notes: Notes, settings: Settings };
 
 /** Sets up a separate client for each test, its hooks, and a record by file of each `open` the worker side was asked for. */
 function setup({ keepMs = 10 }: { keepMs?: number } = {}) {
-  const client = createClientInMemory(databases, {
+  const client = createClient(databases, {
+    worker: () => memoryWorker(databases),
     device: "test",
     open: {
       notes: (file: string) => ({ file }),
@@ -520,3 +523,45 @@ function _types() {
   return [texts, theme, names, each, always];
 }
 void _types;
+
+test("the session's hooks show the files of whoever is signed in", async () => {
+  const saved = new Map<string, string>();
+  const starling = createStarlingClient(databases, {
+    app: "test",
+    worker: () => memoryWorker(databases),
+    storage: {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => void saved.set(key, value),
+      removeItem: (key) => void saved.delete(key),
+    },
+  });
+  const { useDatabase, useQuery, useSession } = createStarlingHooks(starling);
+  function App() {
+    const session = useSession();
+    const notes = useDatabase("notes");
+    const { data: texts } = useQuery("notes", "texts");
+    return (
+      <button onClick={() => notes.mutate.add("1", `by ${session.kind}`)}>
+        {session.kind}: {texts?.join(",")}
+      </button>
+    );
+  }
+  const { container } = await render(<App />);
+  const button = container.querySelector("button")!;
+  await act(async () => button.click());
+  await settle();
+  expect(container.textContent).toBe("signed-out: by signed-out");
+
+  // As another tab's sign-in reaches this one. The token is null, so nothing syncs.
+  const user = { id: "u1", email: "a@example.com", createdAtMs: 0 };
+  saved.set("test:account", JSON.stringify({ user, token: null, fieldKey: "" }));
+  await act(async () => {
+    window.dispatchEvent(new StorageEvent("storage", { key: "test:account" }));
+  });
+  await settle();
+  expect(container.textContent).toBe("ended: ");
+
+  await act(async () => button.click());
+  await settle();
+  expect(container.textContent).toBe("ended: by ended");
+});

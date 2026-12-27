@@ -2,12 +2,15 @@ import type { Serve } from "bun";
 import { mkdirSync } from "node:fs";
 import { createApiRoutes } from "./api";
 import dashboard from "./index.html";
-import type { Settings } from "./settings";
+import type { AllowedOrigins } from "./cors";
+import type { TrustProxy } from "./rate-limit";
 import { openDatabase } from "./user-store";
 
-export { readSettings, type Settings } from "./settings";
-
-export type StarlingServerOptions = Settings & {
+export type StarlingServerOptions = {
+  /** Signs in to the dashboard. Use at least 12 characters. Changing it signs the admin out everywhere. */
+  adminPassword: string;
+  trustProxy: TrustProxy;
+  allowedOrigins: AllowedOrigins;
   /** Where users and their databases are kept. Made if it's missing. */
   dataDir: string;
   /** Whether the dashboard's session cookie is sent over HTTPS only. Turn off only in development. */
@@ -24,7 +27,9 @@ export type StarlingServer = {
  *
  * ```ts
  * const starling = createStarlingServer({
- *   ...readSettings(process.env),
+ *   adminPassword: "at least 12 characters",
+ *   trustProxy: null,
+ *   allowedOrigins: "*",
  *   dataDir: "data",
  *   secureCookie: true,
  * });

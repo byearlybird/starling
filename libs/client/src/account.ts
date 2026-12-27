@@ -8,7 +8,7 @@ import {
   type NewAccount,
 } from "@sync/account-key";
 import type { Session as ServerSession, User } from "@sync/contract/auth";
-import { API_PATH, DATABASES_PATH, syncPath } from "@sync/contract/paths";
+import { API_PATH, syncPath } from "@sync/contract/paths";
 import { bearer, createApi } from "./api";
 import {
   fileName,
@@ -20,12 +20,11 @@ import {
 } from "./data-target";
 import {
   readSavedAccount,
-  writeSavedAccount,
   type AccountStorage,
   type SavedAccount,
 } from "./saved-account";
 
-export type ConnectOptions = {
+export type AccountOptions = {
   /**
    * Names the app. The user's field key is made from it, so changing it locks every user out of
    * what they encrypted. Two apps with one name share a key.
@@ -114,18 +113,6 @@ export type Account = {
   deleteAccount: (password: string) => Promise<void>;
 };
 
-export type Connection = {
-  /**
-   * For `createClient`'s `fetch`. It sends the token of the moment, so a file stays open when the
-   * token changes. Databases that sync elsewhere can use it too: only Sync gets the token.
-   */
-  fetch: SyncFetch;
-  /** For `createClient`'s `open`. */
-  openOptions: (target: DataTarget, file: SyncedFile) => OpenOptions;
-  /** Call it once per page. */
-  openAccount: <Db extends DataHandle>(data: AppData<Db>) => Account;
-};
-
 export class OtherAccountError extends Error {
   constructor(readonly user: User) {
     super(
@@ -138,17 +125,25 @@ export class OtherAccountError extends Error {
 const POLL_MS = 5000;
 
 /**
- * An app's side of Sync. StarlingDB's client takes its `fetch` and `openOptions`, and `openAccount`
- * takes the databases that client opens, so make the client between the two.
+ * Sync's half of `createStarlingClient`. StarlingDB's client takes `fetch` and `openOptions`, and
+ * `open` gives the databases that client opens. `open` is only called by the account's actions, so
+ * it may use a client made after this returns. Call it once per page.
  */
-export function connect({
+export function createAccount<Db extends DataHandle>({
   app,
   url,
   storage = localStorage,
-}: ConnectOptions): Connection {
+  open,
+  join,
+}: AccountOptions & AppData<Db>): {
+  account: Account;
+  /** For `createClient`'s `fetch`. It sends the token of the moment, so a file stays open when the token changes. */
+  fetch: SyncFetch;
+  /** For `createClient`'s `open`. */
+  openOptions: (target: DataTarget, file: SyncedFile) => OpenOptions;
+} {
   const api = createApi(url);
   const storageKey = `${app}:account`;
-  const databasesUrl = new URL(`${API_PATH}${DATABASES_PATH}/`, url).href;
   const readSaved = () => readSavedAccount(storage, storageKey);
 
   let saved = readSaved();
@@ -164,7 +159,7 @@ export function connect({
   }
 
   function save(next: SavedAccount): void {
-    writeSavedAccount(storage, storageKey, next);
+    storage.setItem(storageKey, JSON.stringify(next));
     show(next);
   }
 
@@ -181,9 +176,58 @@ export function connect({
     if (key === storageKey || key === null) show(readSaved());
   });
 
+  async function startSession(
+    { user, token }: ServerSession,
+    accountKey: CryptoKey,
+  ): Promise<void> {
+    const held = readSaved();
+    if (held && held.user.id !== user.id) {
+      await tryRevokeToken(token);
+      throw new OtherAccountError(held.user);
+    }
+    const fieldKey = await deriveFieldKey(accountKey, app);
+    const next = { user, token, fieldKey: fieldKey.toBase64() };
+    if (held || !join) return save(next);
+
+    const local = open(LOCAL);
+    joiningToken = token;
+    const joined = open(targetOf(next));
+    try {
+      await join(local, joined);
+    } finally {
+      joiningToken = null;
+      await Promise.all([local.close(), joined.close()]);
+    }
+    // Before deleting the local files, so the app has let go of them.
+    save(next);
+    await open(LOCAL).destroy();
+  }
+
+  async function removeData(): Promise<void> {
+    // Left over if the page closed while signing in.
+    if (join) await open(LOCAL).destroy();
+    const { target } = session;
+    // Before deleting the files, so the app has let go of them. The account stays in storage
+    // until they're gone, so if that fails the user can sign out again after a reload.
+    show(null);
+    await open(target).destroy();
+    storage.removeItem(storageKey);
+  }
+
+  /** If Sync can't be reached, the token expires by itself. */
+  async function tryRevokeToken(token: string): Promise<void> {
+    await api.auth
+      .signOut(undefined, { context: { token } })
+      .catch(console.warn);
+  }
+
+  function readUser(): User {
+    if (!saved) throw new Error("Nobody is signed in");
+    return saved.user;
+  }
+
   return {
     async fetch(requestUrl, init) {
-      if (!requestUrl.startsWith(databasesUrl)) return fetch(requestUrl, init);
       const token = joiningToken ?? saved?.token;
       if (!token) throw new Error("Nobody is signed in to sync");
       const response = await fetch(requestUrl, {
@@ -206,136 +250,84 @@ export function connect({
       };
     },
 
-    openAccount({ open, join }) {
-      async function startSession(
-        { user, token }: ServerSession,
-        accountKey: CryptoKey,
-      ): Promise<void> {
+    account: {
+      get session() {
+        return session;
+      },
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+
+      async signUp(email, { keys, accountKey }) {
+        // Checked first, or the account would be made and then not signed in to.
         const held = readSaved();
-        if (held && held.user.id !== user.id) {
-          await tryRevokeToken(token);
-          throw new OtherAccountError(held.user);
-        }
-        const fieldKey = await deriveFieldKey(accountKey, app);
-        const next = { user, token, fieldKey: fieldKey.toBase64() };
-        if (held || !join) return save(next);
+        if (held) throw new OtherAccountError(held.user);
+        await startSession(
+          await api.auth.signUp({ email, ...keys }),
+          accountKey,
+        );
+      },
 
-        const local = open(LOCAL);
-        joiningToken = token;
-        const joined = open(targetOf(next));
+      async signIn(login) {
+        const { authKey, wrappingKey } = await derivePasswordKeys(login);
+        const started = await api.auth.signIn({ email: login.email, authKey });
+        await startSession(
+          started,
+          await unwrapAccountKey(started.wrappedKey, wrappingKey),
+        );
+      },
+
+      async changeLogin({ currentPassword, email, password }) {
+        const user = readUser();
+        const { authKey, wrappingKey } = await derivePasswordKeys({
+          email: user.email,
+          password: currentPassword,
+        });
+        const current = { email: user.email, authKey };
+        // For the wrapped key. The change revokes the token that comes with it.
+        const { wrappedKey } = await api.auth.signIn(current);
+        // A new email needs new keys as much as a new password does.
+        const login = {
+          email: email ?? user.email,
+          password: password ?? currentPassword,
+        };
+        const keys = await rewrapAccountKey({ wrappedKey, wrappingKey, login });
+        await startSession(
+          await api.auth.changeCredentials({
+            current,
+            next: { email: login.email, ...keys },
+          }),
+          await unwrapAccountKey(wrappedKey, wrappingKey),
+        );
+      },
+
+      async hasUnsyncedChanges() {
+        if (session.kind === "signed-out") return false;
+        const db = open(session.target);
         try {
-          await join(local, joined);
+          // StarlingDB keeps no list of what it has yet to send, so being in step is the only proof.
+          await db.sync();
+          return false;
+        } catch {
+          return true;
         } finally {
-          joiningToken = null;
-          await Promise.all([local.close(), joined.close()]);
+          await db.close();
         }
-        // Before deleting the local files, so the app has let go of them.
-        save(next);
-        await open(LOCAL).destroy();
-      }
+      },
 
-      async function removeData(): Promise<void> {
-        // Left over if the page closed while signing in.
-        if (join) await open(LOCAL).destroy();
-        const { target } = session;
-        // Before deleting the files, so the app has let go of them. The account stays in storage
-        // until they're gone, so if that fails the user can sign out again after a reload.
-        show(null);
-        await open(target).destroy();
-        storage.removeItem(storageKey);
-      }
+      async signOut() {
+        readUser();
+        if (saved?.token) await tryRevokeToken(saved.token);
+        await removeData();
+      },
 
-      /** If Sync can't be reached, the token expires by itself. */
-      async function tryRevokeToken(token: string): Promise<void> {
-        await api.auth
-          .signOut(undefined, { context: { token } })
-          .catch(console.warn);
-      }
-
-      function readUser(): User {
-        if (!saved) throw new Error("Nobody is signed in");
-        return saved.user;
-      }
-
-      return {
-        get session() {
-          return session;
-        },
-        subscribe(listener) {
-          listeners.add(listener);
-          return () => void listeners.delete(listener);
-        },
-
-        async signUp(email, { keys, accountKey }) {
-          // Checked first, or the account would be made and then not signed in to.
-          const held = readSaved();
-          if (held) throw new OtherAccountError(held.user);
-          await startSession(
-            await api.auth.signUp({ email, ...keys }),
-            accountKey,
-          );
-        },
-
-        async signIn(login) {
-          const { authKey, wrappingKey } = await derivePasswordKeys(login);
-          const started = await api.auth.signIn({ email: login.email, authKey });
-          await startSession(
-            started,
-            await unwrapAccountKey(started.wrappedKey, wrappingKey),
-          );
-        },
-
-        async changeLogin({ currentPassword, email, password }) {
-          const user = readUser();
-          const { authKey, wrappingKey } = await derivePasswordKeys({
-            email: user.email,
-            password: currentPassword,
-          });
-          const current = { email: user.email, authKey };
-          // For the wrapped key. The change revokes the token that comes with it.
-          const { wrappedKey } = await api.auth.signIn(current);
-          // A new email needs new keys as much as a new password does.
-          const login = {
-            email: email ?? user.email,
-            password: password ?? currentPassword,
-          };
-          const keys = await rewrapAccountKey({ wrappedKey, wrappingKey, login });
-          await startSession(
-            await api.auth.changeCredentials({
-              current,
-              next: { email: login.email, ...keys },
-            }),
-            await unwrapAccountKey(wrappedKey, wrappingKey),
-          );
-        },
-
-        async hasUnsyncedChanges() {
-          if (session.kind === "signed-out") return false;
-          const db = open(session.target);
-          try {
-            // StarlingDB keeps no list of what it has yet to send, so being in step is the only proof.
-            await db.sync();
-            return false;
-          } catch {
-            return true;
-          } finally {
-            await db.close();
-          }
-        },
-
-        async signOut() {
-          readUser();
-          if (saved?.token) await tryRevokeToken(saved.token);
-          await removeData();
-        },
-
-        async deleteAccount(password) {
-          const { email } = readUser();
-          const { authKey } = await derivePasswordKeys({ email, password });
-          await api.auth.deleteAccount({ email, authKey });
-          await removeData();
-        },
-      };
+      async deleteAccount(password) {
+        const { email } = readUser();
+        const { authKey } = await derivePasswordKeys({ email, password });
+        await api.auth.deleteAccount({ email, authKey });
+        await removeData();
+      },
     },
   };
 }

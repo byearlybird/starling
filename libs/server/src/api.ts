@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
-import type { AllowedOrigins } from "./allowed-origins";
+import type { AllowedOrigins } from "./cors";
 import { admin } from "./admin-routes";
 import { deriveSessionKey } from "./admin-session";
 import { auth } from "./auth-routes";

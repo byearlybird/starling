@@ -115,7 +115,7 @@ are:
 | `sync.headers` | Sent with every sync request, for example `Authorization`. An object, because it crosses to the worker as a message.                        |
 | `sync.pollMs`  | Also syncs this many milliseconds after each sync ends, to hear of other devices' writes.                                                   |
 
-For databases that sync with Sync, `openOptions` from [the client](../../README.md) fills these in.
+For databases that sync with Sync, `createStarlingClient` from [the client](../../README.md) makes this client and fills these in.
 
 - **`client.open`** returns the database at once. Its calls wait until it's open. If the file is
   already open, you get the same handle. It closes once every `open` of it has closed.
@@ -174,17 +174,18 @@ was closed. A sync that got no answer has the code `"network"`. One that the ser
 
 ## Testing an app
 
-`createClientInMemory` (from `@byearlybird/starling-client/worker/memory`) is `createClient` without a worker. It runs
-the worker's half in the same process, on databases in memory. It needs no worker and no OPFS, so it
-works in Bun, Node or a test runner's DOM:
+`memoryWorker` (from `@byearlybird/starling-client/worker/memory`) takes a worker's place. It runs the worker's half
+in the same process, on databases in memory. It needs no worker and no OPFS, so it works in Bun, Node
+or a test runner's DOM:
 
 ```ts
-import { createClientInMemory } from "@byearlybird/starling-client/worker/memory";
+import { memoryWorker } from "@byearlybird/starling-client/worker/memory";
 
-const client = createClientInMemory(
-  { tasks: Tasks },
-  { open: { tasks: () => ({ file: "tasks.starling" }) } },
-);
+const databases = { tasks: Tasks };
+const client = createClient(databases, {
+  worker: () => memoryWorker(databases),
+  open: { tasks: () => ({ file: "tasks.starling" }) },
+});
 const db = client.open("tasks");
 await db.mutate.add("Buy milk");
 ```

@@ -1,30 +1,19 @@
-import { memory } from "@starlingdb/core";
-import {
-  createClient,
-  type Client,
-  type ClientOptions,
-  type Openers,
-} from "./client";
+import { memory, type FileAdapter } from "@starlingdb/core";
 import type { DatabaseDefinition } from "./database";
 import { host } from "./host";
 import type { Port } from "./protocol";
 
 /**
- * `createClient` without a worker, on databases in memory.
- * A file keeps what it held when it's closed and opened again, as on disk. Nothing lasts past the
- * page.
+ * A worker's half without a worker, on databases in memory, for a `worker` option:
+ * `worker: () => memoryWorker(databases)`. A file keeps what it held when it's closed and opened
+ * again, as on disk. Nothing lasts past the page. Pass one `adapter` to several to have them share
+ * files, as a browser's pages do.
  */
-export function createClientInMemory<
-  Databases extends Record<string, DatabaseDefinition>,
-  Open extends Openers<Databases>,
->(
-  databases: Databases,
-  options: Omit<ClientOptions<Open>, "worker">,
-): Client<Databases, Open> {
+export function memoryWorker(
+  databases: Record<string, DatabaseDefinition>,
+  adapter: FileAdapter = memory(),
+): Port {
   const channel = new MessageChannel();
-  host(channel.port1 as unknown as Port, databases, memory());
-  return createClient(databases, {
-    ...options,
-    worker: () => channel.port2 as unknown as Port,
-  });
+  host(channel.port1 as unknown as Port, databases, adapter);
+  return channel.port2 as unknown as Port;
 }

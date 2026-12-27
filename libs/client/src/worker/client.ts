@@ -100,7 +100,7 @@ export type Client<
   close(): Promise<void>;
 };
 
-export type ClientOptions<Open> = {
+type ClientOptions<Open> = {
   worker: () => Port;
   device?: string;
   open: Open;

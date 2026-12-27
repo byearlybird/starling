@@ -1,6 +1,7 @@
 import { serve } from "bun";
-import { createStarlingServer, readSettings } from "@sync/server";
+import { createStarlingServer } from "@sync/server";
 import index from "./index.html";
+import { readSettings } from "./settings";
 
 // `bun dev` passes --hot. Deploy with `bun start`.
 const isDevelopment =

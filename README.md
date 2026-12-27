@@ -26,11 +26,15 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
 Sync runs inside an app's own Bun server. `createStarlingServer` returns routes for `Bun.serve`, the API under `/api` and the dashboard under `/admin`, and the app keeps every other path:
 
 ```ts
-import { createStarlingServer, readSettings } from "@sync/server";
+import { createStarlingServer } from "@sync/server";
 import index from "./index.html";
 
 const starling = createStarlingServer({
-  ...readSettings(process.env),
+  adminPassword: "at least 12 characters",
+  // The header a reverse proxy names the client in, such as "x-real-ip". Null without a proxy.
+  trustProxy: null,
+  // The websites whose pages may use the API: "*", or a list of origins.
+  allowedOrigins: "*",
   dataDir: "data",
   secureCookie: true,
 });
@@ -38,7 +42,7 @@ const starling = createStarlingServer({
 Bun.serve({ routes: { "/*": index, ...starling.routes } });
 ```
 
-`readSettings` reads `ADMIN_PASSWORD`, `TRUST_PROXY` and `ALLOWED_ORIGINS`, which `.env.example` explains. `apps/demo/src/index.ts` is a whole server. The dashboard is styled with Tailwind, so the app's `bunfig.toml` needs this repository's `[serve.static]` plugin.
+`apps/demo/src/index.ts` is a whole server. Its `settings.ts` reads these options from `ADMIN_PASSWORD`, `TRUST_PROXY` and `ALLOWED_ORIGINS`, which `.env.example` explains. The dashboard is styled with Tailwind, so the app's `bunfig.toml` needs this repository's `[serve.static]` plugin.
 
 ## Deploy to Railway
 

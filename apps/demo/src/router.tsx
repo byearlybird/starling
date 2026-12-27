@@ -1,11 +1,16 @@
 import { createRouter, redirect } from "@sync/router";
+import { atom } from "nanostores";
 import { Account } from "./Account";
 import { CenteredPage } from "./CenteredPage";
 import { ErrorPage } from "./ErrorPage";
 import { Login } from "./Login";
 import { NotFound } from "./NotFound";
-import { $session } from "./sync";
+import { account } from "./sync";
 import { Todos } from "./Todos";
+
+// The router takes its context as a store.
+const $session = atom(account.session);
+account.subscribe(() => $session.set(account.session));
 
 export const router = createRouter({
   context: $session,

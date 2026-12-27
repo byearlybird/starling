@@ -28,11 +28,3 @@ export function readSavedAccount(
   if (!parsed.success) console.warn("Ignored an unreadable account", parsed.error);
   return parsed.data ?? null;
 }
-
-export function writeSavedAccount(
-  storage: AccountStorage,
-  key: string,
-  account: SavedAccount,
-): void {
-  storage.setItem(key, JSON.stringify(account));
-}

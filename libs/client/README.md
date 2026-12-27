@@ -9,25 +9,19 @@ npm install @byearlybird/starling-client @starlingdb/core
 It signs users up and in, keeps them signed in, and syncs their [StarlingDB](https://starlingdb.dev) databases, which it runs in a web worker:
 
 ```ts
-import { connect, createAccountKey, type DataTarget } from "@byearlybird/starling-client";
-import { createClient } from "@byearlybird/starling-client/worker";
+import { createAccountKey, createStarlingClient } from "@byearlybird/starling-client";
 
-const sync = connect({ app: "my-app", url: "https://sync.example.com" });
-
-const client = createClient(databases, {
+const starling = createStarlingClient(databases, {
+  app: "my-app",
   worker,
-  fetch: sync.fetch,
-  open: {
-    notes: (target: DataTarget) =>
-      sync.openOptions(target, { file: "notes", database: "notes" }),
-  },
+  // Left out, it's the page's own origin, for an app whose server hosts Sync.
+  url: "https://sync.example.com",
+  // Only if the app works signed out: copies what was made then into the account.
+  join: async (local, joined) =>
+    joined.notes.mutate.addMissing(await local.notes.query.all()),
 });
 
-export const account = sync.openAccount({
-  open: (target) => client.open("notes", target),
-  // Only if the app works signed out: copies what was made then into the account.
-  join: async (local, joined) => joined.mutate.addMissing(await local.query.all()),
-});
+export const { client, account } = starling;
 
 // Sign up
 const newAccount = await createAccountKey({ email, password });
@@ -36,12 +30,26 @@ await account.signUp(email, newAccount);
 
 // Or sign in
 await account.signIn({ email, password });
-
-// Show the files of whoever is signed in
-account.subscribe(() => render(account.session));
 ```
 
-[The worker's README](src/worker/README.md) shows how to write `databases` and `worker`, and how to test an app with its databases in memory. [The React README](src/react/README.md) covers the hooks.
+In React, the hooks show the files of whoever is signed in, and render again when that changes:
+
+```tsx
+import { createStarlingHooks } from "@byearlybird/starling-client/react";
+
+const { useDatabase, useQuery, useSession } = createStarlingHooks(starling);
+
+function Notes() {
+  const session = useSession(); // signed-out, signed-in or ended
+  const notes = useDatabase("notes");
+  const { data } = useQuery("notes", "all");
+  // …
+}
+```
+
+Without React, open a database for `account.session.target` with `client.open("notes", target)`, and hear of a new session with `account.subscribe`.
+
+[The worker's README](src/worker/README.md) shows how to write `databases` and `worker`. Each database is kept under its name in `databases`, on the device and in Sync; `files` names what differs. To test an app with its databases in memory, pass `worker: () => memoryWorker(databases)` from `@byearlybird/starling-client/worker/memory`. [The React README](src/react/README.md) covers what the hooks give.
 
 For a signed-in user, `account.session.target` holds the `fieldKey` to [encrypt private fields](#encrypt-fields) with. If Sync refuses the user's token, `account.session` turns to `ended`: their data stays on the device, and syncs again once they sign in. Signing out deletes the device's copy, so ask first if `account.hasUnsyncedChanges()`.
 
@@ -62,8 +70,8 @@ decryptText(ciphertext, field); // throws if it was altered, or is another field
 
 ## Versions
 
-0.5.0 is a new package under an old name. Up to 0.4.0 it was the client of [Starling](https://github.com/byearlybird/starling), which signs in with an emailed code, and nothing carries over.
+0.6.0 replaces `connect` with `createStarlingClient`, which also makes the worker's client, and `createClientInMemory` with `memoryWorker`. 0.5.0 is a new package under an old name. Up to 0.4.0 it was the client of [Starling](https://github.com/byearlybird/starling), which signs in with an emailed code, and nothing carries over.
 
 ## Publish it
 
-Raise the version in `package.json`, and push a tag such as `client-v0.5.0`. `bun run --filter @byearlybird/starling-client build` makes the package in `dist/`.
+Raise the version in `package.json`, and push a tag such as `client-v0.6.0`. `bun run --filter @byearlybird/starling-client build` makes the package in `dist/`.

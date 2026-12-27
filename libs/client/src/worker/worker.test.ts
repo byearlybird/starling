@@ -4,7 +4,7 @@ import { Db, memoryFile } from "@starlingdb/core/node";
 import { createClient } from "./client";
 import { defineDatabase } from "./database";
 import type { SyncFetch } from "./http";
-import { createClientInMemory } from "./memory";
+import { memoryWorker } from "./memory";
 import type { OpenOptions } from "./protocol";
 
 /** Lets the messages already posted between the two sides arrive. */
@@ -55,7 +55,8 @@ const databases = { tasks: Tasks };
 /** A page and a worker. Each file is created in memory the first time it's opened. */
 function setup(fetch?: SyncFetch) {
   // Each test says how its database is opened. The opener passes its options on unchanged.
-  const starling = createClientInMemory(databases, {
+  const starling = createClient(databases, {
+    worker: () => memoryWorker(databases),
     device: "laptop",
     open: { tasks: (options: OpenOptions) => options },
     fetch,
@@ -177,7 +178,8 @@ test("every error that the library throws has a code, as core's do", async () =>
 });
 
 test("the client in memory needs no worker", async () => {
-  const starling = createClientInMemory(databases, {
+  const starling = createClient(databases, {
+    worker: () => memoryWorker(databases),
     device: "laptop",
     open: { tasks: () => ({ file: "memory" }) },
   });

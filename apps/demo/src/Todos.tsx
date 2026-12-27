@@ -17,21 +17,20 @@ import {
   ScrollArea,
   ScrollAreaViewport,
 } from "@byearlybird/ui";
-import { useStore } from "@nanostores/react";
 import { ListChecksIcon } from "@phosphor-icons/react";
 import type { Session } from "@byearlybird/starling-client";
 import { useState, type FormEvent } from "react";
 import {
-  $session,
   account,
   useDatabase,
   useQuery,
+  useSession,
   useSyncStatus,
 } from "./sync";
 import { useAction } from "./use-action";
 
 export function Todos() {
-  const session = useStore($session);
+  const session = useSession();
 
   // The route's guard is about to replace this page.
   if (session.kind === "signed-out") return null;
@@ -44,10 +43,10 @@ function TodoList({
 }: {
   session: Exclude<Session, { kind: "signed-out" }>;
 }) {
-  const { target } = session;
-  const db = useDatabase(["todos", target]);
-  const todos = useQuery(["todos", target], "all", target.fieldKey);
-  const syncStatus = useSyncStatus(["todos", target]);
+  const { fieldKey } = session.target;
+  const db = useDatabase("todos");
+  const todos = useQuery("todos", "all", fieldKey);
+  const syncStatus = useSyncStatus("todos");
   const [isConfirmingSignOut, setIsConfirmingSignOut] = useState(false);
   const { error: actionError, run } = useAction();
 
@@ -86,7 +85,7 @@ function TodoList({
               sync your todos.
             </Message>
           )}
-          <AddTodoForm onAdd={(title) => run(() => db.mutate.add(title, target.fieldKey))} />
+          <AddTodoForm onAdd={(title) => run(() => db.mutate.add(title, fieldKey))} />
           {error && <Message tone="danger">{error}</Message>}
           {todos.data?.length === 0 && (
             <EmptyState

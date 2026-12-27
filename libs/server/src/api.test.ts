@@ -4,7 +4,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { AllowedOrigins } from "./allowed-origins";
+import type { AllowedOrigins } from "./cors";
 import {
   createSessionToken,
   deriveSessionKey,

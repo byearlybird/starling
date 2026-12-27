@@ -1,30 +1,15 @@
-import { createHooks } from "@byearlybird/starling-client/react";
-import { createClient } from "@byearlybird/starling-client/worker";
-import { connect, type DataTarget } from "@byearlybird/starling-client";
-import { atom } from "nanostores";
+import { createStarlingClient } from "@byearlybird/starling-client";
+import { createStarlingHooks } from "@byearlybird/starling-client/react";
 import { databases } from "./database";
 
-const connection = connect({
+// Syncs with the server this page came from: `index.ts` serves Sync beside it.
+const starling = createStarlingClient(databases, {
   app: "demo",
-  // `index.ts` serves Sync beside this page.
-  url: window.location.origin,
-});
-
-const client = createClient(databases, {
   // Served by `index.ts`.
   worker: () => new Worker("/workers/database.worker.js", { type: "module" }),
-  fetch: connection.fetch,
-  open: {
-    todos: (target: DataTarget) =>
-      connection.openOptions(target, { file: "todos", database: "todos" }),
-  },
 });
 
-export const account = connection.openAccount({
-  open: (target) => client.open("todos", target),
-});
+export const { account } = starling;
 
-export const $session = atom(account.session);
-account.subscribe(() => $session.set(account.session));
-
-export const { useDatabase, useQuery, useSyncStatus } = createHooks(client);
+export const { useDatabase, useQuery, useSession, useSyncStatus } =
+  createStarlingHooks(starling);

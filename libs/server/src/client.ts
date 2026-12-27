@@ -23,11 +23,6 @@ export const api: ContractRouterClient<typeof contract> = createORPCClient(
   }),
 );
 
-export function logAndDescribeError(error: unknown): string {
-  logUnexpectedError(error);
-  return describeError(error);
-}
-
 /** The server's own messages are written to be shown. */
 export function describeError(error: unknown): string {
   return error instanceof ORPCError

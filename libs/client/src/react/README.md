@@ -39,6 +39,11 @@ export const {
 
 You don't need a provider, because the hooks hold the client. Render the app as it is.
 
+With `createStarlingClient`, call `createStarlingHooks(starling)` on what it returns instead. Its
+`useQuery`, `useSuspenseQuery`, `useDatabase` and `useSyncStatus` name a database by its name alone,
+such as `useQuery("tasks", "all")`, and show the files of whoever is signed in. `useSession` gives
+the account's session. Everything below about results and loading holds for them too.
+
 ## Hooks
 
 ```tsx
@@ -223,11 +228,12 @@ the same way the hooks do. To delete one, `client.open("project", id).destroy()`
 
 ## Testing
 
-`createClientInMemory` from `@byearlybird/starling-client/worker/memory` is a client with no worker, on databases in
-memory. Pass it to `createHooks` in place of the real client:
+`memoryWorker` from `@byearlybird/starling-client/worker/memory` takes a worker's place, on databases in memory. Make
+the client with it, and pass that to `createHooks`:
 
 ```ts
-const client = createClientInMemory(databases, {
+const client = createClient(databases, {
+  worker: () => memoryWorker(databases),
   open: { tasks: () => ({ file: "tasks.starling" }) },
 });
 const { useDatabase, useQuery } = createHooks(client);

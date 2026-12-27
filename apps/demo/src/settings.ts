@@ -1,6 +1,10 @@
 import * as z from "zod/mini";
-import { AllowedOriginsSchema, type AllowedOrigins } from "./allowed-origins";
-import type { TrustProxy } from "./rate-limit";
+import type { StarlingServerOptions } from "@sync/server";
+
+export type Settings = Pick<
+  StarlingServerOptions,
+  "adminPassword" | "trustProxy" | "allowedOrigins"
+>;
 
 const INVALID_ADMIN_PASSWORD =
   "Set the environment variable ADMIN_PASSWORD to at least 12 characters";
@@ -13,11 +17,38 @@ const TrustProxySchema = z.pipe(
       'TRUST_PROXY must be "true", "false" or a header, such as "x-real-ip"',
     ),
   ),
-  z.transform((value): TrustProxy => {
+  z.transform((value): Settings["trustProxy"] => {
     if (value === "false") return null;
     return value === "true" ? "x-forwarded-for" : value;
   }),
 );
+
+/** A comma-separated list. Refuses any entry that no browser would send as its `Origin`. */
+const AllowedOriginsSchema = z.pipe(
+  z.string(),
+  z.transform((value, context): Settings["allowedOrigins"] => {
+    if (value.trim() === "*") return "*";
+
+    const origins = value.split(",").map((entry) => entry.trim());
+    for (const origin of origins) {
+      if (isOrigin(origin)) continue;
+      context.issues.push({
+        code: "custom",
+        input: value,
+        message: `ALLOWED_ORIGINS must be "*" or a comma-separated list of origins like "https://app.example.com", with no path or trailing slash. "${origin}" isn't one`,
+      });
+    }
+    return origins;
+  }),
+);
+
+function isOrigin(value: string): boolean {
+  // A URL may contain a *, but origins are compared exactly, so it would never match.
+  if (value.includes("*") || !URL.canParse(value)) return false;
+  // Not `URL.origin`, which is "null" for schemes like Capacitor's capacitor://localhost.
+  const { protocol, host } = new URL(value);
+  return host !== "" && value === `${protocol}//${host}`;
+}
 
 const SettingsSchema = z.object({
   ADMIN_PASSWORD: z
@@ -26,13 +57,6 @@ const SettingsSchema = z.object({
   TRUST_PROXY: z._default(TrustProxySchema, null),
   ALLOWED_ORIGINS: z._default(AllowedOriginsSchema, "*"),
 });
-
-export type Settings = {
-  /** Signs in to the dashboard. */
-  adminPassword: string;
-  trustProxy: TrustProxy;
-  allowedOrigins: AllowedOrigins;
-};
 
 /**
  * Reads `ADMIN_PASSWORD`, `TRUST_PROXY` and `ALLOWED_ORIGINS`, as from `process.env`. Throws an

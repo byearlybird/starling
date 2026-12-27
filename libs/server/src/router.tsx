@@ -36,23 +36,19 @@ export const router = createRouter({
               guard: ({ context }) => {
                 if (context.kind === "signed-out") return redirect("/admin/sign-in");
               },
+              loader: async () => (await api.admin.users.list()).users,
+              component: UsersLayout,
               children: (route) => [
-                route("", {
-                  loader: async () => (await api.admin.users.list()).users,
-                  component: UsersLayout,
-                  children: (route) => [
-                    route("/", { component: NoUserOpen }),
-                    route("/users/:id", {
-                      search: ({ collection }) => ({ collection }),
-                      loader: ({ params }) => api.admin.users.read(params),
-                      component: UserPage,
-                    }),
-                    route("/users/:id/databases/:database", {
-                      search: ({ collection }) => ({ collection }),
-                      loader: ({ params }) => api.admin.users.read(params),
-                      component: UserPage,
-                    }),
-                  ],
+                route("/", { component: NoUserOpen }),
+                route("/users/:id", {
+                  search: ({ collection }) => ({ collection }),
+                  loader: ({ params }) => api.admin.users.read(params),
+                  component: UserPage,
+                }),
+                route("/users/:id/databases/:database", {
+                  search: ({ collection }) => ({ collection }),
+                  loader: ({ params }) => api.admin.users.read(params),
+                  component: UserPage,
                 }),
               ],
             }),

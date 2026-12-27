@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { logAndDescribeError } from "./client";
+import { describeError, logUnexpectedError } from "./client";
 
 type Action = {
   error: string | null;
@@ -18,7 +18,8 @@ export function useAction(): Action {
     try {
       await action();
     } catch (error) {
-      setError(logAndDescribeError(error));
+      logUnexpectedError(error);
+      setError(describeError(error));
     } finally {
       setIsPending(false);
     }

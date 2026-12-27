@@ -1,5 +1,7 @@
 import type { BunRequest, Server } from "bun";
-import type { AllowedOrigins } from "./allowed-origins";
+
+/** The websites whose pages may call the auth and sync APIs: any, or these origins, such as `https://app.example.com`. */
+export type AllowedOrigins = "*" | string[];
 
 type Handler<Path extends string> = (
   req: BunRequest<Path>,

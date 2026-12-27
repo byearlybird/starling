@@ -24,7 +24,6 @@
         "@byearlybird/starling-client": "workspace:*",
         "@byearlybird/ui": "^0.4.0",
         "@fontsource-variable/karla": "^6.0.0",
-        "@nanostores/react": "^2.0.1",
         "@phosphor-icons/react": "^2.1.10",
         "@starlingdb/core": "^0.4.1",
         "@sync/router": "workspace:*",
@@ -33,6 +32,7 @@
         "react": "^19",
         "react-dom": "^19",
         "tailwindcss": "^4.1.11",
+        "zod": "^4.6.7",
       },
     },
     "libs/account-key": {
@@ -41,7 +41,7 @@
     },
     "libs/client": {
       "name": "@byearlybird/starling-client",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
         "@noble/ciphers": "^2.5.0",
         "@orpc/client": "^1.17.4",
@@ -108,7 +108,6 @@
         "react": "^19",
         "react-dom": "^19",
         "tailwindcss": "^4.1.11",
-        "zod": "^4.6.7",
       },
       "devDependencies": {
         "@byearlybird/starling-client": "workspace:*",

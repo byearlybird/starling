@@ -1,4 +1,4 @@
-# Pushing a tag such as client-v0.5.0 publishes libs/client to npm.
+# Pushing a tag such as client-v0.6.0 publishes libs/client to npm.
 #
 # Signs in with npm trusted publishing, so there is no token. On npm, the package's trusted publisher
 # must name this repository and `publish-client.yml`.
