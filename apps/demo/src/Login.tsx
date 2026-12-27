@@ -1,5 +1,6 @@
 import {
   Button,
+  ButtonLink,
   Field,
   FieldDescription,
   FieldLabel,
@@ -10,15 +11,18 @@ import {
   createAccountKey,
   MIN_PASSWORD_LENGTH,
   type NewAccount,
-} from "@sync/account-key";
+} from "@sync/client";
 import { useState, type FormEvent } from "react";
-import { logAndDescribeError } from "./auth";
+import { logAndDescribeError } from "./errors";
 import { RecoveryCode } from "./RecoveryCode";
-import { signIn, signUp } from "./session";
+import { account } from "./sync";
 
 export function Login() {
   const [isNewUser, setIsNewUser] = useState(false);
-  const [email, setEmail] = useState("");
+  const { session } = account;
+  const [email, setEmail] = useState(
+    session.kind === "ended" ? session.user.email : "",
+  );
   const [password, setPassword] = useState("");
   /** Made on this device, but not sent until its recovery code is saved. */
   const [newAccount, setNewAccount] = useState<NewAccount | null>(null);
@@ -33,7 +37,7 @@ export function Login() {
       if (isNewUser) {
         setNewAccount(await createAccountKey({ email, password }));
       } else {
-        await signIn({ email, password });
+        await account.signIn({ email, password });
       }
     } catch (error) {
       setError(logAndDescribeError(error));
@@ -51,7 +55,7 @@ export function Login() {
     return (
       <RecoveryCode
         code={newAccount.recoveryCode}
-        onSaved={() => signUp(email, newAccount)}
+        onSaved={() => account.signUp(email, newAccount)}
         onBack={() => setNewAccount(null)}
       />
     );
@@ -95,9 +99,15 @@ export function Login() {
       <Button type="submit" disabled={isPending}>
         {action}
       </Button>
-      <Button type="button" intent="ghost" onClick={handleToggle}>
-        {isNewUser ? "I already have an account" : "Create an account"}
-      </Button>
+      {session.kind === "ended" ? (
+        <ButtonLink intent="ghost" href="/">
+          Back to todos
+        </ButtonLink>
+      ) : (
+        <Button type="button" intent="ghost" onClick={handleToggle}>
+          {isNewUser ? "I already have an account" : "Create an account"}
+        </Button>
+      )}
     </form>
   );
 }

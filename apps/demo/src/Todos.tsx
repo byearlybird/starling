@@ -2,6 +2,12 @@ import {
   Button,
   ButtonLink,
   Checkbox,
+  Dialog,
+  DialogActions,
+  DialogCancel,
+  DialogDescription,
+  DialogPopup,
+  DialogTitle,
   EmptyState,
   Input,
   ListRow,
@@ -13,29 +19,42 @@ import {
 } from "@byearlybird/ui";
 import { useStore } from "@nanostores/react";
 import { ListChecksIcon } from "@phosphor-icons/react";
-import type { User } from "@sync/contract";
+import type { Session } from "@sync/client";
 import { useState, type FormEvent } from "react";
-import { readFieldKey } from "./auth";
-import { useDatabase, useQuery, useSyncStatus } from "./database-client";
-import { $session, signOut } from "./session";
+import {
+  $session,
+  account,
+  useDatabase,
+  useQuery,
+  useSyncStatus,
+} from "./sync";
 import { useAction } from "./use-action";
 
 export function Todos() {
   const session = useStore($session);
 
   // The route's guard is about to replace this page.
-  if (session.kind !== "signed-in") return null;
+  if (session.kind === "signed-out") return null;
 
-  return <TodoList user={session.user} />;
+  return <TodoList session={session} />;
 }
 
-function TodoList({ user }: { user: User }) {
-  // Read once, as signing out clears it while this page is still up.
-  const [fieldKey] = useState(readFieldKey);
-  const db = useDatabase(["todos", user.id]);
-  const todos = useQuery(["todos", user.id], "all", fieldKey);
-  const syncStatus = useSyncStatus(["todos", user.id]);
+function TodoList({
+  session,
+}: {
+  session: Exclude<Session, { kind: "signed-out" }>;
+}) {
+  const { target } = session;
+  const db = useDatabase(["todos", target]);
+  const todos = useQuery(["todos", target], "all", target.fieldKey);
+  const syncStatus = useSyncStatus(["todos", target]);
+  const [isConfirmingSignOut, setIsConfirmingSignOut] = useState(false);
   const { error: actionError, run } = useAction();
+
+  async function handleSignOut() {
+    if (await account.hasUnsyncedChanges()) setIsConfirmingSignOut(true);
+    else await account.signOut();
+  }
 
   const error =
     todos.status === "error" ? "Couldn’t open your todos." : actionError;
@@ -50,18 +69,24 @@ function TodoList({ user }: { user: User }) {
               <p className="break-words text-label text-text-muted" role="status">
                 {syncStatus === "offline"
                   ? "Not syncing right now. Changes are saved on this device."
-                  : user.email}
+                  : session.user.email}
               </p>
             </div>
             <ButtonLink intent="ghost" href="/account">
               Account
             </ButtonLink>
-            <Button intent="ghost" onClick={() => run(signOut)}>
+            <Button intent="ghost" onClick={() => run(handleSignOut)}>
               Sign out
             </Button>
           </header>
 
-          <AddTodoForm onAdd={(title) => run(() => db.mutate.add(title, fieldKey))} />
+          {session.kind === "ended" && (
+            <Message tone="danger">
+              You’ve been signed out. <a href="/sign-in" className="underline">Sign in again</a> to
+              sync your todos.
+            </Message>
+          )}
+          <AddTodoForm onAdd={(title) => run(() => db.mutate.add(title, target.fieldKey))} />
           {error && <Message tone="danger">{error}</Message>}
           {todos.data?.length === 0 && (
             <EmptyState
@@ -98,6 +123,25 @@ function TodoList({ user }: { user: User }) {
               </ListRow>
             ))}
           </ul>
+          <Dialog
+            open={isConfirmingSignOut}
+            onOpenChange={setIsConfirmingSignOut}
+          >
+            <DialogPopup>
+              <DialogTitle>Sign out without syncing?</DialogTitle>
+              <DialogDescription>
+                Signing out deletes the todos on this device, and Sync may not
+                have your latest changes.
+              </DialogDescription>
+              {actionError && <Message tone="danger">{actionError}</Message>}
+              <DialogActions>
+                <DialogCancel />
+                <Button intent="danger" onClick={() => run(account.signOut)}>
+                  Sign out
+                </Button>
+              </DialogActions>
+            </DialogPopup>
+          </Dialog>
         </main>
       </ScrollAreaViewport>
     </ScrollArea>

@@ -17,17 +17,16 @@ import {
   ScrollAreaViewport,
 } from "@byearlybird/ui";
 import { useStore } from "@nanostores/react";
-import { MIN_PASSWORD_LENGTH } from "@sync/account-key";
-import type { User } from "@sync/contract";
+import { MIN_PASSWORD_LENGTH } from "@sync/client";
 import { useState, type FormEvent } from "react";
-import { $session, changeLogin, deleteAccount } from "./session";
+import { $session, account } from "./sync";
 import { useAction } from "./use-action";
 
 export function Account() {
   const session = useStore($session);
 
   // The route's guard is about to replace this page.
-  if (session.kind !== "signed-in") return null;
+  if (session.kind === "signed-out") return null;
 
   const { user } = session;
   return (
@@ -45,16 +44,16 @@ export function Account() {
               Back to todos
             </ButtonLink>
           </header>
-          <ChangeEmailForm user={user} />
-          <ChangePasswordForm user={user} />
-          <DeleteAccountDialog user={user} />
+          <ChangeEmailForm />
+          <ChangePasswordForm />
+          <DeleteAccountDialog />
         </main>
       </ScrollAreaViewport>
     </ScrollArea>
   );
 }
 
-function ChangeEmailForm({ user }: { user: User }) {
+function ChangeEmailForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isChanged, setIsChanged] = useState(false);
@@ -64,7 +63,7 @@ function ChangeEmailForm({ user }: { user: User }) {
     event.preventDefault();
     setIsChanged(false);
     void run(async () => {
-      await changeLogin({ email: user.email, password }, { email, password });
+      await account.changeLogin({ currentPassword: password, email });
       setEmail("");
       setPassword("");
       setIsChanged(true);
@@ -98,7 +97,7 @@ function ChangeEmailForm({ user }: { user: User }) {
   );
 }
 
-function ChangePasswordForm({ user: { email } }: { user: User }) {
+function ChangePasswordForm() {
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [isChanged, setIsChanged] = useState(false);
@@ -108,7 +107,10 @@ function ChangePasswordForm({ user: { email } }: { user: User }) {
     event.preventDefault();
     setIsChanged(false);
     void run(async () => {
-      await changeLogin({ email, password }, { email, password: newPassword });
+      await account.changeLogin({
+        currentPassword: password,
+        password: newPassword,
+      });
       setPassword("");
       setNewPassword("");
       setIsChanged(true);
@@ -147,7 +149,7 @@ function ChangePasswordForm({ user: { email } }: { user: User }) {
   );
 }
 
-function DeleteAccountDialog({ user }: { user: User }) {
+function DeleteAccountDialog() {
   return (
     <Dialog>
       <DialogTrigger render={<Button intent="outline-danger" />}>
@@ -159,20 +161,20 @@ function DeleteAccountDialog({ user }: { user: User }) {
           This deletes your synced data in every app that shares this account,
           not only your todos. It can’t be undone.
         </DialogDescription>
-        <DeleteAccountForm user={user} />
+        <DeleteAccountForm />
       </DialogPopup>
     </Dialog>
   );
 }
 
 /** Kept apart from its dialog, which unmounts it on close and so clears the password. */
-function DeleteAccountForm({ user }: { user: User }) {
+function DeleteAccountForm() {
   const [password, setPassword] = useState("");
   const { error, isPending, run } = useAction();
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    void run(() => deleteAccount(user, password));
+    void run(() => account.deleteAccount(password));
   }
 
   return (

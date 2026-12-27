@@ -2,9 +2,6 @@ import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import "./index.css";
 import { router } from "./router";
-import { readSession } from "./session";
-
-void readSession();
 
 const elem = document.getElementById("root")!;
 const app = (

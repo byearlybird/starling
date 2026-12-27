@@ -1,10 +1,10 @@
-import { createRouter, pending, redirect } from "@sync/router";
+import { createRouter, redirect } from "@sync/router";
 import { Account } from "./Account";
+import { CenteredPage } from "./CenteredPage";
 import { ErrorPage } from "./ErrorPage";
 import { Login } from "./Login";
 import { NotFound } from "./NotFound";
-import { CenteredPage } from "./CenteredPage";
-import { $session } from "./session";
+import { $session } from "./sync";
 import { Todos } from "./Todos";
 
 export const router = createRouter({
@@ -12,32 +12,25 @@ export const router = createRouter({
   notFound: NotFound,
   error: ErrorPage,
 
+  // A session that ended can open every page: its todos are still here, and it can sign in again.
   routes: (route) => [
     route("", {
       guard: ({ context }) => {
-        if (context.kind === "loading") return pending();
-        if (context.kind === "failed") throw context.error;
+        if (context.kind === "signed-out") return redirect("/sign-in");
       },
       children: (route) => [
-        route("", {
+        route("/", { component: Todos }),
+        route("/account", { component: Account }),
+      ],
+    }),
+    route("", {
+      component: CenteredPage,
+      children: (route) => [
+        route("/sign-in", {
           guard: ({ context }) => {
-            if (context.kind === "signed-out") return redirect("/sign-in");
+            if (context.kind === "signed-in") return redirect("/");
           },
-          children: (route) => [
-            route("/", { component: Todos }),
-            route("/account", { component: Account }),
-          ],
-        }),
-        route("", {
-          component: CenteredPage,
-          children: (route) => [
-            route("/sign-in", {
-              guard: ({ context }) => {
-                if (context.kind === "signed-in") return redirect("/");
-              },
-              component: Login,
-            }),
-          ],
+          component: Login,
         }),
       ],
     }),

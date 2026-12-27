@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { logAndDescribeError } from "./auth";
+import { logAndDescribeError } from "./errors";
 
 type Action = {
   error: string | null;
