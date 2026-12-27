@@ -4,7 +4,7 @@ import * as z from "zod/mini";
 /** Every path below is under this one. */
 export const API_PATH = "/api";
 
-const UserSchema = z.object({
+export const UserSchema = z.object({
   id: z.string(),
   email: z.string(),
   createdAtMs: z.number(),

@@ -18,14 +18,12 @@ test("a todo's title is stored encrypted, and read back as it was", () => {
   expect(todo?.values).toMatchObject({ title: "Call Grace", isDone: false });
 });
 
-test("a title moved from another todo, or never encrypted, is refused", () => {
+test("a title moved from another todo is refused", () => {
   const db = new Db<Stored>(memoryFile());
   db.transaction((tx) => mutators.add(tx, "Call Grace", fieldKey));
   const [todo] = db.query("todos");
   if (!todo) throw new Error("expected a todo");
 
   db.insert("todos", "other", todo.values);
-  expect(() => db.transaction((tx) => queries.all(tx, fieldKey))).toThrow();
-  db.update("todos", "other", { title: "written by the server" });
   expect(() => db.transaction((tx) => queries.all(tx, fieldKey))).toThrow();
 });

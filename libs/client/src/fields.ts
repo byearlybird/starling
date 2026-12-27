@@ -5,18 +5,19 @@ import {
   utf8ToBytes,
 } from "@noble/ciphers/utils.js";
 
-// Runs in the database's worker, where queries and mutators are synchronous. Web Crypto isn't, hence
+// For use in a database's worker, where queries and mutators are synchronous. Web Crypto isn't, hence
 // the dependency.
 
 const BASE64URL = { alphabet: "base64url", omitPadding: true } as const;
 
 type Field = {
-  /** In base64, as StarlingDB passes only plain data to its worker. */
+  /** The `fieldKey` of an account's target. In base64, as StarlingDB passes only plain data to its worker. */
   fieldKey: string;
-  /** Names the field the text is in, so Sync can't pass it off as another's. */
+  /** Names the record and field the text is in, so Sync can't pass it off as another's. */
   place: string;
 };
 
+/** Encrypts one field's text, to store in its place. Decrypt it with the same `field`. */
 export function encryptText(text: string, field: Field): string {
   return cipherFor(field).encrypt(utf8ToBytes(text)).toBase64(BASE64URL);
 }

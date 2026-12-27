@@ -24,7 +24,6 @@
         "@byearlybird/ui": "^0.4.0",
         "@fontsource-variable/karla": "^6.0.0",
         "@nanostores/react": "^2.0.1",
-        "@noble/ciphers": "^2.5.0",
         "@orpc/client": "^1.17.4",
         "@orpc/contract": "^1.17.4",
         "@orpc/openapi-client": "^1.17.4",
@@ -33,6 +32,7 @@
         "@starlingdb/react": "^0.4.1",
         "@starlingdb/worker": "^0.4.1",
         "@sync/account-key": "workspace:*",
+        "@sync/client": "workspace:*",
         "@sync/contract": "workspace:*",
         "@sync/router": "workspace:*",
         "nanostores": "^1.5.5",
@@ -64,10 +64,30 @@
         "tailwindcss": "^4.1.11",
         "zod": "^4.6.7",
       },
+      "devDependencies": {
+        "@sync/client": "workspace:*",
+      },
     },
     "libs/account-key": {
       "name": "@sync/account-key",
       "version": "0.1.0",
+    },
+    "libs/client": {
+      "name": "@sync/client",
+      "version": "0.1.0",
+      "dependencies": {
+        "@noble/ciphers": "^2.5.0",
+        "@orpc/client": "^1.17.4",
+        "@orpc/contract": "^1.17.4",
+        "@orpc/openapi-client": "^1.17.4",
+        "@sync/account-key": "workspace:*",
+        "@sync/contract": "workspace:*",
+        "zod": "^4.6.7",
+      },
+      "peerDependencies": {
+        "@starlingdb/core": "^0.4.1",
+        "@starlingdb/worker": "^0.4.1",
+      },
     },
     "libs/contract": {
       "name": "@sync/contract",
@@ -157,6 +177,8 @@
     "@starlingdb/worker": ["@starlingdb/worker@0.4.1", "", { "peerDependencies": { "@starlingdb/core": "^0.4.1" } }, "sha512-CJwWwbJjJwTLWXV5gNFWknp5cnb+RgxUCzbq8eUMtEgIgsQ9bn9Vg5sfVdAQ1PUvWtFpd1YaAD60KZ+KNU7ESQ=="],
 
     "@sync/account-key": ["@sync/account-key@workspace:libs/account-key"],
+
+    "@sync/client": ["@sync/client@workspace:libs/client"],
 
     "@sync/contract": ["@sync/contract@workspace:libs/contract"],
 

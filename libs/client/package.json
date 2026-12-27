@@ -1,0 +1,23 @@
+{
+  "name": "@sync/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fields": "./src/fields.ts"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^2.5.0",
+    "@orpc/client": "^1.17.4",
+    "@orpc/contract": "^1.17.4",
+    "@orpc/openapi-client": "^1.17.4",
+    "@sync/account-key": "workspace:*",
+    "@sync/contract": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@starlingdb/core": "^0.4.1",
+    "@starlingdb/worker": "^0.4.1"
+  }
+}

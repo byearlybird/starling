@@ -16,6 +16,7 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
 - `apps/demo`: an example todo list that signs its users up and in through Sync, and syncs their todos between devices. With `bun dev` running, start it with `bun dev:demo` and open http://localhost:3001.
 - `libs/contract`: the API contract, imported as `@sync/contract`
 - `libs/account-key`: the keys made from a user's password, imported as `@sync/account-key`
+- `libs/client`: an app's side of Sync, imported as `@sync/client`. See [its README](libs/client/README.md).
 - `libs/router`: the router both apps use, imported as `@sync/router`. See [its README](libs/router/README.md).
 
 ## Deploy a server per app
@@ -52,11 +53,15 @@ To update Sync, change the image's version in the file and apply it again.
 
 Anyone who signs up in the demo gets a real account in this Sync. To go without the demo, remove it from the file before applying.
 
+## Use it from an app
+
+[`@sync/client`](libs/client/README.md) signs users in, syncs their databases and encrypts their fields. It does everything below for you.
+
 ## Auth API
 
 Send and receive JSON, with a `Content-Type: application/json` header on any body. Failures are `{ code, status, message }`, plus oRPC's own `defined` flag: `message` is fit to show, and `code` is for your app to act on, such as `EMAIL_TAKEN`.
 
-`libs/contract` defines every route's path, input, reply and custom error codes as an [oRPC](https://orpc.dev) contract. The server implements it, and the dashboard's and the demo's clients are typed from it.
+`libs/contract` defines every route's path, input, reply and custom error codes as an [oRPC](https://orpc.dev) contract. The server implements it, and the dashboard and `@sync/client` are typed from it.
 
 | Request | Body | Returns |
 | --- | --- | --- |
@@ -90,7 +95,9 @@ const accountKey = await unwrapAccountKey(wrappedKey, wrappingKey);
 const fieldKey = await deriveFieldKey(accountKey, "my-app");
 ```
 
-Your app chooses which fields to encrypt, and encrypts them before it stores them in StarlingDB. **Sync, and the admin in its dashboard, can read every field you don't.** Record IDs, field names, and when things sync are always visible. The demo encrypts each todo's title, in `apps/demo/src/encryption.ts`.
+Your app chooses which fields to encrypt, and encrypts them before it stores them in StarlingDB. **Sync, and the admin in its dashboard, can read every field you don't.** Record IDs, field names, and when things sync are always visible.
+
+The client has [functions for it](libs/client/README.md#encrypt-fields), which the demo uses for each todo's title.
 
 ### Changing an email or password
 

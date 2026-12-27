@@ -1,5 +1,5 @@
 import { defineDatabase } from "@starlingdb/worker";
-import { decryptText, encryptText } from "./encryption";
+import { decryptText, encryptText } from "@sync/client/fields";
 
 /** The title is stored encrypted, with the `fieldKey` that `readFieldKey` gives. Sync can read the rest. */
 type Todo = { title: string; isDone: boolean; createdAtMs: number };

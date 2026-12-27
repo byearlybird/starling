@@ -41,7 +41,7 @@ export function readAuthHeaders(): Record<string, string> {
   return token ? { authorization: `Bearer ${token}` } : {};
 }
 
-/** Encrypts the signed-in user's private fields, as `encryption.ts` takes it. */
+/** Encrypts the signed-in user's private fields, as `@sync/client/fields` takes it. */
 export function readFieldKey(): string {
   const fieldKey = localStorage.getItem(FIELD_KEY_KEY);
   if (!fieldKey) throw new Error("Read the field key with nobody signed in");
