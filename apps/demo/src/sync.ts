@@ -6,8 +6,8 @@ import { databases } from "./database";
 
 const connection = connect({
   app: "demo",
-  // Bun fills this in when it bundles the page, and `index.ts` checks that it's set.
-  url: process.env.BUN_PUBLIC_SYNC_URL!,
+  // `index.ts` serves Sync beside this page.
+  url: window.location.origin,
 });
 
 const client = createClient(databases, {

@@ -128,7 +128,7 @@ function UserSearch({
             {matches.map((user) => (
               <SidebarNavItem
                 key={user.id}
-                href={`/users/${user.id}`}
+                href={`/admin/users/${user.id}`}
                 active={user.id === openUserId}
               >
                 <span className="min-w-0 truncate">{user.email}</span>

@@ -1,5 +1,5 @@
 import * as z from "zod/mini";
-import { AllowedOriginsSchema } from "./allowed-origins";
+import { AllowedOriginsSchema, type AllowedOrigins } from "./allowed-origins";
 import type { TrustProxy } from "./rate-limit";
 
 const INVALID_ADMIN_PASSWORD =
@@ -19,31 +19,26 @@ const TrustProxySchema = z.pipe(
   }),
 );
 
-const INVALID_PORT = "PORT must be a number from 1 to 65535";
-
-const PortSchema = z.coerce
-  .number(INVALID_PORT)
-  .check(
-    z.int(INVALID_PORT),
-    z.minimum(1, INVALID_PORT),
-    z.maximum(65535, INVALID_PORT),
-  );
-
-/** Read from environment variables. */
 const SettingsSchema = z.object({
   ADMIN_PASSWORD: z
     .string(INVALID_ADMIN_PASSWORD)
     .check(z.minLength(12, INVALID_ADMIN_PASSWORD)),
-  PORT: z._default(PortSchema, 3000),
   TRUST_PROXY: z._default(TrustProxySchema, null),
   ALLOWED_ORIGINS: z._default(AllowedOriginsSchema, "*"),
 });
-export type Settings = z.infer<typeof SettingsSchema>;
 
-export const SETTING_NAMES = Object.keys(SettingsSchema.shape);
+export type Settings = {
+  /** Signs in to the dashboard. */
+  adminPassword: string;
+  trustProxy: TrustProxy;
+  allowedOrigins: AllowedOrigins;
+};
 
-/** Throws an error that lists everything wrong, as Sync can't start without its settings. */
-export function parseSettings(env: Record<string, string | undefined>): Settings {
+/**
+ * Reads `ADMIN_PASSWORD`, `TRUST_PROXY` and `ALLOWED_ORIGINS`, as from `process.env`. Throws an
+ * error that lists everything wrong, as Sync can't start without its settings.
+ */
+export function readSettings(env: Record<string, string | undefined>): Settings {
   // A blank line in .env, such as `TRUST_PROXY=`, means the setting isn't set.
   const filledIn = Object.fromEntries(
     Object.entries(env).filter(([, value]) => value !== ""),
@@ -54,5 +49,10 @@ export function parseSettings(env: Record<string, string | undefined>): Settings
       result.error.issues.map((issue) => issue.message).join("\n"),
     );
   }
-  return result.data;
+  const { ADMIN_PASSWORD, TRUST_PROXY, ALLOWED_ORIGINS } = result.data;
+  return {
+    adminPassword: ADMIN_PASSWORD,
+    trustProxy: TRUST_PROXY,
+    allowedOrigins: ALLOWED_ORIGINS,
+  };
 }

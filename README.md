@@ -8,50 +8,49 @@ cp .env.example .env   # then set ADMIN_PASSWORD
 bun dev                # or `bun start` in production, behind HTTPS
 ```
 
-`bun test` runs the tests, `bun check` type checks, and `bun run build` makes the executable, `apps/sync/dist/starling`. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`.
+That runs the demo, a todo list that hosts Sync in its own server: open http://localhost:3000 for the app, and http://localhost:3000/admin for the dashboard.
+
+`bun test` runs the tests and `bun check` type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`. To back it up, stop the server and copy the folder.
 
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
-- `apps/sync`: Sync itself, the API and the dashboard
-- `apps/demo`: an example todo list that signs its users up and in through Sync, and syncs their todos between devices. With `bun dev` running, start it with `bun dev:demo` and open http://localhost:3001.
+- `libs/server`: Sync itself, the API and the dashboard, imported as `@sync/server`
+- `apps/demo`: an example todo list that serves Sync, signs its users up and in through it, and syncs their todos between devices
 - `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@sync/contract`
 - `libs/account-key`: the keys made from a user's password, imported as `@sync/account-key`
 - `libs/client`: an app's side of Sync, published as `@byearlybird/starling-client`. See [its README](libs/client/README.md).
-- `libs/router`: the router both apps use, imported as `@sync/router`. See [its README](libs/router/README.md).
+- `libs/router`: the router the demo and the dashboard use, imported as `@sync/router`. See [its README](libs/router/README.md).
 
-## Deploy a server per app
+## Serve it from an app
 
-`starling` is Sync and its dashboard as a single executable, for Linux and macOS. Install it, or update it, with this. It goes in `~/.local/bin`, or in `/usr/local/bin` if you run it as root:
+Sync runs inside an app's own Bun server. `createStarlingServer` returns routes for `Bun.serve`, the API under `/api` and the dashboard under `/admin`, and the app keeps every other path:
 
-```bash
-curl -fsSL https://github.com/byearlybird/sync/releases/latest/download/install.sh | sh
+```ts
+import { createStarlingServer, readSettings } from "@sync/server";
+import index from "./index.html";
+
+const starling = createStarlingServer({
+  ...readSettings(process.env),
+  dataDir: "data",
+  secureCookie: true,
+});
+
+Bun.serve({ routes: { "/*": index, ...starling.routes } });
 ```
 
-Each app gets a folder, and `starling` keeps its users in `data/` in the one you run it in:
-
-```bash
-mkdir notes && cd notes
-ADMIN_PASSWORD='at least 12 characters' PORT=3001 starling serve   # until you press Ctrl+C
-```
-
-Settings are environment variables, listed in `.env.example`; `starling` doesn't read `.env`. Serve it over HTTPS. To back it up, stop it and copy its folder.
-
-There's also a Docker image for x64, `ghcr.io/byearlybird/starling:<version>`. It listens on port 80. Mount a volume at `/storage`, or its users are lost on each deploy. It also works with [ONCE](https://github.com/basecamp/once): pass `ADMIN_PASSWORD` to `once deploy` with `--env`.
+`readSettings` reads `ADMIN_PASSWORD`, `TRUST_PROXY` and `ALLOWED_ORIGINS`, which `.env.example` explains. `apps/demo/src/index.ts` is a whole server. The dashboard is styled with Tailwind, so the app's `bunfig.toml` needs this repository's `[serve.static]` plugin.
 
 ## Deploy to Railway
 
-`.railway/railway.ts` declares Sync, from its Docker image, the volume that holds its data, and the demo, from this repository. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
+`.railway/railway.ts` declares the demo, from this repository, and the volume that holds its users' data. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
 
 1. Create an empty Railway project just for Sync. Applying **deletes** anything in the project that the file doesn't declare.
 2. Run `railway login`, then `railway link`.
 3. Run `railway config plan` to preview, then `railway config apply`.
-4. Set `ADMIN_PASSWORD` on the `sync` service in Railway. It won't start without one.
-5. Generate a domain for `sync` in its networking settings, then one for `demo`.
-6. Redeploy `demo`, which finds Sync by its domain and won't start without one.
+4. Set `ADMIN_PASSWORD` on the `demo` service in Railway. It won't start without one.
+5. Generate a domain for `demo` in its networking settings.
 
-To update Sync, change the image's version in the file and apply it again.
-
-Anyone who signs up in the demo gets a real account in this Sync. To go without the demo, remove it from the file before applying.
+Anyone who signs up in the demo gets a real account in its Sync.
 
 ## Use it from an app
 

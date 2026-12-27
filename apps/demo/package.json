@@ -11,6 +11,7 @@
     "@phosphor-icons/react": "^2.1.10",
     "@starlingdb/core": "^0.4.1",
     "@sync/router": "workspace:*",
+    "@sync/server": "workspace:*",
     "nanostores": "^1.5.5",
     "react": "^19",
     "react-dom": "^19",

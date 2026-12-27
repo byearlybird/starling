@@ -29,7 +29,7 @@ export function UserPage({
         <div className="flex h-full min-h-130 flex-col">
           <header className="flex flex-col gap-3 px-5 pt-4 pb-3 md:px-8 md:pt-7">
             <a
-              href="/"
+              href="/admin"
               className="flex h-10 items-center gap-1.5 self-start text-control md:hidden"
             >
               <CaretLeftIcon aria-hidden="true" />
@@ -90,7 +90,7 @@ function DatabaseTabs({
       {databases.map((database) => (
         <NavTabsItem
           key={database.name}
-          href={`/users/${user.id}/databases/${database.name}`}
+          href={`/admin/users/${user.id}/databases/${database.name}`}
           active={database.name === openName}
         >
           {database.name}
