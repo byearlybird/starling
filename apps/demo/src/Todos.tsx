@@ -19,7 +19,7 @@ import {
 } from "@byearlybird/ui";
 import { useStore } from "@nanostores/react";
 import { ListChecksIcon } from "@phosphor-icons/react";
-import type { Session } from "@sync/client";
+import type { Session } from "@byearlybird/starling-client";
 import { useState, type FormEvent } from "react";
 import {
   $session,

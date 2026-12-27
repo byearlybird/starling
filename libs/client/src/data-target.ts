@@ -6,7 +6,7 @@ export type LocalTarget = { readonly kind: "local" };
 export type AccountTarget = {
   readonly kind: "account";
   readonly userId: string;
-  /** For the app to encrypt private fields with, as `@sync/client/fields` takes it. */
+  /** For the app to encrypt private fields with, as `@byearlybird/starling-client/fields` takes it. */
   readonly fieldKey: string;
 };
 

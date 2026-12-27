@@ -17,7 +17,7 @@ import {
   ScrollAreaViewport,
 } from "@byearlybird/ui";
 import { useStore } from "@nanostores/react";
-import { MIN_PASSWORD_LENGTH } from "@sync/client";
+import { MIN_PASSWORD_LENGTH } from "@byearlybird/starling-client";
 import { useState, type FormEvent } from "react";
 import { $session, account } from "./sync";
 import { useAction } from "./use-action";

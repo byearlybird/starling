@@ -8,7 +8,7 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 
 - Use exclusively ESM.
 - Run commands from the root: `bun <script>`, `bun run --filter <package> <script>`, `bun add --filter <package>`, `bunx`.
-- Before committing: `bun check`, `bun test` and `bun run build` all pass.
+- Before committing: `bun check`, `bun test` and `bun run build` all pass, and after a change to `libs/client`, `bun run --filter @byearlybird/starling-client build`.
 
 ## Skills
 

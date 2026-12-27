@@ -16,7 +16,7 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
 - `apps/demo`: an example todo list that signs its users up and in through Sync, and syncs their todos between devices. With `bun dev` running, start it with `bun dev:demo` and open http://localhost:3001.
 - `libs/contract`: the API contract, imported as `@sync/contract`
 - `libs/account-key`: the keys made from a user's password, imported as `@sync/account-key`
-- `libs/client`: an app's side of Sync, imported as `@sync/client`. See [its README](libs/client/README.md).
+- `libs/client`: an app's side of Sync, published as `@byearlybird/starling-client`. See [its README](libs/client/README.md).
 - `libs/router`: the router both apps use, imported as `@sync/router`. See [its README](libs/router/README.md).
 
 ## Deploy a server per app
@@ -55,13 +55,13 @@ Anyone who signs up in the demo gets a real account in this Sync. To go without 
 
 ## Use it from an app
 
-[`@sync/client`](libs/client/README.md) signs users in, syncs their databases and encrypts their fields. It does everything below for you.
+[`@byearlybird/starling-client`](libs/client/README.md) signs users in, syncs their databases and encrypts their fields. It does everything below for you.
 
 ## Auth API
 
 Send and receive JSON, with a `Content-Type: application/json` header on any body. Failures are `{ code, status, message }`, plus oRPC's own `defined` flag: `message` is fit to show, and `code` is for your app to act on, such as `EMAIL_TAKEN`.
 
-`libs/contract` defines every route's path, input, reply and custom error codes as an [oRPC](https://orpc.dev) contract. The server implements it, and the dashboard and `@sync/client` are typed from it.
+`libs/contract` defines every route's path, input, reply and custom error codes as an [oRPC](https://orpc.dev) contract. The server implements it, and the dashboard and `@byearlybird/starling-client` are typed from it.
 
 | Request | Body | Returns |
 | --- | --- | --- |

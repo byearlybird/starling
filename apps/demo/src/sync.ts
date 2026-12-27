@@ -1,6 +1,6 @@
 import { createHooks } from "@starlingdb/react";
 import { createClient } from "@starlingdb/worker";
-import { connect, type DataTarget } from "@sync/client";
+import { connect, type DataTarget } from "@byearlybird/starling-client";
 import { atom } from "nanostores";
 import { databases } from "./database";
 

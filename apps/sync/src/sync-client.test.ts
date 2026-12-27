@@ -10,7 +10,7 @@ import {
   type Connection,
   type DataHandle,
   type DataTarget,
-} from "@sync/client";
+} from "@byearlybird/starling-client";
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,7 +18,7 @@ import path from "node:path";
 import { createApiRoutes } from "./api";
 import { openDatabase } from "./user-store";
 
-// `@sync/client` against the real server, as the two have to agree on when a token is good.
+// `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
 
 const usersDir = mkdtempSync(path.join(tmpdir(), "sync-client-"));
 const server = Bun.serve({

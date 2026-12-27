@@ -27,6 +27,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@sync/client": "workspace:*"
+    "@byearlybird/starling-client": "workspace:*"
   }
 }

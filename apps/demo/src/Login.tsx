@@ -11,7 +11,7 @@ import {
   createAccountKey,
   MIN_PASSWORD_LENGTH,
   type NewAccount,
-} from "@sync/client";
+} from "@byearlybird/starling-client";
 import { useState, type FormEvent } from "react";
 import { logAndDescribeError } from "./errors";
 import { RecoveryCode } from "./RecoveryCode";

@@ -1,0 +1,32 @@
+# Pushing a tag such as client-v0.5.0 publishes libs/client to npm.
+#
+# Signs in with npm trusted publishing, so there is no token. On npm, the package's trusted publisher
+# must name this repository and `publish-client.yml`.
+name: Publish client
+
+on:
+  push:
+    tags: ["client-v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Installs the version that package.json's `packageManager` names.
+      - uses: oven-sh/setup-bun@v2
+      - name: Check that the tag is the package's version
+        run: test "$GITHUB_REF_NAME" = "client-v$(jq -r .version libs/client/package.json)"
+      - run: bun install --frozen-lockfile
+      - run: bun check
+      - run: bun test
+      - run: bun run --filter @byearlybird/starling-client build
+      - run: npm publish ./libs/client/dist --access public

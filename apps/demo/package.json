@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@byearlybird/starling-client": "workspace:*",
     "@byearlybird/ui": "^0.4.0",
     "@fontsource-variable/karla": "^6.0.0",
     "@nanostores/react": "^2.0.1",
@@ -11,7 +12,6 @@
     "@starlingdb/core": "^0.4.1",
     "@starlingdb/react": "^0.4.1",
     "@starlingdb/worker": "^0.4.1",
-    "@sync/client": "workspace:*",
     "@sync/router": "workspace:*",
     "nanostores": "^1.5.5",
     "react": "^19",

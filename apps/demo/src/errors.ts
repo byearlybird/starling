@@ -1,4 +1,4 @@
-import { ORPCError, OtherAccountError } from "@sync/client";
+import { ORPCError, OtherAccountError } from "@byearlybird/starling-client";
 
 export function logAndDescribeError(error: unknown): string {
   // Sync's and its client's own messages are written to be shown.

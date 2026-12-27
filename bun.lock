@@ -21,6 +21,7 @@
       "name": "@sync/demo",
       "version": "0.1.0",
       "dependencies": {
+        "@byearlybird/starling-client": "workspace:*",
         "@byearlybird/ui": "^0.4.0",
         "@fontsource-variable/karla": "^6.0.0",
         "@nanostores/react": "^2.0.1",
@@ -28,7 +29,6 @@
         "@starlingdb/core": "^0.4.1",
         "@starlingdb/react": "^0.4.1",
         "@starlingdb/worker": "^0.4.1",
-        "@sync/client": "workspace:*",
         "@sync/router": "workspace:*",
         "nanostores": "^1.5.5",
         "react": "^19",
@@ -60,7 +60,7 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
-        "@sync/client": "workspace:*",
+        "@byearlybird/starling-client": "workspace:*",
       },
     },
     "libs/account-key": {
@@ -68,16 +68,18 @@
       "version": "0.1.0",
     },
     "libs/client": {
-      "name": "@sync/client",
-      "version": "0.1.0",
+      "name": "@byearlybird/starling-client",
+      "version": "0.5.0",
       "dependencies": {
         "@noble/ciphers": "^2.5.0",
         "@orpc/client": "^1.17.4",
         "@orpc/contract": "^1.17.4",
         "@orpc/openapi-client": "^1.17.4",
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
         "@sync/account-key": "workspace:*",
         "@sync/contract": "workspace:*",
-        "zod": "^4.6.7",
       },
       "peerDependencies": {
         "@starlingdb/core": "^0.4.1",
@@ -114,6 +116,8 @@
     "@base-ui/react": ["@base-ui/react@1.7.0", "", { "dependencies": { "@babel/runtime": "^7.29.2", "@base-ui/utils": "0.3.2", "@floating-ui/react-dom": "^2.1.9", "@floating-ui/utils": "^0.2.12", "use-sync-external-store": "^1.6.0" }, "peerDependencies": { "@date-fns/tz": "^1.2.0", "@types/react": "^17 || ^18 || ^19", "date-fns": "^4.0.0", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@date-fns/tz", "@types/react", "date-fns"] }, "sha512-j+8QjX44C32jrXD/qyEAGpFr70FRpGL2CY61mQd9nBPWN737CK0xxD1ceJ055rW4RtdvFDT1e7otzdlfxvsYug=="],
 
     "@base-ui/utils": ["@base-ui/utils@0.3.2", "", { "dependencies": { "@babel/runtime": "^7.29.2", "@floating-ui/utils": "^0.2.12", "reselect": "^5.2.0", "use-sync-external-store": "^1.6.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-oWy1aq/I2GmYjpl4PhEAhzflF8VPGKgZeq0xAWTbfD5KBWyxcN0ZP2+WHSUm/5Z6lVMBDLReLcoXwSYoRc/zNQ=="],
+
+    "@byearlybird/starling-client": ["@byearlybird/starling-client@workspace:libs/client"],
 
     "@byearlybird/ui": ["@byearlybird/ui@0.4.0", "", { "dependencies": { "@base-ui/react": "1.7.0", "@phosphor-icons/react": "^2.1.10", "class-variance-authority": "^0.7.1" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-uMxmVKHx52U85vFRQsUkyO0v6BhMwwyVyqJzQ9cKWeoA+XOsGJK862LBfbBilgKCdtffeMPQqWAHLoxXOhZH6g=="],
 
@@ -172,8 +176,6 @@
     "@starlingdb/worker": ["@starlingdb/worker@0.4.1", "", { "peerDependencies": { "@starlingdb/core": "^0.4.1" } }, "sha512-CJwWwbJjJwTLWXV5gNFWknp5cnb+RgxUCzbq8eUMtEgIgsQ9bn9Vg5sfVdAQ1PUvWtFpd1YaAD60KZ+KNU7ESQ=="],
 
     "@sync/account-key": ["@sync/account-key@workspace:libs/account-key"],
-
-    "@sync/client": ["@sync/client@workspace:libs/client"],
 
     "@sync/contract": ["@sync/contract@workspace:libs/contract"],
 
