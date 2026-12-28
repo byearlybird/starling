@@ -12,6 +12,7 @@ export type {
   Session,
   SyncedFile,
 } from "./account";
+export { describeError } from "./describe-error";
 export { createStarlingClient } from "./starling-client";
 export type { Handles, StarlingClient, StarlingClientOptions } from "./starling-client";
 export { LOCAL } from "./data-target";

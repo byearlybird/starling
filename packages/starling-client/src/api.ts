@@ -5,6 +5,9 @@ import { OpenAPILink } from "@orpc/openapi-client/fetch";
 import { authContract } from "@starling/contract/auth";
 import { API_PATH } from "@starling/contract/paths";
 
+/** The code of the error when no reply came back. */
+export const UNREACHABLE = "UNREACHABLE";
+
 const publicContract = { auth: authContract };
 
 /** Pass the user's token with the calls that need one. */
@@ -25,7 +28,7 @@ export function createApi(url: string): Api {
 
 /** A browser's own error differs by browser, and looks no different from a bug's. */
 function throwUnreachable(cause: unknown): never {
-  throw new ORPCError("UNREACHABLE", {
+  throw new ORPCError(UNREACHABLE, {
     status: 503,
     message: "Couldn’t reach the server. Check your connection and try again.",
     cause,

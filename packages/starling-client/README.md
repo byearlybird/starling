@@ -53,7 +53,19 @@ Without React, open a database for `account.session.target` with `client.open("n
 
 For a signed-in user, `account.session.target` says whose files to open, and holds the key to their [private fields](#encrypt-fields). If Starling refuses the user's token, `account.session` turns to `ended`: their data stays on the device, and syncs again once they sign in. Signing out deletes the device's copy, so ask first if `account.hasUnsyncedChanges()`.
 
-An action that Starling refuses rejects with an `ORPCError`, whose `code` is `UNREACHABLE` if Starling can't be reached. Signing in over someone else's data rejects with an `OtherAccountError`. The `message` of both is fit to show.
+An action that Starling refuses rejects with an `ORPCError`, whose `code` is `UNREACHABLE` if Starling can't be reached. Signing in over someone else's data rejects with an `OtherAccountError`.
+
+`describeError` gives the message to show the user for these, and `null` for anything else, which may be a bug:
+
+```ts
+try {
+  await account.signIn({ email, password });
+} catch (error) {
+  const message = describeError(error);
+  if (message === null) console.error(error);
+  show(message ?? "Something went wrong.");
+}
+```
 
 ## Call your own backend
 
@@ -86,8 +98,8 @@ A signed-in user's private fields are encrypted as they're written and decrypted
 
 ## Versions
 
-0.8.0 encrypts the fields a database lists in `privateFields`, and no longer exports `/fields`. What an app encrypted with `/fields` reads back only if its `place` was `JSON.stringify([collection, id, field])` and its text was the value's JSON. 0.7.0 exports `createAccount`, and gives a signed-in session its `token`. 0.6.0 replaces `connect` with `createStarlingClient`, which also makes the worker's client, and `createClientInMemory` with `memoryWorker`. 0.5.0 is a new package under an old name. Up to 0.4.0 it was the client of [Starling](https://github.com/byearlybird/starling), which signs in with an emailed code, and nothing carries over.
+0.9.0 adds `describeError`. 0.8.0 encrypts the fields a database lists in `privateFields`, and no longer exports `/fields`. What an app encrypted with `/fields` reads back only if its `place` was `JSON.stringify([collection, id, field])` and its text was the value's JSON. 0.7.0 exports `createAccount`, and gives a signed-in session its `token`. 0.6.0 replaces `connect` with `createStarlingClient`, which also makes the worker's client, and `createClientInMemory` with `memoryWorker`. 0.5.0 is a new package under an old name. Up to 0.4.0 it was the client of [Starling](https://github.com/byearlybird/starling), which signs in with an emailed code, and nothing carries over.
 
 ## Publish it
 
-Raise the version in `package.json`, and push a tag such as `client-v0.8.0`. `bun run --filter @byearlybird/starling-client build` makes the package in `dist/`.
+Raise the version in `package.json`, and push a tag such as `client-v0.9.0`. `bun run --filter @byearlybird/starling-client build` makes the package in `dist/`.

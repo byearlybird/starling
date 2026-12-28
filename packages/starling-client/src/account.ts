@@ -93,8 +93,8 @@ export type LoginChange = {
 };
 
 /**
- * Every action rejects with an `ORPCError` if Starling refuses it, with a message fit to show. If
- * Starling can't be reached, its `code` is `UNREACHABLE`.
+ * Every action rejects with an `ORPCError` if Starling refuses it, or with the `code`
+ * `UNREACHABLE` if it can't be reached. `describeError` gives the message to show.
  */
 export type Account = {
   /** The same object until it changes, and its `target` the same until the user changes. */
