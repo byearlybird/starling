@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "demo", "runtimeExecutable": "bun", "runtimeArgs": ["dev"], "port": 3000 }
+    { "name": "starling", "runtimeExecutable": "bun", "runtimeArgs": ["dev:starling"], "port": 3000 },
+    { "name": "demo", "runtimeExecutable": "bun", "runtimeArgs": ["dev:demo"], "port": 3001 }
   ]
 }

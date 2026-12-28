@@ -16,11 +16,11 @@ export default defineRailway(() => {
     region: "us-east4-eqdc4a",
   });
 
-  const demo = service("demo", {
+  const starling = service("starling", {
     source: github("byearlybird/sync", { branch: "main" }),
     start: "bun run start",
-    healthcheck: "/",
-    // Railway runs the repository in /app, and the demo keeps Sync's data in ./data.
+    healthcheck: "/admin",
+    // Railway runs the repository in /app, and Starling keeps its data in ./data.
     volumeMounts: { "/app/data": data },
     env: {
       // Set in Railway, so the password stays out of git.
@@ -29,5 +29,14 @@ export default defineRailway(() => {
     },
   });
 
-  return project("sync", { resources: [demo, data] });
+  const demo = service("demo", {
+    source: github("byearlybird/sync", { branch: "main" }),
+    start: "bun run start:demo",
+    healthcheck: "/",
+    env: {
+      BUN_PUBLIC_STARLING_URL: `https://${starling.env.RAILWAY_PUBLIC_DOMAIN}`,
+    },
+  });
+
+  return project("sync", { resources: [starling, data, demo] });
 });

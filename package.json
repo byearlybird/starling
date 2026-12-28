@@ -8,8 +8,11 @@
     "libs/*"
   ],
   "scripts": {
-    "dev": "bun --hot apps/demo/src/index.ts",
-    "start": "NODE_ENV=production bun apps/demo/src/index.ts",
+    "dev": "bun run --parallel dev:starling dev:demo",
+    "dev:starling": "PORT=3000 bun --hot apps/starling/src/index.ts",
+    "dev:demo": "PORT=3001 BUN_PUBLIC_STARLING_URL=http://localhost:3000 bun --hot apps/demo/src/index.ts",
+    "start": "NODE_ENV=production bun apps/starling/src/index.ts",
+    "start:demo": "NODE_ENV=production bun apps/demo/src/index.ts",
     "typecheck": "bun check"
   },
   "dependencies": {

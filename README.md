@@ -8,14 +8,15 @@ cp .env.example .env   # then set ADMIN_PASSWORD
 bun dev                # or `bun start` in production, behind HTTPS
 ```
 
-That runs the demo, a todo list that hosts Sync in its own server: open http://localhost:3000 for the app, and http://localhost:3000/admin for the dashboard.
+That runs Sync and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone, and `bun start` runs only Sync.
 
 `bun test` runs the tests and `bun check` type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`. To back it up, stop the server and copy the folder.
 
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
 - `libs/server`: Sync itself, the API and the dashboard, imported as `@sync/server`
-- `apps/demo`: an example todo list that serves Sync, signs its users up and in through it, and syncs their todos between devices
+- `apps/starling`: the server that runs Sync on its own, with its settings from the environment
+- `apps/demo`: an example todo list that signs its users up and in through Sync, and syncs their todos between devices
 - `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@sync/contract`
 - `libs/account-key`: the keys made from a user's password, imported as `@sync/account-key`
 - `libs/client`: an app's side of Sync, published as `@byearlybird/starling-client`. See [its README](libs/client/README.md).
@@ -23,7 +24,7 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
 
 ## Serve it from an app
 
-Sync runs inside an app's own Bun server. `createStarlingServer` returns routes for `Bun.serve`, the API under `/api` and the dashboard under `/admin`, and the app keeps every other path:
+Sync can also run inside an app's own Bun server. `createStarlingServer` returns routes for `Bun.serve`, the API under `/api` and the dashboard under `/admin`, and the app keeps every other path:
 
 ```ts
 import { createStarlingServer } from "@sync/server";
@@ -42,19 +43,20 @@ const starling = createStarlingServer({
 Bun.serve({ routes: { "/*": index, ...starling.routes } });
 ```
 
-`apps/demo/src/index.ts` is a whole server. Its `settings.ts` reads these options from `ADMIN_PASSWORD`, `TRUST_PROXY` and `ALLOWED_ORIGINS`, which `.env.example` explains. The dashboard is styled with Tailwind, so the app's `bunfig.toml` needs this repository's `[serve.static]` plugin.
+`apps/starling/src/index.ts` is a whole server. Its `settings.ts` reads these options from `ADMIN_PASSWORD`, `TRUST_PROXY` and `ALLOWED_ORIGINS`, which `.env.example` explains. The dashboard is styled with Tailwind, so the app's `bunfig.toml` needs this repository's `[serve.static]` plugin.
 
 ## Deploy to Railway
 
-`.railway/railway.ts` declares the demo, from this repository, and the volume that holds its users' data. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
+`.railway/railway.ts` declares Sync, the volume that holds its data, and the demo, all from this repository. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
 
 1. Create an empty Railway project just for Sync. Applying **deletes** anything in the project that the file doesn't declare.
 2. Run `railway login`, then `railway link`.
 3. Run `railway config plan` to preview, then `railway config apply`.
-4. Set `ADMIN_PASSWORD` on the `demo` service in Railway. It won't start without one.
-5. Generate a domain for `demo` in its networking settings.
+4. Set `ADMIN_PASSWORD` on the `starling` service in Railway. It won't start without one.
+5. Generate a domain for `starling` in its networking settings, then one for `demo`.
+6. Redeploy `demo`, which finds Sync by its domain and won't start without one.
 
-Anyone who signs up in the demo gets a real account in its Sync.
+Anyone who signs up in the demo gets a real account in this Sync.
 
 ## Use it from an app
 

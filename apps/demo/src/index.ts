@@ -1,27 +1,20 @@
 import { serve } from "bun";
-import { createStarlingServer } from "@sync/server";
 import index from "./index.html";
-import { readSettings } from "./settings";
 
-// `bun dev` passes --hot. Deploy with `bun start`.
+// `bun dev` passes --hot. Deploy with `bun start:demo`.
 const isDevelopment =
   process.env.NODE_ENV !== "production" &&
   process.execArgv.some((flag) => flag === "--hot" || flag === "--watch");
 
-// Sync, in this same server: the API under /api and its dashboard under /admin.
-const starling = createStarlingServer({
-  ...readSettings(process.env),
-  dataDir: "data",
-  secureCookie: !isDevelopment,
-});
+checkStarlingUrl();
 
 const worker = await bundleWorker();
 
+// Only serves the page and its worker, which call Starling themselves, from the browser.
 const server = serve({
-  port: process.env.PORT || 3000,
+  port: process.env.PORT || 3001,
   routes: {
     "/*": index,
-    ...starling.routes,
     // Bundled again in development, so reloading the page picks up a change.
     "/workers/database.worker.js": async () =>
       new Response(isDevelopment ? await bundleWorker() : worker),
@@ -40,6 +33,16 @@ const server = serve({
 });
 
 console.log(`🚀 Demo running at ${server.url}`);
+
+/** Without this, a bad URL would only show in the browser. */
+function checkStarlingUrl(): void {
+  const url = process.env.BUN_PUBLIC_STARLING_URL;
+  if (!url || !/^https?:\/\//.test(url) || !URL.canParse(url)) {
+    throw new Error(
+      "Set BUN_PUBLIC_STARLING_URL to Starling's public address, such as https://sync.example.com",
+    );
+  }
+}
 
 /** Bun doesn't bundle a worker from the page's `new Worker(…)`, so it's built apart from the page. */
 async function bundleWorker(): Promise<Blob> {

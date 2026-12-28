@@ -27,11 +27,17 @@
         "@phosphor-icons/react": "^2.1.10",
         "@starlingdb/core": "^0.4.1",
         "@sync/router": "workspace:*",
-        "@sync/server": "workspace:*",
         "nanostores": "^1.5.5",
         "react": "^19",
         "react-dom": "^19",
         "tailwindcss": "^4.1.11",
+      },
+    },
+    "apps/starling": {
+      "name": "@sync/starling",
+      "version": "0.1.0",
+      "dependencies": {
+        "@sync/server": "workspace:*",
         "zod": "^4.6.7",
       },
     },
@@ -184,6 +190,8 @@
     "@sync/router": ["@sync/router@workspace:libs/router"],
 
     "@sync/server": ["@sync/server@workspace:libs/server"],
+
+    "@sync/starling": ["@sync/starling@workspace:apps/starling"],
 
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 
