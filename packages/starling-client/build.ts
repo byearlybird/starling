@@ -18,7 +18,7 @@ await Bun.build({
   dts: true,
 });
 
-await $`cp README.md LICENSE dist`;
+await $`cp README.md ../../LICENSE dist`;
 await Bun.write(
   "dist/package.json",
   JSON.stringify(
