@@ -1,10 +1,10 @@
 import type { Serve } from "bun";
 import { mkdirSync } from "node:fs";
-import { createApiRoutes } from "./api";
-import dashboard from "./index.html";
-import type { AllowedOrigins } from "./cors";
-import type { TrustProxy } from "./rate-limit";
-import { openDatabase } from "./user-store";
+import { createApiRoutes } from "./api/api";
+import dashboard from "./app/index.html";
+import type { AllowedOrigins } from "./api/cors";
+import type { TrustProxy } from "./api/rate-limit";
+import { openDatabase } from "./api/user-store";
 
 export type StarlingServerOptions = {
   /** Signs in to the dashboard. Use at least 12 characters. Changing it signs the admin out everywhere. */

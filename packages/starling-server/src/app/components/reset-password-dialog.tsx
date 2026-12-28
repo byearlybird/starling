@@ -15,8 +15,8 @@ import {
 } from "@byearlybird/ui";
 import type { Reset, User } from "@starling/contract";
 import { useState } from "react";
-import { api } from "./client";
-import { useAction } from "./use-action";
+import { api } from "../client";
+import { useAction } from "../use-action";
 
 export function ResetPasswordDialog({ user }: { user: User }) {
   return (

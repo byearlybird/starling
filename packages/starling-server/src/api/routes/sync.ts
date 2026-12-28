@@ -1,8 +1,8 @@
 import { ORPCError } from "@orpc/server";
 import type { DbError } from "@byearlybird/starling-db";
-import { requireSignedInUser } from "./bearer-token";
-import { os } from "./orpc";
-import { answerSync } from "./user-databases";
+import { requireSignedInUser } from "../bearer-token";
+import { os } from "../orpc";
+import { answerSync } from "../user-databases";
 
 /** Synchronous, so the user can't be deleted between the check and a sync that would bring their files back. */
 export const sync = os.sync.handler(({ input, context }) => {

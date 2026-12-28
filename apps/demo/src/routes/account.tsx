@@ -1,3 +1,4 @@
+import { createPage } from "@byearlybird/router/react";
 import {
   Button,
   ButtonLink,
@@ -18,10 +19,12 @@ import {
 } from "@byearlybird/ui";
 import { MIN_PASSWORD_LENGTH } from "@byearlybird/starling-client";
 import { useState, type FormEvent } from "react";
-import { account, useSession } from "./sync";
-import { useAction } from "./use-action";
+import { account, useSession } from "../sync";
+import { useAction } from "../use-action";
 
-export function Account() {
+export const accountPage = createPage("/account", { component: Account });
+
+function Account() {
   const session = useSession();
 
   // The route's guard is about to replace this page.

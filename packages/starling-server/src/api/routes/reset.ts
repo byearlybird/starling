@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
-import { os } from "./orpc";
-import { deleteUserDatabases } from "./user-databases";
-import { findUserByReset, recoverUser, replaceUser } from "./user-store";
+import { os } from "../orpc";
+import { deleteUserDatabases } from "../user-databases";
+import { findUserByReset, recoverUser, replaceUser } from "../user-store";
 
 export const reset = os.reset.router({
   read: os.reset.read.handler(({ input, context: { db } }) => {

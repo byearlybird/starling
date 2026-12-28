@@ -14,10 +14,10 @@ import {
   type NewAccount,
 } from "@starling/account-key";
 import { useState, type FormEvent } from "react";
-import { CenteredPage } from "./CenteredPage";
-import { api } from "./client";
-import { RecoveryCode } from "./RecoveryCode";
-import { useAction } from "./use-action";
+import { CenteredPage } from "../components/centered-page";
+import { api } from "../client";
+import { RecoveryCode } from "../components/recovery-code";
+import { useAction } from "../use-action";
 
 type ResettingUser = {
   secret: string;

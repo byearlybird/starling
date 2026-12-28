@@ -1,6 +1,6 @@
 import { Button, Message } from "@byearlybird/ui";
 import { useEffect } from "react";
-import { CenteredPage } from "./CenteredPage";
+import { CenteredPage } from "../components/centered-page";
 
 export function ErrorPage({
   error,

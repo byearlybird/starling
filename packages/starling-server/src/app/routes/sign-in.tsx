@@ -1,10 +1,13 @@
+import { createPage } from "@byearlybird/router/react";
 import { Button, Field, FieldError, FieldLabel, Input } from "@byearlybird/ui";
 import { useState, type FormEvent } from "react";
-import { CenteredPage } from "./CenteredPage";
-import { signIn } from "./session-actions";
-import { useAction } from "./use-action";
+import { CenteredPage } from "../components/centered-page";
+import { signIn } from "../session-actions";
+import { useAction } from "../use-action";
 
-export function SignIn() {
+export const signInPage = createPage("/admin/sign-in", { component: SignIn });
+
+function SignIn() {
   const [password, setPassword] = useState("");
   const { error, isPending, run } = useAction();
 

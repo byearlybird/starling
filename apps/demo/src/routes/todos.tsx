@@ -1,3 +1,4 @@
+import { createPage } from "@byearlybird/router/react";
 import {
   Button,
   ButtonLink,
@@ -26,10 +27,12 @@ import {
   useQuery,
   useSession,
   useSyncStatus,
-} from "./sync";
-import { useAction } from "./use-action";
+} from "../sync";
+import { useAction } from "../use-action";
 
-export function Todos() {
+export const todosPage = createPage("/", { component: Todos });
+
+function Todos() {
   const session = useSession();
 
   // The route's guard is about to replace this page.

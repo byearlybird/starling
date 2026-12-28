@@ -1,18 +1,11 @@
-import {
-  createGuard,
-  createLayout,
-  createPage,
-  createRouter,
-  redirect,
-} from "@byearlybird/router/react";
+import { createGuard, createRouter, redirect } from "@byearlybird/router/react";
 import type { Session } from "@byearlybird/starling-client";
-import { Account } from "./Account";
-import { CenteredPage } from "./CenteredPage";
-import { ErrorPage } from "./ErrorPage";
-import { Login } from "./Login";
-import { NotFound } from "./NotFound";
+import { accountPage } from "./routes/account";
+import { ErrorPage } from "./routes/error";
+import { NotFound } from "./routes/not-found";
+import { signInPage } from "./routes/sign-in";
+import { todosPage } from "./routes/todos";
 import { account } from "./sync";
-import { Todos } from "./Todos";
 
 // A session that ended can open every page: its todos are still here, and it can sign in again.
 const requireAccount = createGuard<Session>(({ context }) => {
@@ -23,20 +16,13 @@ const signedInGoesHome = createGuard<Session>(({ context }) => {
   if (context.kind === "signed-in") return redirect("/");
 });
 
-const centeredLayout = createLayout({ component: CenteredPage });
-
 export const router = createRouter({
   context: { get: () => account.session, subscribe: account.subscribe },
   notFound: NotFound,
   error: ErrorPage,
 
   routes: [
-    requireAccount.wrap([
-      createPage("/", { component: Todos }),
-      createPage("/account", { component: Account }),
-    ]),
-    signedInGoesHome.wrap([
-      centeredLayout.wrap([createPage("/sign-in", { component: Login })]),
-    ]),
+    requireAccount.wrap([todosPage, accountPage]),
+    signedInGoesHome.wrap([signInPage]),
   ],
 });

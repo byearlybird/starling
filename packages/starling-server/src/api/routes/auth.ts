@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
-import { readBearerToken, requireSignedInUser } from "./bearer-token";
-import { deleteAccount } from "./delete-account";
-import { os, rateLimited } from "./orpc";
+import { readBearerToken, requireSignedInUser } from "../bearer-token";
+import { deleteAccount } from "../delete-account";
+import { os, rateLimited } from "../orpc";
 import {
   changeCredentials,
   createUser,
@@ -9,7 +9,7 @@ import {
   revokeToken,
   startSession,
   withVerifiedUser,
-} from "./user-store";
+} from "../user-store";
 
 export const auth = os.auth.router({
   signUp: os.auth.signUp

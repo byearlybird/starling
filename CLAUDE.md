@@ -21,6 +21,8 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 
 ## Writing code
 
+- Name source files in kebab-case, components included.
+- In an app's UI, each file in `routes/` declares its page or layout with `createPage` or `createLayout`, beside its component. `router.tsx` only arranges them and adds the guards. A component that's shared, or big enough to stand alone, goes in `components/`.
 - Colocate things that change together; design features to be cleanly deletable.
 - Standard library before a dependency; if it's ~30 clear lines, don't install a package.
 - One purpose per change, so a behavior change is never hidden inside a refactor.

@@ -11,16 +11,12 @@ import {
   SidebarNav,
   SidebarNavItem,
 } from "@byearlybird/ui";
-import {
-  MagnifyingGlassIcon,
-  UserIcon,
-  UsersIcon,
-} from "@phosphor-icons/react";
+import { MagnifyingGlassIcon, UsersIcon } from "@phosphor-icons/react";
 import type { User } from "@starling/contract";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { api } from "./client";
-import { signOut } from "./session-actions";
-import { useAction } from "./use-action";
+import { api } from "../client";
+import { signOut } from "../session-actions";
+import { useAction } from "../use-action";
 
 export const usersLayout = createLayout({
   loader: async () => (await api.admin.users.list()).users,
@@ -69,18 +65,6 @@ function UsersLayout({
       >
         {children}
       </main>
-    </div>
-  );
-}
-
-export function NoUserOpen() {
-  return (
-    <div className="flex h-full p-6">
-      <EmptyState
-        icon={UserIcon}
-        title="No user open"
-        detail="Open one to see their databases and records."
-      />
     </div>
   );
 }

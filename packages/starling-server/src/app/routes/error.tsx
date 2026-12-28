@@ -1,8 +1,8 @@
 import { Button, Message } from "@byearlybird/ui";
 import { useEffect } from "react";
-import { describeError, logUnexpectedError } from "./client";
-import { CenteredPage } from "./CenteredPage";
-import { readSession } from "./session-actions";
+import { describeError, logUnexpectedError } from "../client";
+import { CenteredPage } from "../components/centered-page";
+import { readSession } from "../session-actions";
 
 export function ErrorPage({ error }: { error: unknown }) {
   useEffect(() => logUnexpectedError(error), [error]);

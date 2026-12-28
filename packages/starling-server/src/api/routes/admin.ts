@@ -6,11 +6,11 @@ import {
   isSessionTokenValid,
   secretsMatch,
   SESSION_DURATION_MS,
-} from "./admin-session";
-import { deleteAccount } from "./delete-account";
-import { os, rateLimited, type Context } from "./orpc";
-import { listUserDatabases, readUserDatabase } from "./user-databases";
-import { createReset, findUser, listUsers } from "./user-store";
+} from "../admin-session";
+import { deleteAccount } from "../delete-account";
+import { os, rateLimited, type Context } from "../orpc";
+import { listUserDatabases, readUserDatabase } from "../user-databases";
+import { createReset, findUser, listUsers } from "../user-store";
 
 const SESSION_COOKIE = "admin_session";
 

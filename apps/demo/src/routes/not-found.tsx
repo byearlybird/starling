@@ -1,4 +1,4 @@
-import { CenteredPage } from "./CenteredPage";
+import { CenteredPage } from "../components/centered-page";
 
 export function NotFound() {
   return (

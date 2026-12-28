@@ -8,10 +8,10 @@ import {
 } from "@byearlybird/ui";
 import { CaretLeftIcon, DatabaseIcon } from "@phosphor-icons/react";
 import type { User, UserDatabase, UserDetails } from "@starling/contract";
-import { api } from "./client";
-import { Collections } from "./Collections";
-import { DeleteUserDialog } from "./DeleteUserDialog";
-import { ResetPasswordDialog } from "./ResetPasswordDialog";
+import { api } from "../client";
+import { Collections } from "../components/collections";
+import { DeleteUserDialog } from "../components/delete-user-dialog";
+import { ResetPasswordDialog } from "../components/reset-password-dialog";
 
 type Search = { collection?: string };
 

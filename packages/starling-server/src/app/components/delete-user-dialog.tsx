@@ -10,8 +10,8 @@ import {
   Message,
 } from "@byearlybird/ui";
 import type { User } from "@starling/contract";
-import { api } from "./client";
-import { useAction } from "./use-action";
+import { api } from "../client";
+import { useAction } from "../use-action";
 
 export function DeleteUserDialog({ user }: { user: User }) {
   const { error, isPending, run } = useAction();

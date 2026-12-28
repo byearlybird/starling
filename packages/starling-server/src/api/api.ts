@@ -4,14 +4,14 @@ import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
 import type { AllowedOrigins } from "./cors";
-import { admin } from "./admin-routes";
+import { admin } from "./routes/admin";
 import { deriveSessionKey } from "./admin-session";
-import { auth } from "./auth-routes";
+import { auth } from "./routes/auth";
 import { API_PATH, DATABASES_PATH } from "@starling/contract";
 import { withCors } from "./cors";
 import type { Context } from "./orpc";
-import { reset } from "./reset-routes";
-import { sync } from "./sync-route";
+import { reset } from "./routes/reset";
+import { sync } from "./routes/sync";
 import {
   createRateLimiter,
   readClientKey,

@@ -1,3 +1,4 @@
+import { createPage } from "@byearlybird/router/react";
 import {
   Button,
   ButtonLink,
@@ -13,11 +14,22 @@ import {
   type NewAccount,
 } from "@byearlybird/starling-client";
 import { useState, type FormEvent } from "react";
-import { logAndDescribeError } from "./errors";
-import { RecoveryCode } from "./RecoveryCode";
-import { account } from "./sync";
+import { logAndDescribeError } from "../errors";
+import { CenteredPage } from "../components/centered-page";
+import { RecoveryCode } from "../components/recovery-code";
+import { account } from "../sync";
 
-export function Login() {
+export const signInPage = createPage("/sign-in", { component: SignIn });
+
+function SignIn() {
+  return (
+    <CenteredPage>
+      <SignInForm />
+    </CenteredPage>
+  );
+}
+
+function SignInForm() {
   const [isNewUser, setIsNewUser] = useState(false);
   const { session } = account;
   const [email, setEmail] = useState(

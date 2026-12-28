@@ -1,17 +1,17 @@
 import {
   createGuard,
-  createPage,
   createRouter,
   pending,
   redirect,
 } from "@byearlybird/router/react";
-import { ErrorPage } from "./ErrorPage";
-import { NotFound } from "./NotFound";
-import { resetPage } from "./ResetPassword";
+import { ErrorPage } from "./routes/error";
+import { NotFound } from "./routes/not-found";
+import { resetPage } from "./routes/reset-password";
+import { signInPage } from "./routes/sign-in";
+import { userDatabasePage, userPage } from "./routes/user";
+import { usersIndexPage } from "./routes/users-index";
+import { usersLayout } from "./routes/users-layout";
 import { $session, type Session } from "./session";
-import { SignIn } from "./SignIn";
-import { userDatabasePage, userPage } from "./UserPage";
-import { NoUserOpen, usersLayout } from "./UsersLayout";
 
 const sessionKnown = createGuard<Session>(({ context }) => {
   if (context.kind === "loading") return pending();
@@ -36,13 +36,9 @@ export const router = createRouter({
     // For users, so it needs no admin session.
     resetPage,
     sessionKnown.wrap([
-      signedOutOnly.wrap([createPage("/admin/sign-in", { component: SignIn })]),
+      signedOutOnly.wrap([signInPage]),
       signedInOnly.wrap([
-        usersLayout.wrap([
-          createPage("/admin", { component: NoUserOpen }),
-          userPage,
-          userDatabasePage,
-        ]),
+        usersLayout.wrap([usersIndexPage, userPage, userDatabasePage]),
       ]),
     ]),
   ],
