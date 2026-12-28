@@ -8,24 +8,19 @@ const isDevelopment =
 
 checkStarlingUrl();
 
-const worker = await bundleWorker();
+const workerFiles = await bundleWorker();
 
 // Only serves the page and its worker, which call Starling themselves, from the browser.
 const server = serve({
   port: process.env.PORT || 3001,
   routes: {
     "/*": index,
-    // Bundled again in development, so reloading the page picks up a change.
-    "/workers/database.worker.js": async () =>
-      new Response(isDevelopment ? await bundleWorker() : worker),
-    // StarlingDB loads this from beside the worker.
-    "/workers/starlingdb_bg.wasm": new Response(
-      Bun.file(
-        Bun.fileURLToPath(
-          import.meta.resolve("@byearlybird/starling-db/starlingdb_bg.wasm"),
-        ),
-      ),
-    ),
+    "/workers/:name": async ({ params }) => {
+      // Bundled again in development, so reloading the page picks up a change.
+      const files = isDevelopment ? await bundleWorker() : workerFiles;
+      const file = files.find(({ path }) => path === `./${params.name}`);
+      return file ? new Response(file) : new Response(null, { status: 404 });
+    },
   },
   development: isDevelopment && { hmr: true, console: true },
   // Otherwise, on Linux, a second server on this port would start and take some of its requests.
@@ -45,12 +40,18 @@ function checkStarlingUrl(): void {
 }
 
 /** Bun doesn't bundle a worker from the page's `new Worker(…)`, so it's built apart from the page. */
-async function bundleWorker(): Promise<Blob> {
+async function bundleWorker(): Promise<Bun.BuildArtifact[]> {
   const { outputs } = await Bun.build({
-    entrypoints: [`${import.meta.dir}/database.worker.ts`],
+    entrypoints: [
+      `${import.meta.dir}/database.worker.ts`,
+      // StarlingDB loads this from beside the worker, by the name it has here.
+      Bun.fileURLToPath(
+        import.meta.resolve("@byearlybird/starling-db/starlingdb_bg.wasm"),
+      ),
+    ],
+    naming: "[name].[ext]",
+    loader: { ".wasm": "copy" },
     minify: !isDevelopment,
   });
-  const [output] = outputs;
-  if (!output) throw new Error("Bundling the worker made no file");
-  return output;
+  return outputs;
 }

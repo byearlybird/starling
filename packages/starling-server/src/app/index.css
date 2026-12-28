@@ -1,5 +1,6 @@
 @import "@fontsource-variable/karla";
 @import "@byearlybird/ui/theme.css";
+@import "@byearlybird/ui/app.css";
 
 /* Teal, to stay clear of the red that marks a destructive action. */
 @theme {
