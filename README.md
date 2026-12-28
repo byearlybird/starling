@@ -27,12 +27,12 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
 ## Run the Docker image
 
 ```bash
-docker run -p 3000:80 -v starling:/storage -e ADMIN_PASSWORD='at least 12 characters' ghcr.io/byearlybird/starling:0.4.0
+docker run -p 3000:80 -v starling:/storage -e ADMIN_PASSWORD='at least 12 characters' ghcr.io/byearlybird/starling:0.5.0
 ```
 
 It's for x64, and listens on port 80. Mount a volume at `/storage`, or its users are lost with the container. Its settings are the environment variables in `.env.example`. Serve it over HTTPS, as the dashboard's sign-in needs it anywhere but on localhost. It also works with [ONCE](https://github.com/basecamp/once): pass `ADMIN_PASSWORD` to `once deploy` with `--env`.
 
-To release a version, push a tag such as `v0.4.0`.
+To release a version, push a tag such as `v0.5.0`.
 
 ## Serve it from an app
 

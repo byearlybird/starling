@@ -18,7 +18,7 @@ export default defineRailway(() => {
   });
 
   const sync = service("sync", {
-    source: image("ghcr.io/byearlybird/starling:0.4.0"),
+    source: image("ghcr.io/byearlybird/starling:0.5.0"),
     // The Dockerfile's CMD. Left out, Railway would keep the last start command it had.
     start: "bun --config=/app/bunfig.toml /app/apps/starling/src/index.ts",
     healthcheck: "/up",
