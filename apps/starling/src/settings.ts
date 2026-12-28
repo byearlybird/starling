@@ -3,7 +3,7 @@ import type { StarlingServerOptions } from "@byearlybird/starling-server";
 
 export type Settings = Pick<
   StarlingServerOptions,
-  "adminPassword" | "trustProxy" | "allowedOrigins"
+  "adminPassword" | "trustProxy" | "allowedOrigins" | "dashboardName"
 >;
 
 const INVALID_ADMIN_PASSWORD =
@@ -56,11 +56,18 @@ const SettingsSchema = z.object({
     .check(z.minLength(12, INVALID_ADMIN_PASSWORD)),
   TRUST_PROXY: z._default(TrustProxySchema, null),
   ALLOWED_ORIGINS: z._default(AllowedOriginsSchema, "*"),
+  DASHBOARD_NAME: z._default(
+    z
+      .string()
+      .check(z.trim(), z.minLength(1, "DASHBOARD_NAME must not be blank")),
+    "Starling",
+  ),
 });
 
 /**
- * Reads `ADMIN_PASSWORD`, `TRUST_PROXY` and `ALLOWED_ORIGINS`, as from `process.env`. Throws an
- * error that lists everything wrong, as Starling can't start without its settings.
+ * Reads `ADMIN_PASSWORD`, `TRUST_PROXY`, `ALLOWED_ORIGINS` and `DASHBOARD_NAME`, as from
+ * `process.env`. Throws an error that lists everything wrong, as Starling can't start without its
+ * settings.
  */
 export function readSettings(env: Record<string, string | undefined>): Settings {
   // A blank line in .env, such as `TRUST_PROXY=`, means the setting isn't set.
@@ -73,10 +80,12 @@ export function readSettings(env: Record<string, string | undefined>): Settings 
       result.error.issues.map((issue) => issue.message).join("\n"),
     );
   }
-  const { ADMIN_PASSWORD, TRUST_PROXY, ALLOWED_ORIGINS } = result.data;
+  const { ADMIN_PASSWORD, TRUST_PROXY, ALLOWED_ORIGINS, DASHBOARD_NAME } =
+    result.data;
   return {
     adminPassword: ADMIN_PASSWORD,
     trustProxy: TRUST_PROXY,
     allowedOrigins: ALLOWED_ORIGINS,
+    dashboardName: DASHBOARD_NAME,
   };
 }

@@ -33,6 +33,7 @@ const server = Bun.serve({
     secureCookie: true,
     trustProxy: null,
     allowedOrigins: "*",
+    dashboardName: "Starling",
   }),
 });
 afterAll(() => {

@@ -22,6 +22,12 @@ const adminOnly = os.middleware(({ context, next }) => {
 });
 
 export const admin = os.admin.router({
+  dashboardName: {
+    read: os.admin.dashboardName.read.handler(({ context }) => ({
+      name: context.dashboardName,
+    })),
+  },
+
   session: {
     read: os.admin.session.read.handler(({ context }) => ({
       signedIn: isAdmin(context),

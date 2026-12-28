@@ -15,6 +15,8 @@ export type StarlingServerOptions = {
   dataDir: string;
   /** Whether the dashboard's session cookie is sent over HTTPS only. Turn off only in development. */
   secureCookie: boolean;
+  /** Shown in the dashboard and as the title of its pages, in place of "Starling". */
+  dashboardName: string;
 };
 
 export type StarlingServer = {
@@ -32,6 +34,7 @@ export type StarlingServer = {
  *   allowedOrigins: "*",
  *   dataDir: "data",
  *   secureCookie: true,
+ *   dashboardName: "Starling",
  * });
  * Bun.serve({ routes: { "/*": index, ...starling.routes } });
  * ```

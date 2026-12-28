@@ -27,6 +27,7 @@ type ApiOptions = {
   secureCookie: boolean;
   trustProxy: TrustProxy;
   allowedOrigins: AllowedOrigins;
+  dashboardName: string;
 };
 
 const handler = new OpenAPIHandler(
@@ -45,6 +46,7 @@ export function createApiRoutes({
   secureCookie,
   trustProxy,
   allowedOrigins,
+  dashboardName,
 }: ApiOptions) {
   const shared = {
     db,
@@ -52,6 +54,7 @@ export function createApiRoutes({
     adminPassword,
     adminSessionKey: deriveSessionKey(adminPassword),
     secureCookie,
+    dashboardName,
     rateLimiters: {
       signUp: createRateLimiter({ maxRequests: 20, windowMs: 60 * MINUTE_MS }),
       signIn: createRateLimiter({ maxRequests: 20, windowMs: MINUTE_MS }),

@@ -13,7 +13,8 @@ import {
 } from "@byearlybird/ui";
 import { MagnifyingGlassIcon, UsersIcon } from "@phosphor-icons/react";
 import type { User } from "@starling/contract";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { use, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { DashboardNameContext } from "../dashboard-name";
 import { api } from "../client";
 import { signOut } from "../session-actions";
 import { useAction } from "../use-action";
@@ -33,6 +34,7 @@ function UsersLayout({
   children: ReactNode;
 }) {
   const users = usersLayout.useData();
+  const dashboardName = use(DashboardNameContext);
   const isUserOpen = params.id !== undefined;
 
   return (
@@ -41,9 +43,9 @@ function UsersLayout({
         data-user-open={isUserOpen || undefined}
         className="flex w-full shrink-0 flex-col gap-4 border-border px-4 pt-5 pb-4 max-md:data-user-open:hidden md:w-72 md:border-r"
       >
-        <header className="flex items-baseline justify-between px-3">
-          <h2 className="text-heading">Starling</h2>
-          <p className="text-label text-text-muted">
+        <header className="flex items-baseline justify-between gap-3 px-3">
+          <h2 className="min-w-0 truncate text-heading">{dashboardName}</h2>
+          <p className="shrink-0 text-label text-text-muted">
             {users.length.toLocaleString()}{" "}
             {users.length === 1 ? "user" : "users"}
           </p>

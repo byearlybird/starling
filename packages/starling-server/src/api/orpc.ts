@@ -11,6 +11,7 @@ export type Context = {
   adminSessionKey: Buffer;
   /** Browsers drop Secure cookies on plain HTTP, so this is off in development. */
   secureCookie: boolean;
+  dashboardName: string;
   rateLimiters: Record<RateLimitedAction, RateLimiter>;
   /** Who the rate limits count this request against. */
   clientKey: string;

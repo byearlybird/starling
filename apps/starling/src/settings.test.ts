@@ -8,10 +8,16 @@ test("only the admin password is required, and a blank setting isn't set", () =>
     adminPassword: ADMIN_PASSWORD,
     trustProxy: null,
     allowedOrigins: "*",
+    dashboardName: "Starling",
   };
   expect(readSettings({ ADMIN_PASSWORD })).toEqual(defaults);
   expect(
-    readSettings({ ADMIN_PASSWORD, TRUST_PROXY: "", ALLOWED_ORIGINS: "" }),
+    readSettings({
+      ADMIN_PASSWORD,
+      TRUST_PROXY: "",
+      ALLOWED_ORIGINS: "",
+      DASHBOARD_NAME: "",
+    }),
   ).toEqual(defaults);
 });
 

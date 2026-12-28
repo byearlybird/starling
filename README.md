@@ -50,12 +50,13 @@ const starling = createStarlingServer({
   allowedOrigins: "*",
   dataDir: "data",
   secureCookie: true,
+  dashboardName: "Starling",
 });
 
 Bun.serve({ routes: { "/*": index, ...starling.routes } });
 ```
 
-`apps/starling/src/index.ts` is a whole server. Its `settings.ts` reads these options from `ADMIN_PASSWORD`, `TRUST_PROXY` and `ALLOWED_ORIGINS`, which `.env.example` explains. The dashboard is styled with Tailwind, so the app's `bunfig.toml` needs this repository's `[serve.static]` plugin.
+`apps/starling/src/index.ts` is a whole server. Its `settings.ts` reads these options from `ADMIN_PASSWORD`, `TRUST_PROXY`, `ALLOWED_ORIGINS` and `DASHBOARD_NAME`, which `.env.example` explains. The dashboard is styled with Tailwind, so the app's `bunfig.toml` needs this repository's `[serve.static]` plugin.
 
 ## Deploy to Railway
 

@@ -26,6 +26,7 @@ import {
 } from "./user-store";
 
 const adminPassword = "correct horse battery";
+const dashboardName = "Acme";
 const db = openDatabase(":memory:");
 const usersDir = mkdtempSync(path.join(tmpdir(), "sync-files-"));
 const server = startServer();
@@ -45,6 +46,7 @@ function startServer(allowedOrigins: AllowedOrigins = "*") {
       secureCookie: true,
       trustProxy: null,
       allowedOrigins,
+      dashboardName,
     }),
   });
 }
@@ -464,6 +466,12 @@ test("managing users needs the admin, not a user token", async () => {
   expect(
     (await call("DELETE", `/api/admin/users/${user.id}`, { headers })).status,
   ).toBe(401);
+});
+
+test("the dashboard's name can be read signed out, for its sign-in page", async () => {
+  const response = await call("GET", "/api/admin/dashboard-name");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ name: dashboardName });
 });
 
 test("only the right admin password sets a session cookie", async () => {

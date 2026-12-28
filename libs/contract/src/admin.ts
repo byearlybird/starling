@@ -36,8 +36,14 @@ export type Reset = z.infer<typeof ResetSchema>;
 
 const ResetSecretSchema = z.string("Expected a secret");
 
-/** The API behind the dashboard. Everything but the session needs the admin signed in. */
+/** The API behind the dashboard. Only `users` needs the admin signed in. */
 export const adminContract = {
+  /** What the dashboard calls itself, on its sign-in page and the page for reset links too. */
+  dashboardName: {
+    read: oc
+      .route({ method: "GET", path: "/admin/dashboard-name" })
+      .output(z.object({ name: z.string() })),
+  },
   session: {
     read: oc
       .route({ method: "GET", path: "/admin/session" })

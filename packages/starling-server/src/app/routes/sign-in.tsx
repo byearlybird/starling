@@ -1,6 +1,7 @@
 import { createPage } from "@byearlybird/router/react";
 import { Button, Field, FieldError, FieldLabel, Input } from "@byearlybird/ui";
-import { useState, type FormEvent } from "react";
+import { use, useState, type FormEvent } from "react";
+import { DashboardNameContext } from "../dashboard-name";
 import { CenteredPage } from "../components/centered-page";
 import { signIn } from "../session-actions";
 import { useAction } from "../use-action";
@@ -8,6 +9,7 @@ import { useAction } from "../use-action";
 export const signInPage = createPage({ component: SignIn });
 
 function SignIn() {
+  const dashboardName = use(DashboardNameContext);
   const [password, setPassword] = useState("");
   const { error, isPending, run } = useAction();
 
@@ -22,7 +24,7 @@ function SignIn() {
         onSubmit={handleSubmit}
         className="flex w-full max-w-xs flex-col gap-6"
       >
-        <h1 className="page-title">Starling</h1>
+        <h1 className="page-title">{dashboardName}</h1>
         <Field invalid={error !== null}>
           <FieldLabel>Admin password</FieldLabel>
           <Input
