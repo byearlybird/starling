@@ -1,5 +1,6 @@
 // Makes `dist/`, the package that's published. In this repository the client runs from source, and
-// imports `@sync/account-key` and `@sync/contract`, which aren't on npm. So the package holds both.
+// imports `@starling/account-key` and `@starling/contract`, which aren't on npm. So the package holds
+// both.
 import { $ } from "bun";
 import manifest from "./package.json";
 

@@ -15,7 +15,7 @@ import {
   UserIcon,
   UsersIcon,
 } from "@phosphor-icons/react";
-import type { User } from "@sync/contract";
+import type { User } from "@starling/contract";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { signOut } from "./session-actions";
 import { useAction } from "./use-action";
@@ -40,7 +40,7 @@ export function UsersLayout({
         className="flex w-full shrink-0 flex-col gap-4 border-border px-4 pt-5 pb-4 max-md:data-user-open:hidden md:w-72 md:border-r"
       >
         <header className="flex items-baseline justify-between px-3">
-          <h2 className="text-heading">Sync</h2>
+          <h2 className="text-heading">Starling</h2>
           <p className="text-label text-text-muted">
             {users.length.toLocaleString()}{" "}
             {users.length === 1 ? "user" : "users"}

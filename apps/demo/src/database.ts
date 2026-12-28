@@ -1,7 +1,7 @@
 import { defineDatabase } from "@byearlybird/starling-client/worker";
 import { decryptText, encryptText } from "@byearlybird/starling-client/fields";
 
-/** The title is stored encrypted, with the `fieldKey` of the account that `sync.ts` opens. Sync can read the rest. */
+/** The title is stored encrypted, with the `fieldKey` of the account that `sync.ts` opens. Starling can read the rest. */
 type Todo = { title: string; isDone: boolean; createdAtMs: number };
 
 /** Imported by the page and by `database.worker.ts`, which runs these functions. */

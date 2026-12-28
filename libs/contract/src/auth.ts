@@ -10,9 +10,9 @@ export type User = z.infer<typeof UserSchema>;
 
 const INVALID_EMAIL = "Expected an email address";
 const INVALID_AUTH_KEY =
-  "Expected an authKey from @sync/account-key, never the password itself";
+  "Expected an authKey from @starling/account-key, never the password itself";
 const INVALID_WRAPPED_KEY =
-  "Expected a wrappedKey and a recoveryWrappedKey from @sync/account-key";
+  "Expected a wrappedKey and a recoveryWrappedKey from @starling/account-key";
 
 // Lowercased, so one address can't hold two accounts.
 const EmailSchema = z

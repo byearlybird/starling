@@ -11,7 +11,7 @@ import {
   MIN_PASSWORD_LENGTH,
   recoverAccountKey,
   type NewAccount,
-} from "@sync/account-key";
+} from "@starling/account-key";
 import { useState, type FormEvent } from "react";
 import { CenteredPage } from "./CenteredPage";
 import { api } from "./client";

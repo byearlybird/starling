@@ -1,4 +1,4 @@
-# @sync/router
+# @starling/router
 
 A router for React where the whole app is one tree of paths, guards, loaders, layouts and pages, with params and links typed from the paths. It's built on [Nano Stores Router](https://github.com/nanostores/router), and uses nothing else from this repository.
 

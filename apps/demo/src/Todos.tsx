@@ -129,7 +129,7 @@ function TodoList({
             <DialogPopup>
               <DialogTitle>Sign out without syncing?</DialogTitle>
               <DialogDescription>
-                Signing out deletes the todos on this device, and Sync may not
+                Signing out deletes the todos on this device, and Starling may not
                 have your latest changes.
               </DialogDescription>
               {actionError && <Message tone="danger">{actionError}</Message>}

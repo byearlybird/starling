@@ -2,11 +2,11 @@
   "name": "@byearlybird/starling-client",
   "version": "0.6.0",
   "private": true,
-  "description": "The browser side of a Sync app: accounts, end-to-end encryption, StarlingDB in a worker with sync, and React hooks",
+  "description": "The browser side of a Starling app: accounts, end-to-end encryption, StarlingDB in a worker with sync, and React hooks",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/byearlybird/sync.git",
+    "url": "git+https://github.com/byearlybird/starling.git",
     "directory": "packages/starling-client"
   },
   "type": "module",
@@ -34,8 +34,8 @@
   },
   "devDependencies": {
     "happy-dom": "^20",
-    "@sync/account-key": "workspace:*",
-    "@sync/contract": "workspace:*",
+    "@starling/account-key": "workspace:*",
+    "@starling/contract": "workspace:*",
     "react-dom": "^19"
   },
   "peerDependenciesMeta": {

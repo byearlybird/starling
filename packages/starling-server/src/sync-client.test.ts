@@ -1,5 +1,5 @@
 import { memory } from "@byearlybird/starling-db";
-import { createAccountKey } from "@sync/account-key";
+import { createAccountKey } from "@starling/account-key";
 import {
   createStarlingClient,
   LOCAL,

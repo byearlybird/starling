@@ -23,7 +23,7 @@ export type StarlingServer = {
 };
 
 /**
- * Sync, for an app's own server to host beside its pages:
+ * Starling, for an app's own server to host beside its pages:
  *
  * ```ts
  * const starling = createStarlingServer({

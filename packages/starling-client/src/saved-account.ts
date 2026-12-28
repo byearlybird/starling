@@ -1,9 +1,9 @@
-import { UserSchema } from "@sync/contract/auth";
+import { UserSchema } from "@starling/contract/auth";
 import * as z from "zod/mini";
 
 const SavedAccountSchema = z.object({
   user: UserSchema,
-  /** `null` once Sync has refused it. */
+  /** `null` once Starling has refused it. */
   token: z.nullable(z.string()),
   /** In base64. The account key itself isn't kept, as it opens the user's data in every app. */
   fieldKey: z.string(),

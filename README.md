@@ -1,4 +1,4 @@
-# Sync
+# Starling
 
 A backend-as-a-service in a box. So far: user accounts and tokens for your apps, a synced copy of each user's [StarlingDB](https://starlingdb.dev) databases, a key for each user to encrypt them with, and a dashboard to manage them.
 
@@ -8,22 +8,22 @@ cp .env.example .env   # then set ADMIN_PASSWORD
 bun dev                # or `bun start` in production, behind HTTPS
 ```
 
-That runs Sync and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone, and `bun start` runs only Sync.
+That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone, and `bun start` runs only Starling.
 
 `bun test` runs the tests and `bun check` type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`. To back it up, stop the server and copy the folder.
 
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
 - `apps/`, what you run:
-  - `apps/starling`: the server that runs Sync on its own, with its settings from the environment
-  - `apps/demo`: an example todo list that signs its users up and in through Sync, and syncs their todos between devices
+  - `apps/starling`: the server that runs Starling on its own, with its settings from the environment
+  - `apps/demo`: an example todo list that signs its users up and in through Starling, and syncs their todos between devices
 - `packages/`, what other projects install:
-  - `packages/starling-server`: Sync itself, the API and the dashboard, as `@byearlybird/starling-server`. Not on npm yet.
-  - `packages/starling-client`: an app's side of Sync, published as `@byearlybird/starling-client`. See [its README](packages/starling-client/README.md).
+  - `packages/starling-server`: Starling itself, the API and the dashboard, as `@byearlybird/starling-server`. Not on npm yet.
+  - `packages/starling-client`: an app's side of Starling, published as `@byearlybird/starling-client`. See [its README](packages/starling-client/README.md).
 - `libs/`, what only this repository uses. A published package bundles what it needs of them:
-  - `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@sync/contract`
-  - `libs/account-key`: the keys made from a user's password, imported as `@sync/account-key`
-  - `libs/router`: the router the demo and the dashboard use, imported as `@sync/router`. See [its README](libs/router/README.md).
+  - `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@starling/contract`
+  - `libs/account-key`: the keys made from a user's password, imported as `@starling/account-key`
+  - `libs/router`: the router the demo and the dashboard use, imported as `@starling/router`. See [its README](libs/router/README.md).
 
 ## Run the Docker image
 
@@ -37,7 +37,7 @@ To release a version, push a tag such as `v0.4.0`.
 
 ## Serve it from an app
 
-Sync can also run inside an app's own Bun server. `createStarlingServer` returns routes for `Bun.serve`, the API under `/api` and the dashboard under `/admin`, and the app keeps every other path:
+Starling can also run inside an app's own Bun server. `createStarlingServer` returns routes for `Bun.serve`, the API under `/api` and the dashboard under `/admin`, and the app keeps every other path:
 
 ```ts
 import { createStarlingServer } from "@byearlybird/starling-server";
@@ -60,18 +60,18 @@ Bun.serve({ routes: { "/*": index, ...starling.routes } });
 
 ## Deploy to Railway
 
-`.railway/railway.ts` declares Sync, from its Docker image, the volume that holds its data, and the demo, from this repository. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
+`.railway/railway.ts` declares Starling, from its Docker image, the volume that holds its data, and the demo, from this repository. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
 
-1. Create an empty Railway project just for Sync. Applying **deletes** anything in the project that the file doesn't declare.
+1. Create an empty Railway project just for Starling. Applying **deletes** anything in the project that the file doesn't declare.
 2. Run `railway login`, then `railway link`.
 3. Run `railway config plan` to preview, then `railway config apply`.
 4. Set `ADMIN_PASSWORD` on the `sync` service in Railway. It won't start without one.
 5. Generate a domain for `sync` in its networking settings, then one for `demo`.
-6. Redeploy `demo`, which finds Sync by its domain and won't start without one.
+6. Redeploy `demo`, which finds Starling by its domain and won't start without one.
 
-To update Sync, change the image's version in the file and apply it again.
+To update Starling, change the image's version in the file and apply it again.
 
-Anyone who signs up in the demo gets a real account in this Sync.
+Anyone who signs up in the demo gets a real account in this Starling.
 
 ## Use it from an app
 
@@ -98,7 +98,7 @@ Sign-up allows 20 requests an hour per IP address, and sign-in 20 a minute, whic
 
 ## End-to-end encryption
 
-Sync never sees a password. `@sync/account-key` splits it in the browser into an `authKey`, sent in its place, and a key that stays on the device to unwrap the user's account key. Sign-up and sign-in only accept an `authKey`.
+Starling never sees a password. `@starling/account-key` splits it in the browser into an `authKey`, sent in its place, and a key that stays on the device to unwrap the user's account key. Sign-up and sign-in only accept an `authKey`.
 
 ```ts
 // Sign up
@@ -115,7 +115,7 @@ const accountKey = await unwrapAccountKey(wrappedKey, wrappingKey);
 const fieldKey = await deriveFieldKey(accountKey, "my-app");
 ```
 
-Your app chooses which fields to encrypt, and encrypts them before it stores them in StarlingDB. **Sync, and the admin in its dashboard, can read every field you don't.** Record IDs, field names, and when things sync are always visible.
+Your app chooses which fields to encrypt, and encrypts them before it stores them in StarlingDB. **Starling, and the admin in its dashboard, can read every field you don't.** Record IDs, field names, and when things sync are always visible.
 
 The client has [functions for it](packages/starling-client/README.md#encrypt-fields), which the demo uses for each todo's title.
 
@@ -150,7 +150,7 @@ Without the code, they can only start over: that deletes their synced data, in e
 import { sync } from "@byearlybird/starling-db";
 
 await sync(db, async (request) => {
-  const response = await fetch("https://sync.example.com/api/databases/notes/sync", {
+  const response = await fetch("https://starling.example.com/api/databases/notes/sync", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(request),
@@ -160,7 +160,7 @@ await sync(db, async (request) => {
 });
 ```
 
-With `@byearlybird/starling-client/worker`, pass the same address and header as `sync.url` and `sync.headers`, and set `sync.pollMs`, to hear of other devices' changes. Keep the app and Sync on versions of StarlingDB that speak the same sync protocol.
+With `@byearlybird/starling-client/worker`, pass the same address and header as `sync.url` and `sync.headers`, and set `sync.pollMs`, to hear of other devices' changes. Keep the app and Starling on versions of StarlingDB that speak the same sync protocol.
 
 Deleting a user deletes their databases here, but not the copies on their devices.
 

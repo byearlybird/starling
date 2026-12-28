@@ -6,9 +6,9 @@ import {
   unwrapAccountKey,
   type Login,
   type NewAccount,
-} from "@sync/account-key";
-import type { Session as ServerSession, User } from "@sync/contract/auth";
-import { API_PATH, syncPath } from "@sync/contract/paths";
+} from "@starling/account-key";
+import type { Session as ServerSession, User } from "@starling/contract/auth";
+import { API_PATH, syncPath } from "@starling/contract/paths";
 import { bearer, createApi } from "./api";
 import {
   fileName,
@@ -30,7 +30,7 @@ export type AccountOptions = {
    * what they encrypted. Two apps with one name share a key.
    */
   app: string;
-  /** Sync's public address, such as https://sync.example.com. */
+  /** Starling's public address, such as https://starling.example.com. */
   url: string;
   /** Keeps the user signed in. Defaults to `localStorage`. */
   storage?: AccountStorage;
@@ -39,7 +39,7 @@ export type AccountOptions = {
 export type SyncedFile = {
   /** Names the file on the device. An account's file adds its user's ID. */
   file: string;
-  /** Names the database in Sync: up to 64 lowercase letters, digits, `-` and `_`. */
+  /** Names the database in Starling: up to 64 lowercase letters, digits, `-` and `_`. */
   database: string;
   /**
    * A file syncs when it opens and after each write here. To hear of other devices' writes it
@@ -64,15 +64,15 @@ export type AppData<Db extends DataHandle> = {
 /** Who is signed in, and as `target`, which files to show. */
 export type Session =
   | { readonly kind: "signed-out"; readonly target: LocalTarget }
-  /** Works offline too, so Sync may not have confirmed it since the page loaded. */
+  /** Works offline too, so Starling may not have confirmed it since the page loaded. */
   | {
       readonly kind: "signed-in";
       readonly user: User;
       readonly target: AccountTarget;
     }
   /**
-   * Sync refused the user's token: it expired, or their login changed elsewhere. The data stays and
-   * can be edited, but doesn't sync until they sign in again.
+   * Starling refused the user's token: it expired, or their login changed elsewhere. The data stays
+   * and can be edited, but doesn't sync until they sign in again.
    */
   | {
       readonly kind: "ended";
@@ -88,8 +88,8 @@ export type LoginChange = {
 };
 
 /**
- * Every action rejects with an `ORPCError` if Sync refuses it, with a message fit to show. If Sync
- * can't be reached, its `code` is `UNREACHABLE`.
+ * Every action rejects with an `ORPCError` if Starling refuses it, with a message fit to show. If
+ * Starling can't be reached, its `code` is `UNREACHABLE`.
  */
 export type Account = {
   /** The same object until it changes, and its `target` the same until the user changes. */
@@ -102,7 +102,7 @@ export type Account = {
   signIn: (login: Login) => Promise<void>;
   /** Signs the user out on their other devices. */
   changeLogin: (change: LoginChange) => Promise<void>;
-  /** Whether signing out would lose changes. True whenever Sync can't be reached to ask. */
+  /** Whether signing out would lose changes. True whenever Starling can't be reached to ask. */
   hasUnsyncedChanges: () => Promise<boolean>;
   /**
    * Deletes this device's copy of the data, synced or not. Works offline too, but then the token this
@@ -125,8 +125,8 @@ export class OtherAccountError extends Error {
 const POLL_MS = 5000;
 
 /**
- * Sync's half of `createStarlingClient`. StarlingDB's client takes `fetch` and `openOptions`, and
- * `open` gives the databases that client opens. `open` is only called by the account's actions, so
+ * Starling's half of `createStarlingClient`. StarlingDB's client takes `fetch` and `openOptions`,
+ * and `open` gives the databases that client opens. `open` is only called by the account's actions, so
  * it may use a client made after this returns. Call it once per page.
  */
 export function createAccount<Db extends DataHandle>({
@@ -214,7 +214,7 @@ export function createAccount<Db extends DataHandle>({
     storage.removeItem(storageKey);
   }
 
-  /** If Sync can't be reached, the token expires by itself. */
+  /** If Starling can't be reached, the token expires by itself. */
   async function tryRevokeToken(token: string): Promise<void> {
     await api.auth
       .signOut(undefined, { context: { token } })

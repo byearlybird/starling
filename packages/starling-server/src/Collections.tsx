@@ -1,6 +1,6 @@
 import { EmptyState, NavTabs, NavTabsItem } from "@byearlybird/ui";
 import { FilesIcon } from "@phosphor-icons/react";
-import type { Collection } from "@sync/contract";
+import type { Collection } from "@starling/contract";
 import { RecordsTable } from "./RecordsTable";
 
 /** What a database holds, one collection at a time. */

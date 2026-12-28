@@ -1,5 +1,5 @@
 {
-  "name": "@sync/starling",
+  "name": "@starling/starling",
   "version": "0.1.0",
   "private": true,
   "type": "module",

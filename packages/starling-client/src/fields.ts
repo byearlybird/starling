@@ -13,7 +13,7 @@ const BASE64URL = { alphabet: "base64url", omitPadding: true } as const;
 type Field = {
   /** The `fieldKey` of an account's target. In base64, as StarlingDB passes only plain data to its worker. */
   fieldKey: string;
-  /** Names the record and field the text is in, so Sync can't pass it off as another's. */
+  /** Names the record and field the text is in, so Starling can't pass it off as another's. */
   place: string;
 };
 

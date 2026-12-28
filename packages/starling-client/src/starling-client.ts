@@ -25,14 +25,14 @@ export type StarlingClientOptions<Databases extends Definitions> = Omit<
   AccountOptions,
   "url"
 > & {
-  /** Sync's public address, such as https://sync.example.com. Defaults to the page's own origin. */
+  /** Starling's public address, such as https://starling.example.com. Defaults to the page's own origin. */
   url?: string;
   /** Starts the worker that calls `serve` with the same `databases`. */
   worker: () => Port;
   /**
-   * A database is kept under its name in `databases`, on the device and in Sync, and polls for other
-   * devices' changes. Name what differs here. Sync takes names of up to 64 lowercase letters, digits,
-   * `-` and `_`.
+   * A database is kept under its name in `databases`, on the device and in Starling, and polls for
+   * other devices' changes. Name what differs here. Starling takes names of up to 64 lowercase
+   * letters, digits, `-` and `_`.
    */
   files?: { [K in keyof Databases]?: Partial<SyncedFile> };
   /**
@@ -52,8 +52,8 @@ export type StarlingClient<Databases extends Definitions> = {
 };
 
 /**
- * An app's side of Sync: its databases, which run in a worker and sync as whoever is signed in, and
- * the account that signs them in. Call it once per page.
+ * An app's side of Starling: its databases, which run in a worker and sync as whoever is signed in,
+ * and the account that signs them in. Call it once per page.
  */
 export function createStarlingClient<Databases extends Definitions>(
   databases: Databases,

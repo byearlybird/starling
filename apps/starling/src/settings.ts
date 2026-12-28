@@ -60,7 +60,7 @@ const SettingsSchema = z.object({
 
 /**
  * Reads `ADMIN_PASSWORD`, `TRUST_PROXY` and `ALLOWED_ORIGINS`, as from `process.env`. Throws an
- * error that lists everything wrong, as Sync can't start without its settings.
+ * error that lists everything wrong, as Starling can't start without its settings.
  */
 export function readSettings(env: Record<string, string | undefined>): Settings {
   // A blank line in .env, such as `TRUST_PROXY=`, means the setting isn't set.

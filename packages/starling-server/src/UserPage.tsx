@@ -6,7 +6,7 @@ import {
   ScrollAreaViewport,
 } from "@byearlybird/ui";
 import { CaretLeftIcon, DatabaseIcon } from "@phosphor-icons/react";
-import type { User, UserDatabase, UserDetails } from "@sync/contract";
+import type { User, UserDatabase, UserDetails } from "@starling/contract";
 import { Collections } from "./Collections";
 import { DeleteUserDialog } from "./DeleteUserDialog";
 import { ResetPasswordDialog } from "./ResetPasswordDialog";

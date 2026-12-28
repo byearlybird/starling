@@ -1,7 +1,7 @@
 import { ORPCError, OtherAccountError } from "@byearlybird/starling-client";
 
 export function logAndDescribeError(error: unknown): string {
-  // Sync's and its client's own messages are written to be shown.
+  // Starling's and its client's own messages are written to be shown.
   if (error instanceof ORPCError || error instanceof OtherAccountError) {
     return error.message;
   }

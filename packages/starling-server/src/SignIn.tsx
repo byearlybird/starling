@@ -19,7 +19,7 @@ export function SignIn() {
         onSubmit={handleSubmit}
         className="flex w-full max-w-xs flex-col gap-6"
       >
-        <h1 className="page-title">Sync</h1>
+        <h1 className="page-title">Starling</h1>
         <Field invalid={error !== null}>
           <FieldLabel>Admin password</FieldLabel>
           <Input

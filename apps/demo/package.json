@@ -1,5 +1,5 @@
 {
-  "name": "@sync/demo",
+  "name": "@starling/demo",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "@byearlybird/ui": "^0.4.0",
     "@fontsource-variable/karla": "^6.0.0",
     "@phosphor-icons/react": "^2.1.10",
-    "@sync/router": "workspace:*",
+    "@starling/router": "workspace:*",
     "nanostores": "^1.5.5",
     "react": "^19",
     "react-dom": "^19",

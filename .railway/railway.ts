@@ -32,7 +32,7 @@ export default defineRailway(() => {
   });
 
   const demo = service("demo", {
-    source: github("byearlybird/sync", { branch: "main" }),
+    source: github("byearlybird/starling", { branch: "main" }),
     start: "bun run start:demo",
     healthcheck: "/",
     env: {

@@ -2,7 +2,7 @@ import type { SyncReply, SyncRequest } from "@byearlybird/starling-db";
 import { Db, diskFile } from "@byearlybird/starling-db/node";
 import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
-import type { Collection, UserDatabase } from "@sync/contract";
+import type { Collection, UserDatabase } from "@starling/contract";
 
 // Each user has a directory, named by their ID, with a file for each of their databases. IDs and
 // names become paths here, so only pass the ID of a user who exists, and a name that

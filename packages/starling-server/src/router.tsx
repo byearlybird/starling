@@ -1,4 +1,4 @@
-import { createRouter, pending, redirect } from "@sync/router";
+import { createRouter, pending, redirect } from "@starling/router";
 import { api } from "./client";
 import { ErrorPage } from "./ErrorPage";
 import { NotFound } from "./NotFound";

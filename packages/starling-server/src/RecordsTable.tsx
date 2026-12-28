@@ -7,7 +7,7 @@ import {
   SheetPopup,
   SheetTrigger,
 } from "@byearlybird/ui";
-import type { Collection } from "@sync/contract";
+import type { Collection } from "@starling/contract";
 
 type DatabaseRecord = Collection["records"][number];
 

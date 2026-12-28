@@ -1,7 +1,7 @@
 export { ORPCError } from "@orpc/client";
-export { createAccountKey, MIN_PASSWORD_LENGTH } from "@sync/account-key";
-export type { Login, NewAccount } from "@sync/account-key";
-export type { User } from "@sync/contract/auth";
+export { createAccountKey, MIN_PASSWORD_LENGTH } from "@starling/account-key";
+export type { Login, NewAccount } from "@starling/account-key";
+export type { User } from "@starling/contract/auth";
 export { OtherAccountError } from "./account";
 export type { Account, LoginChange, Session, SyncedFile } from "./account";
 export { createStarlingClient } from "./starling-client";

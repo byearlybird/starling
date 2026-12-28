@@ -1,4 +1,4 @@
-import { createRouter, redirect } from "@sync/router";
+import { createRouter, redirect } from "@starling/router";
 import { atom } from "nanostores";
 import { Account } from "./Account";
 import { CenteredPage } from "./CenteredPage";

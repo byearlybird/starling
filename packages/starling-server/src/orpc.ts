@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { implement, ORPCError } from "@orpc/server";
-import { contract } from "@sync/contract";
+import { contract } from "@starling/contract";
 import type { RateLimiter } from "./rate-limit";
 
 export type Context = {

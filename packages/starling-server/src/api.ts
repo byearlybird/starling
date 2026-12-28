@@ -7,7 +7,7 @@ import type { AllowedOrigins } from "./cors";
 import { admin } from "./admin-routes";
 import { deriveSessionKey } from "./admin-session";
 import { auth } from "./auth-routes";
-import { API_PATH, DATABASES_PATH } from "@sync/contract";
+import { API_PATH, DATABASES_PATH } from "@starling/contract";
 import { withCors } from "./cors";
 import type { Context } from "./orpc";
 import { reset } from "./reset-routes";

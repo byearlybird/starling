@@ -2,8 +2,8 @@ import { createORPCClient, ORPCError } from "@orpc/client";
 import type { ContractRouterClient } from "@orpc/contract";
 import { ResponseValidationPlugin } from "@orpc/contract/plugins";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
-import { authContract } from "@sync/contract/auth";
-import { API_PATH } from "@sync/contract/paths";
+import { authContract } from "@starling/contract/auth";
+import { API_PATH } from "@starling/contract/paths";
 
 const publicContract = { auth: authContract };
 

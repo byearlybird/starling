@@ -39,7 +39,7 @@ function checkStarlingUrl(): void {
   const url = process.env.BUN_PUBLIC_STARLING_URL;
   if (!url || !/^https?:\/\//.test(url) || !URL.canParse(url)) {
     throw new Error(
-      "Set BUN_PUBLIC_STARLING_URL to Starling's public address, such as https://sync.example.com",
+      "Set BUN_PUBLIC_STARLING_URL to Starling's public address, such as https://starling.example.com",
     );
   }
 }

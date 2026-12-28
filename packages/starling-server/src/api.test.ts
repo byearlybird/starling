@@ -12,7 +12,7 @@ import {
   SESSION_DURATION_MS,
 } from "./admin-session";
 import { createApiRoutes } from "./api";
-import type { Reset, Session, User, UserDetails } from "@sync/contract";
+import type { Reset, Session, User, UserDetails } from "@starling/contract";
 import {
   createReset,
   createUser,
@@ -189,7 +189,7 @@ test("a refusal says why, such as an app sending the password itself", async () 
   ).toMatchObject({
     code: "BAD_REQUEST",
     message:
-      "Expected an email address; Expected an authKey from @sync/account-key, never the password itself; Expected a wrappedKey and a recoveryWrappedKey from @sync/account-key",
+      "Expected an email address; Expected an authKey from @starling/account-key, never the password itself; Expected a wrappedKey and a recoveryWrappedKey from @starling/account-key",
   });
   expect(await refusal("/api/nope", {})).toMatchObject({ code: "NOT_FOUND" });
 });

@@ -18,7 +18,7 @@
       },
     },
     "apps/demo": {
-      "name": "@sync/demo",
+      "name": "@starling/demo",
       "version": "0.1.0",
       "dependencies": {
         "@byearlybird/starling-client": "workspace:*",
@@ -26,7 +26,7 @@
         "@byearlybird/ui": "^0.4.0",
         "@fontsource-variable/karla": "^6.0.0",
         "@phosphor-icons/react": "^2.1.10",
-        "@sync/router": "workspace:*",
+        "@starling/router": "workspace:*",
         "nanostores": "^1.5.5",
         "react": "^19",
         "react-dom": "^19",
@@ -34,7 +34,7 @@
       },
     },
     "apps/starling": {
-      "name": "@sync/starling",
+      "name": "@starling/starling",
       "version": "0.1.0",
       "dependencies": {
         "@byearlybird/starling-server": "workspace:*",
@@ -42,11 +42,11 @@
       },
     },
     "libs/account-key": {
-      "name": "@sync/account-key",
+      "name": "@starling/account-key",
       "version": "0.1.0",
     },
     "libs/contract": {
-      "name": "@sync/contract",
+      "name": "@starling/contract",
       "version": "0.1.0",
       "dependencies": {
         "@byearlybird/starling-db": "^0.5.0",
@@ -55,7 +55,7 @@
       },
     },
     "libs/router": {
-      "name": "@sync/router",
+      "name": "@starling/router",
       "version": "0.1.0",
       "dependencies": {
         "@nanostores/react": "^2.0.1",
@@ -80,8 +80,8 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
-        "@sync/account-key": "workspace:*",
-        "@sync/contract": "workspace:*",
+        "@starling/account-key": "workspace:*",
+        "@starling/contract": "workspace:*",
         "happy-dom": "^20",
         "react-dom": "^19",
       },
@@ -106,9 +106,9 @@
         "@orpc/openapi-client": "^1.17.4",
         "@orpc/server": "^1.17.4",
         "@phosphor-icons/react": "^2.1.10",
-        "@sync/account-key": "workspace:*",
-        "@sync/contract": "workspace:*",
-        "@sync/router": "workspace:*",
+        "@starling/account-key": "workspace:*",
+        "@starling/contract": "workspace:*",
+        "@starling/router": "workspace:*",
         "bun-plugin-tailwind": "^0.1.2",
         "nanostores": "^1.5.5",
         "react": "^19",
@@ -183,15 +183,15 @@
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
-    "@sync/account-key": ["@sync/account-key@workspace:libs/account-key"],
+    "@starling/account-key": ["@starling/account-key@workspace:libs/account-key"],
 
-    "@sync/contract": ["@sync/contract@workspace:libs/contract"],
+    "@starling/contract": ["@starling/contract@workspace:libs/contract"],
 
-    "@sync/demo": ["@sync/demo@workspace:apps/demo"],
+    "@starling/demo": ["@starling/demo@workspace:apps/demo"],
 
-    "@sync/router": ["@sync/router@workspace:libs/router"],
+    "@starling/router": ["@starling/router@workspace:libs/router"],
 
-    "@sync/starling": ["@sync/starling@workspace:apps/starling"],
+    "@starling/starling": ["@starling/starling@workspace:apps/starling"],
 
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 

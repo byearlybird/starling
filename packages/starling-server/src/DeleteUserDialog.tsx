@@ -9,7 +9,7 @@ import {
   DialogTrigger,
   Message,
 } from "@byearlybird/ui";
-import type { User } from "@sync/contract";
+import type { User } from "@starling/contract";
 import { api } from "./client";
 import { useAction } from "./use-action";
 

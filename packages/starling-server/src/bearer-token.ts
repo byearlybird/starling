@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import type { User } from "@sync/contract";
+import type { User } from "@starling/contract";
 import type { Context } from "./orpc";
 import { findUserByToken } from "./user-store";
 

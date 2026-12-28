@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { ORPCError } from "@orpc/server";
-import type { User } from "@sync/contract";
+import type { User } from "@starling/contract";
 import {
   createSessionToken,
   isSessionTokenValid,

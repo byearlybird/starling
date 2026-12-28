@@ -115,7 +115,7 @@ are:
 | `sync.headers` | Sent with every sync request, for example `Authorization`. An object, because it crosses to the worker as a message.                        |
 | `sync.pollMs`  | Also syncs this many milliseconds after each sync ends, to hear of other devices' writes.                                                   |
 
-For databases that sync with Sync, `createStarlingClient` from [the client](../../README.md) makes this client and fills these in.
+For databases that sync with Starling, `createStarlingClient` from [the client](../../README.md) makes this client and fills these in.
 
 - **`client.open`** returns the database at once. Its calls wait until it's open. If the file is
   already open, you get the same handle. It closes once every `open` of it has closed.
@@ -141,7 +141,7 @@ const client = createClient(databases, {
   open: {
     tasks: () => ({
       file: "tasks.starling",
-      sync: { url: "https://sync.example.com/sync", pollMs: 5000 },
+      sync: { url: "https://starling.example.com/sync", pollMs: 5000 },
     }),
   },
 });

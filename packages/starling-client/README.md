@@ -1,6 +1,6 @@
 # @byearlybird/starling-client
 
-An app's side of [Sync](https://github.com/byearlybird/sync), a backend-as-a-service in a box.
+An app's side of [Starling](https://github.com/byearlybird/starling), a backend-as-a-service in a box.
 
 ```bash
 npm install @byearlybird/starling-client @byearlybird/starling-db
@@ -14,8 +14,8 @@ import { createAccountKey, createStarlingClient } from "@byearlybird/starling-cl
 const starling = createStarlingClient(databases, {
   app: "my-app",
   worker,
-  // Left out, it's the page's own origin, for an app whose server hosts Sync.
-  url: "https://sync.example.com",
+  // Left out, it's the page's own origin, for an app whose server hosts Starling.
+  url: "https://starling.example.com",
   // Only if the app works signed out: copies what was made then into the account.
   join: async (local, joined) =>
     joined.notes.mutate.addMissing(await local.notes.query.all()),
@@ -49,15 +49,15 @@ function Notes() {
 
 Without React, open a database for `account.session.target` with `client.open("notes", target)`, and hear of a new session with `account.subscribe`.
 
-[The worker's README](src/worker/README.md) shows how to write `databases` and `worker`. Each database is kept under its name in `databases`, on the device and in Sync; `files` names what differs. To test an app with its databases in memory, pass `worker: () => memoryWorker(databases)` from `@byearlybird/starling-client/worker/memory`. [The React README](src/react/README.md) covers what the hooks give.
+[The worker's README](src/worker/README.md) shows how to write `databases` and `worker`. Each database is kept under its name in `databases`, on the device and in Starling; `files` names what differs. To test an app with its databases in memory, pass `worker: () => memoryWorker(databases)` from `@byearlybird/starling-client/worker/memory`. [The React README](src/react/README.md) covers what the hooks give.
 
-For a signed-in user, `account.session.target` holds the `fieldKey` to [encrypt private fields](#encrypt-fields) with. If Sync refuses the user's token, `account.session` turns to `ended`: their data stays on the device, and syncs again once they sign in. Signing out deletes the device's copy, so ask first if `account.hasUnsyncedChanges()`.
+For a signed-in user, `account.session.target` holds the `fieldKey` to [encrypt private fields](#encrypt-fields) with. If Starling refuses the user's token, `account.session` turns to `ended`: their data stays on the device, and syncs again once they sign in. Signing out deletes the device's copy, so ask first if `account.hasUnsyncedChanges()`.
 
-An action that Sync refuses rejects with an `ORPCError`, whose `code` is `UNREACHABLE` if Sync can't be reached. Signing in over someone else's data rejects with an `OtherAccountError`. The `message` of both is fit to show.
+An action that Starling refuses rejects with an `ORPCError`, whose `code` is `UNREACHABLE` if Starling can't be reached. Signing in over someone else's data rejects with an `OtherAccountError`. The `message` of both is fit to show.
 
 ## Encrypt fields
 
-**Sync can read every field you don't encrypt.** `target` here is a signed-in user's `account.session.target`:
+**Starling can read every field you don't encrypt.** `target` here is a signed-in user's `account.session.target`:
 
 ```ts
 import { decryptText, encryptText } from "@byearlybird/starling-client/fields";

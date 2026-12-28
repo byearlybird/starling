@@ -9,7 +9,7 @@ import type {
   Reset,
   Session,
   User,
-} from "@sync/contract";
+} from "@starling/contract";
 
 export const TOKEN_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 export const RESET_DURATION_MS = 60 * 60 * 1000;
