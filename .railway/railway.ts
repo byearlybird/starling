@@ -1,6 +1,7 @@
 import {
   defineRailway,
   github,
+  image,
   preserve,
   project,
   service,
@@ -17,11 +18,12 @@ export default defineRailway(() => {
   });
 
   const starling = service("starling", {
-    source: github("byearlybird/sync", { branch: "main" }),
-    start: "bun run start",
-    healthcheck: "/admin",
-    // Railway runs the repository in /app, and Starling keeps its data in ./data.
-    volumeMounts: { "/app/data": data },
+    source: image("ghcr.io/byearlybird/starling:0.4.0"),
+    // The Dockerfile's CMD. Left out, Railway would keep the last start command it had.
+    start: "bun --config=/app/bunfig.toml /app/apps/starling/src/index.ts",
+    healthcheck: "/up",
+    // The image runs in /storage and keeps its data in ./data.
+    volumeMounts: { "/storage/data": data },
     env: {
       // Set in Railway, so the password stays out of git.
       ADMIN_PASSWORD: preserve(),

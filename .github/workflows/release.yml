@@ -1,0 +1,29 @@
+# Pushing a tag such as v0.4.0 publishes Starling's Docker image.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Installs the version that package.json's `packageManager` names.
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun check
+      - run: bun test
+      - name: Publish the Docker image
+        run: |
+          image="ghcr.io/byearlybird/starling:${GITHUB_REF_NAME#v}"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker build --file apps/starling/Dockerfile --tag "$image" .
+          docker push "$image"
+        env:
+          GH_TOKEN: ${{ github.token }}

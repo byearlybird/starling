@@ -25,6 +25,16 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
   - `libs/account-key`: the keys made from a user's password, imported as `@sync/account-key`
   - `libs/router`: the router the demo and the dashboard use, imported as `@sync/router`. See [its README](libs/router/README.md).
 
+## Run the Docker image
+
+```bash
+docker run -p 3000:80 -v starling:/storage -e ADMIN_PASSWORD='at least 12 characters' ghcr.io/byearlybird/starling:0.4.0
+```
+
+It's for x64, and listens on port 80. Mount a volume at `/storage`, or its users are lost with the container. Its settings are the environment variables in `.env.example`. Serve it over HTTPS, as the dashboard's sign-in needs it anywhere but on localhost. It also works with [ONCE](https://github.com/basecamp/once): pass `ADMIN_PASSWORD` to `once deploy` with `--env`.
+
+To release a version, push a tag such as `v0.4.0`.
+
 ## Serve it from an app
 
 Sync can also run inside an app's own Bun server. `createStarlingServer` returns routes for `Bun.serve`, the API under `/api` and the dashboard under `/admin`, and the app keeps every other path:
@@ -50,7 +60,7 @@ Bun.serve({ routes: { "/*": index, ...starling.routes } });
 
 ## Deploy to Railway
 
-`.railway/railway.ts` declares Sync, the volume that holds its data, and the demo, all from this repository. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
+`.railway/railway.ts` declares Sync, from its Docker image, the volume that holds its data, and the demo, from this repository. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
 
 1. Create an empty Railway project just for Sync. Applying **deletes** anything in the project that the file doesn't declare.
 2. Run `railway login`, then `railway link`.
@@ -58,6 +68,8 @@ Bun.serve({ routes: { "/*": index, ...starling.routes } });
 4. Set `ADMIN_PASSWORD` on the `starling` service in Railway. It won't start without one.
 5. Generate a domain for `starling` in its networking settings, then one for `demo`.
 6. Redeploy `demo`, which finds Sync by its domain and won't start without one.
+
+To update Sync, change the image's version in the file and apply it again.
 
 Anyone who signs up in the demo gets a real account in this Sync.
 
