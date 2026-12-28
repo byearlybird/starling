@@ -1,14 +1,15 @@
 # Sync
 
-A backend-as-a-service in a box, as a monorepo of Bun workspaces: Sync itself, the API and the dashboard as a library an app's server hosts (`libs/server`), the server that runs it on its own (`apps/starling`), an example app that signs its users in through it (`apps/demo`), the API contract they share (`libs/contract`), the keys that keep passwords and data from the server (`libs/account-key`), what apps use to sign users in, run StarlingDB in a worker, sync, encrypt fields and read it all from React (`libs/client`), and the router they share (`libs/router`).
+A backend-as-a-service in a box, as a monorepo of Bun workspaces: Sync itself, the API and the dashboard as a library an app's server hosts (`packages/starling-server`), the server that runs it on its own (`apps/starling`), an example app that signs its users in through it (`apps/demo`), the API contract they share (`libs/contract`), the keys that keep passwords and data from the server (`libs/account-key`), what apps use to sign users in, run StarlingDB in a worker, sync, encrypt fields and read it all from React (`packages/starling-client`), and the router they share (`libs/router`).
 
 Code is a liability. Before adding an abstraction, dependency, option, or test, ask whether it's worth what it costs to own. Prefer boring, obvious code that the next reader can understand without opening other files. Simplicity is the means, not the goal: a clear near-term need, or a small well-named abstraction that replaces repeated boilerplate, is worth its cost.
 
 ## Tooling
 
+- `apps/` is run, `packages/` is published, and `libs/` is internal: a package bundles what it uses of `libs/`, which isn't on npm.
 - Use exclusively ESM.
 - Run commands from the root: `bun <script>`, `bun run --filter <package> <script>`, `bun add --filter <package>`, `bunx`.
-- Before committing: `bun check` and `bun test` pass, and after a change to `libs/client`, `bun run --filter @byearlybird/starling-client build`.
+- Before committing: `bun check` and `bun test` pass, and after a change to `packages/starling-client`, `bun run --filter @byearlybird/starling-client build`.
 
 ## Skills
 

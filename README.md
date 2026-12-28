@@ -14,20 +14,23 @@ That runs Sync and the demo, a todo list that uses it: open http://localhost:300
 
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
-- `libs/server`: Sync itself, the API and the dashboard, imported as `@sync/server`
-- `apps/starling`: the server that runs Sync on its own, with its settings from the environment
-- `apps/demo`: an example todo list that signs its users up and in through Sync, and syncs their todos between devices
-- `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@sync/contract`
-- `libs/account-key`: the keys made from a user's password, imported as `@sync/account-key`
-- `libs/client`: an app's side of Sync, published as `@byearlybird/starling-client`. See [its README](libs/client/README.md).
-- `libs/router`: the router the demo and the dashboard use, imported as `@sync/router`. See [its README](libs/router/README.md).
+- `apps/`, what you run:
+  - `apps/starling`: the server that runs Sync on its own, with its settings from the environment
+  - `apps/demo`: an example todo list that signs its users up and in through Sync, and syncs their todos between devices
+- `packages/`, what other projects install:
+  - `packages/starling-server`: Sync itself, the API and the dashboard, as `@byearlybird/starling-server`. Not on npm yet.
+  - `packages/starling-client`: an app's side of Sync, published as `@byearlybird/starling-client`. See [its README](packages/starling-client/README.md).
+- `libs/`, what only this repository uses. A published package bundles what it needs of them:
+  - `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@sync/contract`
+  - `libs/account-key`: the keys made from a user's password, imported as `@sync/account-key`
+  - `libs/router`: the router the demo and the dashboard use, imported as `@sync/router`. See [its README](libs/router/README.md).
 
 ## Serve it from an app
 
 Sync can also run inside an app's own Bun server. `createStarlingServer` returns routes for `Bun.serve`, the API under `/api` and the dashboard under `/admin`, and the app keeps every other path:
 
 ```ts
-import { createStarlingServer } from "@sync/server";
+import { createStarlingServer } from "@byearlybird/starling-server";
 import index from "./index.html";
 
 const starling = createStarlingServer({
@@ -60,7 +63,7 @@ Anyone who signs up in the demo gets a real account in this Sync.
 
 ## Use it from an app
 
-[`@byearlybird/starling-client`](libs/client/README.md) signs users in, syncs their databases and encrypts their fields. It does everything below for you.
+[`@byearlybird/starling-client`](packages/starling-client/README.md) signs users in, syncs their databases and encrypts their fields. It does everything below for you.
 
 ## Auth API
 
@@ -102,7 +105,7 @@ const fieldKey = await deriveFieldKey(accountKey, "my-app");
 
 Your app chooses which fields to encrypt, and encrypts them before it stores them in StarlingDB. **Sync, and the admin in its dashboard, can read every field you don't.** Record IDs, field names, and when things sync are always visible.
 
-The client has [functions for it](libs/client/README.md#encrypt-fields), which the demo uses for each todo's title.
+The client has [functions for it](packages/starling-client/README.md#encrypt-fields), which the demo uses for each todo's title.
 
 ### Changing an email or password
 

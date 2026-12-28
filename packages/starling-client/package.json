@@ -7,7 +7,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/byearlybird/sync.git",
-    "directory": "libs/client"
+    "directory": "packages/starling-client"
   },
   "type": "module",
   "exports": {

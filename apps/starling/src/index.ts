@@ -1,5 +1,5 @@
 import { serve } from "bun";
-import { createStarlingServer } from "@sync/server";
+import { createStarlingServer } from "@byearlybird/starling-server";
 import { readSettings } from "./settings";
 
 // `bun dev` passes --hot. Deploy with `bun start`.

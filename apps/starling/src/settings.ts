@@ -1,5 +1,5 @@
 import * as z from "zod/mini";
-import type { StarlingServerOptions } from "@sync/server";
+import type { StarlingServerOptions } from "@byearlybird/starling-server";
 
 export type Settings = Pick<
   StarlingServerOptions,
