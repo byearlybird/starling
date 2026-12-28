@@ -3,6 +3,7 @@ import type { FileAdapter, SharedDb } from "@byearlybird/starling-db";
 import type { DatabaseDefinition } from "./database";
 import { dbError } from "./error";
 import { httpExchange, type SyncFetch } from "./http";
+import { withPrivateFields } from "./private-fields";
 import type {
   OpenOptions,
   Port,
@@ -128,6 +129,11 @@ class Opened {
           "invalid",
           `no database is named "${options.database}": add it to serve()`,
         );
+      if (kind.privateFields && options.sync && options.fieldKey === undefined)
+        throw dbError(
+          "invalid",
+          `"${options.database}" has private fields, so it needs a fieldKey to sync`,
+        );
       return open(file, { device, adapter });
     })();
     this.db.catch(() => {}); // Not lost: the first call on it reports why it didn't open.
@@ -161,7 +167,13 @@ class Opened {
             throw dbError("invalid", `${name} is a query, so it can't write`);
           wrote = true;
         });
-        return run(noted, ...message.args);
+        const { privateFields } = this.kind!;
+        return run(
+          privateFields
+            ? withPrivateFields(noted, privateFields, this.options.fieldKey)
+            : noted,
+          ...message.args,
+        );
       }),
     );
     if (wrote) {

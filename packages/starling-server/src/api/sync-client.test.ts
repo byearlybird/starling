@@ -119,6 +119,48 @@ test.concurrent("what a device made signed out joins the account, and reaches th
   expect(second.account.session.target).toEqual(first.account.session.target);
 });
 
+test.concurrent("the server holds private fields only as ciphertext, which the user's other device reads", async () => {
+  const diary = {
+    diary: defineDatabase<{ pages: { day: string; text: string } }>()({
+      privateFields: { pages: ["text"] },
+      queries: { all: (tx) => tx.query("pages") },
+      mutators: {
+        add: (tx, day: string, text: string) =>
+          tx.insert("pages", day, { day, text }),
+      },
+    }),
+  };
+  const loadPage = () =>
+    createStarlingClient(diary, {
+      app: "diary",
+      url: server.url.href,
+      storage: createStorage(),
+      worker: () => memoryWorker(diary),
+      files: { diary: { syncs: "on-demand" } },
+    });
+  const email = "private@example.com";
+  const first = loadPage();
+  await first.account.signUp(email, await createAccountKey({ email, password }));
+  const { target } = first.account.session;
+  if (target.kind !== "account") throw new Error("expected to be signed in");
+  const written = first.client.open("diary", target);
+  await written.mutate.add("2026-09-01", "met Grace");
+  await written.sync();
+
+  const file = Bun.file(`${usersDir}/${target.userId}/diary.starling`);
+  const held = new TextDecoder("latin1").decode(await file.bytes());
+  expect(held).toContain("2026-09-01");
+  expect(held).not.toContain("Grace");
+
+  const second = loadPage();
+  await second.account.signIn({ email, password });
+  const read = second.client.open("diary", second.account.session.target);
+  await read.sync();
+  expect(await read.query.all()).toEqual([
+    { id: "2026-09-01", values: { day: "2026-09-01", text: "met Grace" } },
+  ]);
+});
+
 test.concurrent("a reload stays signed in, with no word from the server", async () => {
   const device = createDevice();
   const page = device.loadPage();

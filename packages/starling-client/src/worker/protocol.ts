@@ -21,6 +21,11 @@ export type OpenOptions = {
   /** The database's file in this origin's OPFS, as `open` from `@byearlybird/starling-db` takes it, such as `tasks.starling`. */
   file: string;
   sync?: SyncOptions;
+  /**
+   * Encrypts the definition's `privateFields`: 32 bytes, in base64. A database that has private
+   * fields can't sync without it. Always open a file with the same one.
+   */
+  fieldKey?: string;
 };
 
 /**

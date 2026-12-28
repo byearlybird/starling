@@ -117,9 +117,9 @@ const accountKey = await unwrapAccountKey(wrappedKey, wrappingKey);
 const fieldKey = await deriveFieldKey(accountKey, "my-app");
 ```
 
-Your app chooses which fields to encrypt, and encrypts them before it stores them in StarlingDB. **Starling, and the admin in its dashboard, can read every field you don't.** Record IDs, field names, and when things sync are always visible.
+Your app chooses which fields to encrypt, and they are encrypted before StarlingDB stores them. **Starling, and the admin in its dashboard, can read every field you don't.** Record IDs, field names, and when things sync are always visible.
 
-The client has [functions for it](packages/starling-client/README.md#encrypt-fields), which the demo uses for each todo's title.
+The client [does it for the fields you list](packages/starling-client/README.md#encrypt-fields), as the demo does with each todo's title.
 
 ### Changing an email or password
 

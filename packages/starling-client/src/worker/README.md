@@ -89,6 +89,10 @@ use it.
     handle's own `db.sync`.
   - `Handle<typeof Tasks>` is the type of what `open` returns.
 
+- **`privateFields` lists what to encrypt,** such as `privateFields: { tasks: ["title"] }`, beside
+  `queries` and `mutators`. Both see plain values, and only what's stored is encrypted. A query
+  can't filter or sort by a private field. [More on encrypting fields](../../README.md#encrypt-fields).
+
 ## Opening a database
 
 The `open` option of `createClient` has an opener for each database. An opener is a function that
@@ -114,6 +118,7 @@ are:
 | `sync.url`     | Each request of a sync is POSTed here. The server answers with `db.answerSync`'s reply.                                                     |
 | `sync.headers` | Sent with every sync request, for example `Authorization`. An object, because it crosses to the worker as a message.                        |
 | `sync.pollMs`  | Also syncs this many milliseconds after each sync ends, to hear of other devices' writes.                                                   |
+| `fieldKey`     | Encrypts the definition's `privateFields`: 32 bytes, in base64. Without it they're stored as they are, and the database can't sync.         |
 
 For databases that sync with Starling, `createStarlingClient` from [the client](../../README.md) makes this client and fills these in.
 

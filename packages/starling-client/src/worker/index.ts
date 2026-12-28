@@ -1,5 +1,5 @@
 export { defineDatabase } from "./database";
-export type { DatabaseDefinition, ReadTx } from "./database";
+export type { DatabaseDefinition, PrivateFields, ReadTx } from "./database";
 export { createClient } from "./client";
 export type { Client, Controls, Handle, Openers } from "./client";
 export type { SyncFetch } from "./http";

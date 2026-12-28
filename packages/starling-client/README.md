@@ -51,7 +51,7 @@ Without React, open a database for `account.session.target` with `client.open("n
 
 [The worker's README](src/worker/README.md) shows how to write `databases` and `worker`. Each database is kept under its name in `databases`, on the device and in Starling; `files` names what differs. To test an app with its databases in memory, pass `worker: () => memoryWorker(databases)` from `@byearlybird/starling-client/worker/memory`. [The React README](src/react/README.md) covers what the hooks give.
 
-For a signed-in user, `account.session.target` holds the `fieldKey` to [encrypt private fields](#encrypt-fields) with. If Starling refuses the user's token, `account.session` turns to `ended`: their data stays on the device, and syncs again once they sign in. Signing out deletes the device's copy, so ask first if `account.hasUnsyncedChanges()`.
+For a signed-in user, `account.session.target` says whose files to open, and holds the key to their [private fields](#encrypt-fields). If Starling refuses the user's token, `account.session` turns to `ended`: their data stays on the device, and syncs again once they sign in. Signing out deletes the device's copy, so ask first if `account.hasUnsyncedChanges()`.
 
 An action that Starling refuses rejects with an `ORPCError`, whose `code` is `UNREACHABLE` if Starling can't be reached. Signing in over someone else's data rejects with an `OtherAccountError`. The `message` of both is fit to show.
 
@@ -65,21 +65,29 @@ While `account.session.kind` is `signed-in`, `account.session.token` says who th
 
 ## Encrypt fields
 
-**Starling can read every field you don't encrypt.** `target` here is a signed-in user's `account.session.target`:
+**Starling can read every field you don't list.** Name a collection's private fields where you define its database:
 
 ```ts
-import { decryptText, encryptText } from "@byearlybird/starling-client/fields";
-
-// Synchronous, so it works in a query or mutator. The place names the record and field.
-const field = { fieldKey: target.fieldKey, place: `todos/${id}/title` };
-const ciphertext = encryptText("Call Grace", field);
-decryptText(ciphertext, field); // throws if it was altered, or is another field's
+export const databases = {
+  notes: defineDatabase<{ notes: Note }>()({
+    privateFields: { notes: ["title", "text"] },
+    queries: { all: (tx) => tx.query("notes") }, // gives each title and text as written
+    mutators: { … },
+  }),
+};
 ```
+
+A signed-in user's private fields are encrypted as they're written and decrypted as they're read, so queries and mutators need nothing more. Four things to know:
+
+- A query can't filter or sort by a private field. Do that with the records it returns.
+- What's written signed out is stored as it is, on the device only. It's encrypted when `join` copies it into an account.
+- A value that was altered, or moved from another record or field, fails the whole query.
+- Making a field private, or no longer private, doesn't convert what's already stored, and **reading it then fails or gives ciphertext**. Decide before you have users, or copy the data into a new database.
 
 ## Versions
 
-0.7.0 exports `createAccount`, and gives a signed-in session its `token`. 0.6.0 replaces `connect` with `createStarlingClient`, which also makes the worker's client, and `createClientInMemory` with `memoryWorker`. 0.5.0 is a new package under an old name. Up to 0.4.0 it was the client of [Starling](https://github.com/byearlybird/starling), which signs in with an emailed code, and nothing carries over.
+0.8.0 encrypts the fields a database lists in `privateFields`, and no longer exports `/fields`. What an app encrypted with `/fields` reads back only if its `place` was `JSON.stringify([collection, id, field])` and its text was the value's JSON. 0.7.0 exports `createAccount`, and gives a signed-in session its `token`. 0.6.0 replaces `connect` with `createStarlingClient`, which also makes the worker's client, and `createClientInMemory` with `memoryWorker`. 0.5.0 is a new package under an old name. Up to 0.4.0 it was the client of [Starling](https://github.com/byearlybird/starling), which signs in with an emailed code, and nothing carries over.
 
 ## Publish it
 
-Raise the version in `package.json`, and push a tag such as `client-v0.7.0`. `bun run --filter @byearlybird/starling-client build` makes the package in `dist/`.
+Raise the version in `package.json`, and push a tag such as `client-v0.8.0`. `bun run --filter @byearlybird/starling-client build` makes the package in `dist/`.

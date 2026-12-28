@@ -249,6 +249,7 @@ export function createAccount<Db extends DataHandle>({
       if (target.kind === "local") return { file: path };
       return {
         file: path,
+        fieldKey: target.fieldKey,
         sync: {
           url: new URL(API_PATH + syncPath(database), url).href,
           pollMs: syncs === "polling" ? POLL_MS : undefined,

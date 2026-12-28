@@ -46,9 +46,8 @@ function TodoList({
 }: {
   session: Exclude<Session, { kind: "signed-out" }>;
 }) {
-  const { fieldKey } = session.target;
   const db = useDatabase("todos");
-  const todos = useQuery("todos", "all", fieldKey);
+  const todos = useQuery("todos", "all");
   const syncStatus = useSyncStatus("todos");
   const [isConfirmingSignOut, setIsConfirmingSignOut] = useState(false);
   const { error: actionError, run } = useAction();
@@ -88,7 +87,7 @@ function TodoList({
               sync your todos.
             </Message>
           )}
-          <AddTodoForm onAdd={(title) => run(() => db.mutate.add(title, fieldKey))} />
+          <AddTodoForm onAdd={(title) => run(() => db.mutate.add(title))} />
           {error && <Message tone="danger">{error}</Message>}
           {todos.data?.length === 0 && (
             <EmptyState

@@ -8,17 +8,31 @@ export type ReadTx<Schema extends Collections<Schema>> = Omit<
 
 type Functions<T> = Record<string, (tx: T, ...args: any[]) => unknown>;
 
+/**
+ * The fields of each collection to encrypt before they're stored. Whoever runs the server can read
+ * every field not listed.
+ */
+export type PrivateFields<Schema extends Collections<Schema>> = {
+  readonly [C in keyof Schema]?: readonly (keyof Schema[C] & string)[];
+};
+
 /** A kind of database: what the page may read from it, and what the page may do to it. */
 export type DatabaseDefinition<
   Queries extends Functions<any> = Functions<any>,
   Mutators extends Functions<any> = Functions<any>,
-> = { queries: Queries; mutators: Mutators };
+> = {
+  queries: Queries;
+  mutators: Mutators;
+  privateFields?: Readonly<Record<string, readonly string[] | undefined>>;
+};
 
 /**
  * Defines a kind of database, with the schema as the type argument:
  * `defineDatabase<{ tasks: Task }>()({ queries, mutators })`.
  * It is called twice because TypeScript can't take the schema as given and infer the queries and
  * mutators in one call.
+ * Queries and mutators see the fields in `privateFields` as they were written, and only what's stored
+ * is encrypted. They can't filter or sort by one.
  * The "Queries and mutators" section of the README beside this file says what they may do.
  */
 export function defineDatabase<Schema extends Collections<Schema>>() {
@@ -26,6 +40,12 @@ export function defineDatabase<Schema extends Collections<Schema>>() {
     Queries extends Functions<ReadTx<Schema>>,
     Mutators extends Functions<Tx<Schema>>,
   >(
-    definition: DatabaseDefinition<Queries, Mutators>,
-  ) => definition;
+    // Not `DatabaseDefinition`, whose `privateFields` takes any name: a misspelled one would leave
+    // its field unencrypted.
+    definition: {
+      queries: Queries;
+      mutators: Mutators;
+      privateFields?: PrivateFields<Schema>;
+    },
+  ): DatabaseDefinition<Queries, Mutators> => definition;
 }
