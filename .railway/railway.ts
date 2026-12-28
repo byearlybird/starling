@@ -17,7 +17,7 @@ export default defineRailway(() => {
     region: "us-east4-eqdc4a",
   });
 
-  const starling = service("starling", {
+  const sync = service("sync", {
     source: image("ghcr.io/byearlybird/starling:0.4.0"),
     // The Dockerfile's CMD. Left out, Railway would keep the last start command it had.
     start: "bun --config=/app/bunfig.toml /app/apps/starling/src/index.ts",
@@ -36,9 +36,9 @@ export default defineRailway(() => {
     start: "bun run start:demo",
     healthcheck: "/",
     env: {
-      BUN_PUBLIC_STARLING_URL: `https://${starling.env.RAILWAY_PUBLIC_DOMAIN}`,
+      BUN_PUBLIC_STARLING_URL: `https://${sync.env.RAILWAY_PUBLIC_DOMAIN}`,
     },
   });
 
-  return project("sync", { resources: [starling, data, demo] });
+  return project("sync", { resources: [sync, data, demo] });
 });
