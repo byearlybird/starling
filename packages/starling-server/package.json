@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@byearlybird/router": "^0.2.0",
     "@byearlybird/starling-db": "^0.5.0",
     "@byearlybird/ui": "^0.4.0",
     "@fontsource-variable/karla": "^6.0.0",
@@ -19,7 +20,6 @@
     "@phosphor-icons/react": "^2.1.10",
     "@starling/account-key": "workspace:*",
     "@starling/contract": "workspace:*",
-    "@starling/router": "workspace:*",
     "bun-plugin-tailwind": "^0.1.2",
     "nanostores": "^1.5.5",
     "react": "^19",

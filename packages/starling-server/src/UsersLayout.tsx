@@ -1,3 +1,4 @@
+import { createLayout } from "@byearlybird/router/react";
 import {
   Button,
   EmptyState,
@@ -17,20 +18,25 @@ import {
 } from "@phosphor-icons/react";
 import type { User } from "@starling/contract";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { api } from "./client";
 import { signOut } from "./session-actions";
 import { useAction } from "./use-action";
 
+export const usersLayout = createLayout({
+  loader: async () => (await api.admin.users.list()).users,
+  component: UsersLayout,
+});
+
 /** On a phone, the list and the open user each take the whole screen, so only one shows. */
-export function UsersLayout({
-  data: users,
+function UsersLayout({
   params,
   children,
 }: {
-  data: User[];
   /** The open page's. */
   params: { id?: string };
-  children?: ReactNode;
+  children: ReactNode;
 }) {
+  const users = usersLayout.useData();
   const isUserOpen = params.id !== undefined;
 
   return (

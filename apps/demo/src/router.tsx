@@ -1,5 +1,11 @@
-import { createRouter, redirect } from "@starling/router";
-import { atom } from "nanostores";
+import {
+  createGuard,
+  createLayout,
+  createPage,
+  createRouter,
+  redirect,
+} from "@byearlybird/router/react";
+import type { Session } from "@byearlybird/starling-client";
 import { Account } from "./Account";
 import { CenteredPage } from "./CenteredPage";
 import { ErrorPage } from "./ErrorPage";
@@ -8,36 +14,29 @@ import { NotFound } from "./NotFound";
 import { account } from "./sync";
 import { Todos } from "./Todos";
 
-// The router takes its context as a store.
-const $session = atom(account.session);
-account.subscribe(() => $session.set(account.session));
+// A session that ended can open every page: its todos are still here, and it can sign in again.
+const requireAccount = createGuard<Session>(({ context }) => {
+  if (context.kind === "signed-out") return redirect("/sign-in");
+});
+
+const signedInGoesHome = createGuard<Session>(({ context }) => {
+  if (context.kind === "signed-in") return redirect("/");
+});
+
+const centeredLayout = createLayout({ component: CenteredPage });
 
 export const router = createRouter({
-  context: $session,
+  context: { get: () => account.session, subscribe: account.subscribe },
   notFound: NotFound,
   error: ErrorPage,
 
-  // A session that ended can open every page: its todos are still here, and it can sign in again.
-  routes: (route) => [
-    route("", {
-      guard: ({ context }) => {
-        if (context.kind === "signed-out") return redirect("/sign-in");
-      },
-      children: (route) => [
-        route("/", { component: Todos }),
-        route("/account", { component: Account }),
-      ],
-    }),
-    route("", {
-      component: CenteredPage,
-      children: (route) => [
-        route("/sign-in", {
-          guard: ({ context }) => {
-            if (context.kind === "signed-in") return redirect("/");
-          },
-          component: Login,
-        }),
-      ],
-    }),
+  routes: [
+    requireAccount.wrap([
+      createPage("/", { component: Todos }),
+      createPage("/account", { component: Account }),
+    ]),
+    signedInGoesHome.wrap([
+      centeredLayout.wrap([createPage("/sign-in", { component: Login })]),
+    ]),
   ],
 });

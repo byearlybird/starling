@@ -21,13 +21,12 @@
       "name": "@starling/demo",
       "version": "0.1.0",
       "dependencies": {
+        "@byearlybird/router": "^0.2.0",
         "@byearlybird/starling-client": "workspace:*",
         "@byearlybird/starling-db": "^0.5.0",
         "@byearlybird/ui": "^0.4.0",
         "@fontsource-variable/karla": "^6.0.0",
         "@phosphor-icons/react": "^2.1.10",
-        "@starling/router": "workspace:*",
-        "nanostores": "^1.5.5",
         "react": "^19",
         "react-dom": "^19",
         "tailwindcss": "^4.1.11",
@@ -52,21 +51,6 @@
         "@byearlybird/starling-db": "^0.5.0",
         "@orpc/contract": "^1.17.4",
         "zod": "^4.6.7",
-      },
-    },
-    "libs/router": {
-      "name": "@starling/router",
-      "version": "0.1.0",
-      "dependencies": {
-        "@nanostores/react": "^2.0.1",
-        "@nanostores/router": "^2.0.1",
-      },
-      "devDependencies": {
-        "react-dom": "^19",
-      },
-      "peerDependencies": {
-        "nanostores": "^1.5.5",
-        "react": "^19",
       },
     },
     "packages/starling-client": {
@@ -97,6 +81,7 @@
       "name": "@byearlybird/starling-server",
       "version": "0.1.0",
       "dependencies": {
+        "@byearlybird/router": "^0.2.0",
         "@byearlybird/starling-db": "^0.5.0",
         "@byearlybird/ui": "^0.4.0",
         "@fontsource-variable/karla": "^6.0.0",
@@ -108,7 +93,6 @@
         "@phosphor-icons/react": "^2.1.10",
         "@starling/account-key": "workspace:*",
         "@starling/contract": "workspace:*",
-        "@starling/router": "workspace:*",
         "bun-plugin-tailwind": "^0.1.2",
         "nanostores": "^1.5.5",
         "react": "^19",
@@ -126,6 +110,8 @@
     "@base-ui/react": ["@base-ui/react@1.7.0", "", { "dependencies": { "@babel/runtime": "^7.29.2", "@base-ui/utils": "0.3.2", "@floating-ui/react-dom": "^2.1.9", "@floating-ui/utils": "^0.2.12", "use-sync-external-store": "^1.6.0" }, "peerDependencies": { "@date-fns/tz": "^1.2.0", "@types/react": "^17 || ^18 || ^19", "date-fns": "^4.0.0", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@date-fns/tz", "@types/react", "date-fns"] }, "sha512-j+8QjX44C32jrXD/qyEAGpFr70FRpGL2CY61mQd9nBPWN737CK0xxD1ceJ055rW4RtdvFDT1e7otzdlfxvsYug=="],
 
     "@base-ui/utils": ["@base-ui/utils@0.3.2", "", { "dependencies": { "@babel/runtime": "^7.29.2", "@floating-ui/utils": "^0.2.12", "reselect": "^5.2.0", "use-sync-external-store": "^1.6.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-oWy1aq/I2GmYjpl4PhEAhzflF8VPGKgZeq0xAWTbfD5KBWyxcN0ZP2+WHSUm/5Z6lVMBDLReLcoXwSYoRc/zNQ=="],
+
+    "@byearlybird/router": ["@byearlybird/router@0.2.0", "", { "dependencies": { "@nanostores/router": "^2.0.1", "nanostores": "^1.5.5" }, "peerDependencies": { "react": "^19" } }, "sha512-Hy9hYCOb9Y+YKSXIY4gCrJN7XXYmU+wYdpG3Vpju8FOWEABDzhpqe4CH88QFGMD2ZXeuT6q282gb6w51VFAR4Q=="],
 
     "@byearlybird/starling-client": ["@byearlybird/starling-client@workspace:packages/starling-client"],
 
@@ -146,8 +132,6 @@
     "@fontsource-variable/karla": ["@fontsource-variable/karla@6.0.0", "", {}, "sha512-+hJBmtY+ZUENIyzf0/F6FKSi/qSA5zKV6f1IN+T63RFPpdv4bQsg5u60RTnJdp2gFJb2RsRLV5HU6NUcACfKyw=="],
 
     "@graphql-typed-document-node/core": ["@graphql-typed-document-node/core@3.3.0", "", { "peerDependencies": { "graphql": "^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0 || ^0.12.0 || ^0.13.0 || ^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0" } }, "sha512-crK4T0JUWj6LdSnXeSRgjXk3oJ36YfeTkJSDDjCv/K7n6gW9Nb+hzfzMaaJLuR3rQNduQQY8LywKILaK0UmWVQ=="],
-
-    "@nanostores/react": ["@nanostores/react@2.0.1", "", { "peerDependencies": { "nanostores": "^1.2.0", "react": ">=18.0.0" } }, "sha512-txbZTd+7/hnO7FhtF8Pmr+cu0ThdCuCnOyEEh0DsEM2Hp9PfOa5EY4uj3wpZpypSzp5BuqDgf2AxVAKoUIWOFQ=="],
 
     "@nanostores/router": ["@nanostores/router@2.0.1", "", { "peerDependencies": { "nanostores": "^0.9.0 || ^0.10.0 || ^0.11.0 || ^1.0.0" } }, "sha512-OgYflhN6ld/USo4wNAQyb2qMDlxWNtJjQf7cQf1BQG5XZaWOq+wn0gHnWajYKW2Ny6lKQ1ElKDSsHo4BAIZ/bw=="],
 
@@ -188,8 +172,6 @@
     "@starling/contract": ["@starling/contract@workspace:libs/contract"],
 
     "@starling/demo": ["@starling/demo@workspace:apps/demo"],
-
-    "@starling/router": ["@starling/router@workspace:libs/router"],
 
     "@starling/starling": ["@starling/starling@workspace:apps/starling"],
 

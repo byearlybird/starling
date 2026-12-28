@@ -23,7 +23,6 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
 - `libs/`, what only this repository uses. A published package bundles what it needs of them:
   - `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@starling/contract`
   - `libs/account-key`: the keys made from a user's password, imported as `@starling/account-key`
-  - `libs/router`: the router the demo and the dashboard use, imported as `@starling/router`. See [its README](libs/router/README.md).
 
 ## Run the Docker image
 

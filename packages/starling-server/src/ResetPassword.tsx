@@ -1,3 +1,4 @@
+import { createPage } from "@byearlybird/router/react";
 import {
   Button,
   Field,
@@ -30,14 +31,20 @@ type Step =
   | { kind: "save-code"; account: NewAccount }
   | { kind: "done" };
 
+/** Opened by a link from the admin, to replace a forgotten password. */
+export const resetPage = createPage("/admin/reset", {
+  loader: readReset,
+  component: ResetPassword,
+});
+
 /** Kept after the `#`, which browsers don't send, so it stays out of server logs. */
-export async function readReset(): Promise<ResettingUser> {
+async function readReset(): Promise<ResettingUser> {
   const secret = window.location.hash.slice(1);
   return { secret, ...(await api.reset.read({ secret })) };
 }
 
-/** Opened by a link from the admin, to replace a forgotten password. */
-export function ResetPassword({ data: user }: { data: ResettingUser }) {
+function ResetPassword() {
+  const user = resetPage.useData();
   const [step, setStep] = useState<Step>({ kind: "recover" });
 
   function renderStep() {

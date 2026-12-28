@@ -1,3 +1,4 @@
+import { createPage } from "@byearlybird/router/react";
 import {
   EmptyState,
   NavTabs,
@@ -7,16 +8,44 @@ import {
 } from "@byearlybird/ui";
 import { CaretLeftIcon, DatabaseIcon } from "@phosphor-icons/react";
 import type { User, UserDatabase, UserDetails } from "@starling/contract";
+import { api } from "./client";
 import { Collections } from "./Collections";
 import { DeleteUserDialog } from "./DeleteUserDialog";
 import { ResetPasswordDialog } from "./ResetPasswordDialog";
 
-export function UserPage({
-  data: { user, databases, openDatabase },
-  search,
+type Search = { collection?: string };
+
+export const userPage = createPage("/admin/users/:id", readSearch, {
+  loader: ({ params }) => api.admin.users.read(params),
+  component: ({ search }) => (
+    <UserView details={userPage.useData()} openCollection={search.collection} />
+  ),
+});
+
+export const userDatabasePage = createPage(
+  "/admin/users/:id/databases/:database",
+  readSearch,
+  {
+    loader: ({ params }) => api.admin.users.read(params),
+    component: ({ search }) => (
+      <UserView
+        details={userDatabasePage.useData()}
+        openCollection={search.collection}
+      />
+    ),
+  },
+);
+
+function readSearch({ collection }: Record<string, string>): Search {
+  return { collection };
+}
+
+function UserView({
+  details: { user, databases, openDatabase },
+  openCollection,
 }: {
-  data: UserDetails;
-  search: { collection?: string };
+  details: UserDetails;
+  openCollection: string | undefined;
 }) {
   const openDetails = databases.find(
     (database) => database.name === openDatabase?.name,
@@ -59,7 +88,7 @@ export function UserPage({
               />
               <Collections
                 collections={openDatabase.collections}
-                openName={search.collection}
+                openName={openCollection}
                 detail={openDetails && describeDatabase(openDetails)}
               />
             </>
