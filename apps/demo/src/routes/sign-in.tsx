@@ -19,15 +19,13 @@ import { CenteredPage } from "../components/centered-page";
 import { RecoveryCode } from "../components/recovery-code";
 import { account } from "../sync";
 
-export const signInPage = createPage("/sign-in", { component: SignIn });
-
-function SignIn() {
-  return (
+export const signInPage = createPage({
+  component: () => (
     <CenteredPage>
       <SignInForm />
     </CenteredPage>
-  );
-}
+  ),
+});
 
 function SignInForm() {
   const [isNewUser, setIsNewUser] = useState(false);

@@ -30,7 +30,7 @@ import {
 } from "../sync";
 import { useAction } from "../use-action";
 
-export const todosPage = createPage("/", { component: Todos });
+export const todosPage = createPage({ component: Todos });
 
 function Todos() {
   const session = useSession();

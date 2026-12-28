@@ -32,7 +32,7 @@ type Step =
   | { kind: "done" };
 
 /** Opened by a link from the admin, to replace a forgotten password. */
-export const resetPage = createPage("/admin/reset", {
+export const resetPage = createPage({
   loader: readReset,
   component: ResetPassword,
 });

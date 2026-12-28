@@ -5,7 +5,7 @@ import { CenteredPage } from "../components/centered-page";
 import { signIn } from "../session-actions";
 import { useAction } from "../use-action";
 
-export const signInPage = createPage("/admin/sign-in", { component: SignIn });
+export const signInPage = createPage({ component: SignIn });
 
 function SignIn() {
   const [password, setPassword] = useState("");

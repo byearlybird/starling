@@ -7,46 +7,23 @@ import {
   ScrollAreaViewport,
 } from "@byearlybird/ui";
 import { CaretLeftIcon, DatabaseIcon } from "@phosphor-icons/react";
-import type { User, UserDatabase, UserDetails } from "@starling/contract";
+import type { User, UserDatabase } from "@starling/contract";
 import { api } from "../client";
 import { Collections } from "../components/collections";
 import { DeleteUserDialog } from "../components/delete-user-dialog";
 import { ResetPasswordDialog } from "../components/reset-password-dialog";
+import { router } from "../router";
 
-type Search = { collection?: string };
-
-export const userPage = createPage("/admin/users/:id", readSearch, {
-  loader: ({ params }) => api.admin.users.read(params),
-  component: ({ search }) => (
-    <UserView details={userPage.useData()} openCollection={search.collection} />
-  ),
+export const userPage = createPage({
+  params: ["id"],
+  readSearch: ({ database, collection }) => ({ database, collection }),
+  loader: ({ params, search }) =>
+    api.admin.users.read({ id: params.id, database: search.database }),
+  component: UserPage,
 });
 
-export const userDatabasePage = createPage(
-  "/admin/users/:id/databases/:database",
-  readSearch,
-  {
-    loader: ({ params }) => api.admin.users.read(params),
-    component: ({ search }) => (
-      <UserView
-        details={userDatabasePage.useData()}
-        openCollection={search.collection}
-      />
-    ),
-  },
-);
-
-function readSearch({ collection }: Record<string, string>): Search {
-  return { collection };
-}
-
-function UserView({
-  details: { user, databases, openDatabase },
-  openCollection,
-}: {
-  details: UserDetails;
-  openCollection: string | undefined;
-}) {
+function UserPage({ search }: { search: { collection?: string } }) {
+  const { user, databases, openDatabase } = userPage.useData();
   const openDetails = databases.find(
     (database) => database.name === openDatabase?.name,
   );
@@ -88,7 +65,13 @@ function UserView({
               />
               <Collections
                 collections={openDatabase.collections}
-                openName={openCollection}
+                hrefFor={(collection) =>
+                  router.href("/admin/users/:id", {
+                    params: { id: user.id },
+                    search: { database: openDatabase.name, collection },
+                  })
+                }
+                openName={search.collection}
                 detail={openDetails && describeDatabase(openDetails)}
               />
             </>
@@ -119,7 +102,10 @@ function DatabaseTabs({
       {databases.map((database) => (
         <NavTabsItem
           key={database.name}
-          href={`/admin/users/${user.id}/databases/${database.name}`}
+          href={router.href("/admin/users/:id", {
+            params: { id: user.id },
+            search: { database: database.name },
+          })}
           active={database.name === openName}
         >
           {database.name}

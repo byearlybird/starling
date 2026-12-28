@@ -22,7 +22,7 @@ export const router = createRouter({
   error: ErrorPage,
 
   routes: [
-    requireAccount.wrap([todosPage, accountPage]),
-    signedInGoesHome.wrap([signInPage]),
+    requireAccount.wrap([todosPage.at("/"), accountPage.at("/account")]),
+    signedInGoesHome.wrap([signInPage.at("/sign-in")]),
   ],
 });

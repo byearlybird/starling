@@ -6,10 +6,12 @@ import { RecordsTable } from "./records-table";
 /** What a database holds, one collection at a time. */
 export function Collections({
   collections,
+  hrefFor,
   openName,
   detail,
 }: {
   collections: Collection[];
+  hrefFor: (collectionName: string) => string;
   openName: string | undefined;
   /** About the database as a whole. */
   detail: string | undefined;
@@ -37,7 +39,7 @@ export function Collections({
           {collections.map((collection) => (
             <NavTabsItem
               key={collection.name}
-              href={`?collection=${encodeURIComponent(collection.name)}`}
+              href={hrefFor(collection.name)}
               active={collection === open}
             >
               {collection.name}

@@ -22,7 +22,7 @@ import { useState, type FormEvent } from "react";
 import { account, useSession } from "../sync";
 import { useAction } from "../use-action";
 
-export const accountPage = createPage("/account", { component: Account });
+export const accountPage = createPage({ component: Account });
 
 function Account() {
   const session = useSession();

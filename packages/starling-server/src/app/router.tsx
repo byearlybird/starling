@@ -8,7 +8,7 @@ import { ErrorPage } from "./routes/error";
 import { NotFound } from "./routes/not-found";
 import { resetPage } from "./routes/reset-password";
 import { signInPage } from "./routes/sign-in";
-import { userDatabasePage, userPage } from "./routes/user";
+import { userPage } from "./routes/user";
 import { usersIndexPage } from "./routes/users-index";
 import { usersLayout } from "./routes/users-layout";
 import { $session, type Session } from "./session";
@@ -34,11 +34,14 @@ export const router = createRouter({
 
   routes: [
     // For users, so it needs no admin session.
-    resetPage,
+    resetPage.at("/admin/reset"),
     sessionKnown.wrap([
-      signedOutOnly.wrap([signInPage]),
+      signedOutOnly.wrap([signInPage.at("/admin/sign-in")]),
       signedInOnly.wrap([
-        usersLayout.wrap([usersIndexPage, userPage, userDatabasePage]),
+        usersLayout.wrap([
+          usersIndexPage.at("/admin"),
+          userPage.at("/admin/users/:id"),
+        ]),
       ]),
     ]),
   ],
