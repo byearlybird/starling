@@ -162,6 +162,25 @@ test("a user token expires", async () => {
   expect(findUserByToken(db, token, TOKEN_DURATION_MS)).toBeNull();
 });
 
+test("a token in use outlives its first expiry, but an expired one stays expired", async () => {
+  const user = await createUser(db, keysFor("renew@example.com"), 0);
+  const nowMs = Date.now();
+  const almostExpired = nowMs - TOKEN_DURATION_MS + 60_000;
+  const { token, expiresAtMs } = issueToken(db, user!.id, almostExpired);
+  const askWhose = () =>
+    call("GET", "/api/auth/user", { headers: bearer(token) });
+
+  expect((await askWhose()).status).toBe(200);
+  expect(findUserByToken(db, token, expiresAtMs)).toEqual(user);
+
+  db.query("UPDATE tokens SET expires_at_ms = ? WHERE user_id = ?").run(
+    nowMs - 1,
+    user!.id,
+  );
+  expect((await askWhose()).status).toBe(401);
+  expect((await askWhose()).status).toBe(401);
+});
+
 test("the auth API can be called from another origin", async () => {
   const preflight = await call("OPTIONS", "/api/auth/sign-in");
   expect(preflight.headers.get("access-control-allow-origin")).toBe("*");

@@ -11,7 +11,11 @@ import type {
   User,
 } from "@starling/contract";
 
-export const TOKEN_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Counts from the token's last use, give or take `RENEWAL_INTERVAL_MS`. */
+export const TOKEN_DURATION_MS = 30 * DAY_MS;
+/** A device syncs every few seconds, and most of those requests shouldn't write. */
+const RENEWAL_INTERVAL_MS = DAY_MS;
 export const RESET_DURATION_MS = 60 * 60 * 1000;
 
 const USER_COLUMNS =
@@ -211,6 +215,15 @@ export function findUserByToken(
        WHERE tokens.token_hash = ? AND tokens.expires_at_ms > ?`,
     )
     .get(hashToken(token), nowMs);
+}
+
+/** Keeps a token that's in use from expiring. An expired one stays expired. */
+export function renewToken(db: Database, token: string, nowMs: number): void {
+  const expiresAtMs = nowMs + TOKEN_DURATION_MS;
+  db.query(
+    `UPDATE tokens SET expires_at_ms = ?
+     WHERE token_hash = ? AND expires_at_ms > ? AND expires_at_ms <= ?`,
+  ).run(expiresAtMs, hashToken(token), nowMs, expiresAtMs - RENEWAL_INTERVAL_MS);
 }
 
 export function revokeToken(db: Database, token: string): void {

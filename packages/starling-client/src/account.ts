@@ -68,6 +68,11 @@ export type Session =
   | {
       readonly kind: "signed-in";
       readonly user: User;
+      /**
+       * For requests to the app's own backend, which asks Starling whose it is. Read it for each
+       * request, as it changes. Anyone who holds it can sync as the user, so send it nowhere else.
+       */
+      readonly token: string;
       readonly target: AccountTarget;
     }
   /**
@@ -125,9 +130,10 @@ export class OtherAccountError extends Error {
 const POLL_MS = 5000;
 
 /**
- * Starling's half of `createStarlingClient`. StarlingDB's client takes `fetch` and `openOptions`,
- * and `open` gives the databases that client opens. `open` is only called by the account's actions, so
- * it may use a client made after this returns. Call it once per page.
+ * Starling's half of `createStarlingClient`, for an app that opens databases by ID, such as one per
+ * document. Only the app knows which there are, so its `open` gives a handle over all of them.
+ * The worker's `createClient` takes `fetch` and `openOptions`. `open` is only called by the account's
+ * actions, so it may use a client made after this returns. Call it once per page.
  */
 export function createAccount<Db extends DataHandle>({
   app,
@@ -341,5 +347,6 @@ function sessionOf(saved: SavedAccount | null, current: DataTarget): Session {
     current.userId === user.id &&
     current.fieldKey === fieldKey;
   const target = isSameData ? current : targetOf(saved);
-  return { kind: token ? "signed-in" : "ended", user, target };
+  if (!token) return { kind: "ended", user, target };
+  return { kind: "signed-in", user, token, target };
 }

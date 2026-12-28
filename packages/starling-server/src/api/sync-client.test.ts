@@ -1,12 +1,18 @@
 import { memory } from "@byearlybird/starling-db";
 import { createAccountKey } from "@starling/account-key";
 import {
+  createAccount,
   createStarlingClient,
   LOCAL,
   OtherAccountError,
+  type DataHandle,
   type DataTarget,
 } from "@byearlybird/starling-client";
-import { defineDatabase } from "@byearlybird/starling-client/worker";
+import {
+  createClient,
+  defineDatabase,
+  type Handle,
+} from "@byearlybird/starling-client/worker";
 import { memoryWorker } from "@byearlybird/starling-client/worker/memory";
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -47,15 +53,19 @@ const databases = {
   }),
 };
 
-/** A browser that keeps its files and storage when its page loads again. */
-function createDevice() {
-  const adapter = memory();
+function createStorage() {
   const stored = new Map<string, string>();
-  const storage = {
+  return {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => void stored.set(key, value),
     removeItem: (key: string) => void stored.delete(key),
   };
+}
+
+/** A browser that keeps its files and storage when its page loads again. */
+function createDevice() {
+  const adapter = memory();
+  const storage = createStorage();
 
   function loadPage() {
     const { client, account } = createStarlingClient(databases, {
@@ -115,6 +125,23 @@ test.concurrent("a reload stays signed in, with no word from the server", async 
 
   const reloaded = device.loadPage();
   expect(reloaded.account.session).toEqual(page.account.session);
+});
+
+test.concurrent("the session's token tells an app's own backend who the user is", async () => {
+  const page = createDevice().loadPage();
+  await signUp(page, "backend@example.com");
+  const { session } = page.account;
+  if (session.kind !== "signed-in") throw new Error("Expected to be signed in");
+
+  const askWhose = () =>
+    fetch(new URL("/api/auth/user", server.url), {
+      headers: { authorization: `Bearer ${session.token}` },
+    });
+  const reply = await askWhose();
+  expect(await reply.json()).toEqual({ user: session.user });
+
+  await page.account.signOut();
+  expect((await askWhose()).status).toBe(401);
 });
 
 test.concurrent("signing out deletes the device's copy, and leaves the synced one", async () => {
@@ -209,6 +236,103 @@ test.concurrent("deleting the account needs the password, and deletes the device
   await expect(page.account.signIn({ email, password })).rejects.toThrow(
     "Wrong email or password",
   );
+});
+
+const folderDatabases = { list: databases.notes, folder: databases.notes };
+
+type NotesHandle = Handle<typeof databases.notes>;
+type Folders = DataHandle & {
+  list: NotesHandle;
+  folder: (id: string) => NotesHandle;
+};
+
+/** An app with a database for each folder, and one that lists them. */
+function loadFoldersPage() {
+  const { account, fetch, openOptions } = createAccount<Folders>({
+    app: "folders",
+    url: server.url.href,
+    storage: createStorage(),
+    open: openFolders,
+    join: async (local, joined) => {
+      for (const id of await local.list.query.ids()) {
+        await joined.list.mutate.add(id);
+        for (const noteId of await local.folder(id).query.ids()) {
+          await joined.folder(id).mutate.add(noteId);
+        }
+      }
+    },
+  });
+  const client = createClient(folderDatabases, {
+    worker: () => memoryWorker(folderDatabases),
+    fetch,
+    open: {
+      list: (target: DataTarget) =>
+        openOptions(target, {
+          file: "list",
+          database: "list",
+          syncs: "on-demand",
+        }),
+      folder: ({ target, id }: { target: DataTarget; id: string }) =>
+        openOptions(target, {
+          file: `folder-${id}`,
+          database: id,
+          syncs: "on-demand",
+        }),
+    },
+  });
+
+  function openFolders(target: DataTarget): Folders {
+    const list = client.open("list", target);
+    const opened = new Map<string, NotesHandle>();
+    function folder(id: string): NotesHandle {
+      const db = opened.get(id) ?? client.open("folder", { target, id });
+      opened.set(id, db);
+      return db;
+    }
+    const openListed = async () => (await list.query.ids()).map(folder);
+    return {
+      list,
+      folder,
+      async sync() {
+        // First, as it may list folders made on other devices.
+        await list.sync();
+        await Promise.all((await openListed()).map((db) => db.sync()));
+      },
+      async close() {
+        await Promise.all([list, ...opened.values()].map((db) => db.close()));
+      },
+      async destroy() {
+        await Promise.all((await openListed()).map((db) => db.destroy()));
+        await list.destroy();
+      },
+    };
+  }
+  return { account, openFolders };
+}
+
+test.concurrent("an app's databases by ID join the account, sync and are deleted with it", async () => {
+  const login = { email: "folders@example.com", password };
+  const folderId = crypto.randomUUID();
+  const first = loadFoldersPage();
+  const local = first.openFolders(LOCAL);
+  await local.list.mutate.add(folderId);
+  await local.folder(folderId).mutate.add("made-signed-out");
+  await local.close();
+
+  await first.account.signUp(login.email, await createAccountKey(login));
+  expect(await first.account.hasUnsyncedChanges()).toBe(false);
+  expect(await first.openFolders(LOCAL).folder(folderId).query.ids()).toEqual([]);
+
+  const second = loadFoldersPage();
+  await second.account.signIn(login);
+  const { target } = second.account.session;
+  const joined = second.openFolders(target);
+  await joined.sync();
+  expect(await joined.list.query.ids()).toEqual([folderId]);
+  expect(await joined.folder(folderId).query.ids()).toEqual(["made-signed-out"]);
+
+  await second.account.signOut();
+  expect(await second.openFolders(target).folder(folderId).query.ids()).toEqual([]);
 });
 
 // Not concurrent, as it replaces `fetch` for every test.

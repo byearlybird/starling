@@ -76,6 +76,7 @@ const SessionSchema = z.object({
   user: UserSchema,
   wrappedKey: WrappedKeySchema,
   token: z.string(),
+  /** If the token goes unused. Using it moves this later. */
   expiresAtMs: z.number(),
 });
 export type Session = z.infer<typeof SessionSchema>;

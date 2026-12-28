@@ -93,6 +93,8 @@ Send and receive JSON, with a `Content-Type: application/json` header on any bod
 
 Sign-up allows 20 requests an hour per IP address, and sign-in 20 a minute, which changing credentials and deleting an account count towards. Past that they return 429 with a `Retry-After` header in seconds.
 
+A token lasts 30 days, and using it for a sync or `GET /api/auth/user` starts them again, at most once a day. So `expiresAtMs` is when it expires if it goes unused.
+
 `GET /api/auth/user` and sign-out need `Authorization: Bearer <token>`. To authenticate a request in your own backend, forward its token to `GET /api/auth/user`.
 
 ## End-to-end encryption

@@ -55,6 +55,14 @@ For a signed-in user, `account.session.target` holds the `fieldKey` to [encrypt 
 
 An action that Starling refuses rejects with an `ORPCError`, whose `code` is `UNREACHABLE` if Starling can't be reached. Signing in over someone else's data rejects with an `OtherAccountError`. The `message` of both is fit to show.
 
+## Call your own backend
+
+While `account.session.kind` is `signed-in`, `account.session.token` says who the user is. Send it with a request to your own backend, which passes it to Starling's `GET /api/auth/user` as `Authorization: Bearer <token>`. That answers with the `user`, or 401 if the token is no longer good. **Anyone who holds the token can sync as the user**, so send it nowhere else. Read it for each request, as it changes when they sign in again.
+
+## Open databases by ID
+
+`createStarlingClient` opens a fixed set of databases, which suits most apps. One that needs a database per document can use the lower-level `createAccount` with [the worker's `createClient`](src/worker/README.md). The app then has to sync, close and delete its databases itself, and **any it misses stay on the device after signing out**. [The folders test](https://github.com/byearlybird/starling/blob/main/packages/starling-server/src/api/sync-client.test.ts) is a full example.
+
 ## Encrypt fields
 
 **Starling can read every field you don't encrypt.** `target` here is a signed-in user's `account.session.target`:
@@ -70,8 +78,8 @@ decryptText(ciphertext, field); // throws if it was altered, or is another field
 
 ## Versions
 
-0.6.0 replaces `connect` with `createStarlingClient`, which also makes the worker's client, and `createClientInMemory` with `memoryWorker`. 0.5.0 is a new package under an old name. Up to 0.4.0 it was the client of [Starling](https://github.com/byearlybird/starling), which signs in with an emailed code, and nothing carries over.
+0.7.0 exports `createAccount`, and gives a signed-in session its `token`. 0.6.0 replaces `connect` with `createStarlingClient`, which also makes the worker's client, and `createClientInMemory` with `memoryWorker`. 0.5.0 is a new package under an old name. Up to 0.4.0 it was the client of [Starling](https://github.com/byearlybird/starling), which signs in with an emailed code, and nothing carries over.
 
 ## Publish it
 
-Raise the version in `package.json`, and push a tag such as `client-v0.6.0`. `bun run --filter @byearlybird/starling-client build` makes the package in `dist/`.
+Raise the version in `package.json`, and push a tag such as `client-v0.7.0`. `bun run --filter @byearlybird/starling-client build` makes the package in `dist/`.
