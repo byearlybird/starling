@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import type { Tx } from "@starlingdb/core";
-import { Db, memoryFile } from "@starlingdb/core/node";
+import type { Tx } from "@byearlybird/starling-db";
+import { Db, memoryFile } from "@byearlybird/starling-db/node";
 import { createClient } from "./client";
 import { defineDatabase } from "./database";
 import type { SyncFetch } from "./http";

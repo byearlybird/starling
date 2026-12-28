@@ -22,7 +22,7 @@ const server = serve({
     "/workers/starlingdb_bg.wasm": new Response(
       Bun.file(
         Bun.fileURLToPath(
-          import.meta.resolve("@starlingdb/core/starlingdb_bg.wasm"),
+          import.meta.resolve("@byearlybird/starling-db/starlingdb_bg.wasm"),
         ),
       ),
     ),

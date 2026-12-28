@@ -1,5 +1,5 @@
-import { sync, type SyncReply } from "@starlingdb/core";
-import { Db, memoryFile } from "@starlingdb/core/node";
+import { sync, type SyncReply } from "@byearlybird/starling-db";
+import { Db, memoryFile } from "@byearlybird/starling-db/node";
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

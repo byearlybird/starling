@@ -1,4 +1,4 @@
-import { opfs } from "@starlingdb/core";
+import { opfs } from "@byearlybird/starling-db";
 import type { DatabaseDefinition } from "./database";
 import { host } from "./host";
 import type { Port } from "./protocol";

@@ -1,4 +1,4 @@
-import { memory } from "@starlingdb/core";
+import { memory } from "@byearlybird/starling-db";
 import { createAccountKey } from "@sync/account-key";
 import {
   createStarlingClient,

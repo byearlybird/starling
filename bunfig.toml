@@ -9,7 +9,7 @@ env = "BUN_PUBLIC_*"
 
 [test]
 # Reads StarlingDB's WebAssembly from disk, before a test file's DOM replaces the `URL` it does that with.
-preload = ["@starlingdb/core/node"]
+preload = ["@byearlybird/starling-db/node"]
 
 [lint]
 # typeAware = true   # also run the rules that need types

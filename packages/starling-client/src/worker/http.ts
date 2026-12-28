@@ -1,6 +1,6 @@
 // The device's half of syncing over HTTP. StarlingDB makes each request and reads each reply, and
 // knows nothing of how they travel.
-import type { SyncReply, SyncRequest } from "@starlingdb/core";
+import type { SyncReply, SyncRequest } from "@byearlybird/starling-db";
 import { dbError } from "./error";
 
 /**
@@ -13,8 +13,8 @@ export type SyncFetch = (
 ) => Promise<Response>;
 
 /**
- * For `sync` from `@starlingdb/core`. An error's `code` is "network" if no whole answer came back,
- * and "http" if the server refused the request, which adds its `status`.
+ * For `sync` from `@byearlybird/starling-db`. An error's `code` is "network" if no whole answer came
+ * back, and "http" if the server refused the request, which adds its `status`.
  */
 export function httpExchange(
   url: string,

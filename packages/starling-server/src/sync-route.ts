@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import type { DbError } from "@starlingdb/core";
+import type { DbError } from "@byearlybird/starling-db";
 import { requireSignedInUser } from "./bearer-token";
 import { os } from "./orpc";
 import { answerSync } from "./user-databases";

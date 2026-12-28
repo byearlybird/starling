@@ -3,7 +3,7 @@
 An app's side of [Sync](https://github.com/byearlybird/sync), a backend-as-a-service in a box.
 
 ```bash
-npm install @byearlybird/starling-client @starlingdb/core
+npm install @byearlybird/starling-client @byearlybird/starling-db
 ```
 
 It signs users up and in, keeps them signed in, and syncs their [StarlingDB](https://starlingdb.dev) databases, which it runs in a web worker:

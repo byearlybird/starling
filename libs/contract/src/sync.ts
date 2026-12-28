@@ -1,5 +1,5 @@
 import { oc } from "@orpc/contract";
-import type { SyncReply, SyncRequest } from "@starlingdb/core";
+import type { SyncReply, SyncRequest } from "@byearlybird/starling-db";
 import * as z from "zod/mini";
 import { syncPath } from "./paths";
 

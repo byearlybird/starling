@@ -1,4 +1,4 @@
-import type { ErrorCode } from "@starlingdb/core";
+import type { ErrorCode } from "@byearlybird/starling-db";
 
 /** StarlingDB's own codes, and those of a sync that failed on its way. */
 type ClientErrorCode = ErrorCode | "network" | "http";

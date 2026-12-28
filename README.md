@@ -147,7 +147,7 @@ Without the code, they can only start over: that deletes their synced data, in e
 `POST /api/databases/<name>/sync` syncs one of the signed-in user's StarlingDB databases, with the same `Authorization` header. The first sync creates it. Your app picks the name: up to 64 lowercase letters, digits, `-` and `_`.
 
 ```ts
-import { sync } from "@starlingdb/core";
+import { sync } from "@byearlybird/starling-db";
 
 await sync(db, async (request) => {
   const response = await fetch("https://sync.example.com/api/databases/notes/sync", {

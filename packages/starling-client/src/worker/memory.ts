@@ -1,4 +1,4 @@
-import { memory, type FileAdapter } from "@starlingdb/core";
+import { memory, type FileAdapter } from "@byearlybird/starling-db";
 import type { DatabaseDefinition } from "./database";
 import { host } from "./host";
 import type { Port } from "./protocol";

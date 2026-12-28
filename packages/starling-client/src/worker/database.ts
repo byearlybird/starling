@@ -1,4 +1,4 @@
-import type { Collections, Tx } from "@starlingdb/core";
+import type { Collections, Tx } from "@byearlybird/starling-db";
 
 /** What a query is given: a transaction without the operations that write. */
 export type ReadTx<Schema extends Collections<Schema>> = Omit<

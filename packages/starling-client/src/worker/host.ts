@@ -1,5 +1,5 @@
-import { open, sync } from "@starlingdb/core";
-import type { FileAdapter, SharedDb } from "@starlingdb/core";
+import { open, sync } from "@byearlybird/starling-db";
+import type { FileAdapter, SharedDb } from "@byearlybird/starling-db";
 import type { DatabaseDefinition } from "./database";
 import { dbError } from "./error";
 import { httpExchange, type SyncFetch } from "./http";

@@ -1,5 +1,5 @@
-import type { SyncReply, SyncRequest } from "@starlingdb/core";
-import { Db, diskFile } from "@starlingdb/core/node";
+import type { SyncReply, SyncRequest } from "@byearlybird/starling-db";
+import { Db, diskFile } from "@byearlybird/starling-db/node";
 import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import type { Collection, UserDatabase } from "@sync/contract";

@@ -1,4 +1,4 @@
-import { Db, memoryFile } from "@starlingdb/core/node";
+import { Db, memoryFile } from "@byearlybird/starling-db/node";
 import { expect, test } from "bun:test";
 import { databases } from "./database";
 
