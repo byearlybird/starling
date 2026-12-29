@@ -1,7 +1,6 @@
 import {
   defineRailway,
   github,
-  image,
   preserve,
   project,
   service,
@@ -11,6 +10,12 @@ import {
 // Applied with `railway config apply`, not by pushing. Anything in the linked
 // project that isn't declared here gets deleted, so give it its own project.
 export default defineRailway(() => {
+  // For both services, so that the demo isn't left calling an older Starling than it was built for.
+  const source = github("byearlybird/starling", {
+    branch: "main",
+    checkSuites: true,
+  });
+
   // Spelled out as Railway created it, or the next apply would try to clear both.
   const data = volume("sync-data", {
     sizeMB: 5000,
@@ -18,7 +23,11 @@ export default defineRailway(() => {
   });
 
   const sync = service("sync", {
-    source: image("ghcr.io/byearlybird/starling:0.5.0"),
+    source,
+    build: {
+      builder: "DOCKERFILE",
+      dockerfilePath: "apps/starling/Dockerfile",
+    },
     // The Dockerfile's CMD. Left out, Railway would keep the last start command it had.
     start: "bun --config=/app/bunfig.toml /app/apps/starling/src/index.ts",
     healthcheck: "/up",
@@ -32,7 +41,7 @@ export default defineRailway(() => {
   });
 
   const demo = service("demo", {
-    source: github("byearlybird/starling", { branch: "main" }),
+    source,
     start: "bun run start:demo",
     healthcheck: "/",
     env: {

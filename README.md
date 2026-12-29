@@ -37,7 +37,7 @@ To release a version, push a tag such as `v0.6.0`.
 
 ## Deploy to Railway
 
-`.railway/railway.ts` declares Starling, from its Docker image, the volume that holds its data, and the demo, from this repository. Pushing doesn't apply it; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
+`.railway/railway.ts` declares Starling, the volume that holds its data, and the demo. Both services deploy from `main` once CI passes. Pushing doesn't apply a change to the file itself; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
 
 1. Create an empty Railway project just for Starling. Applying **deletes** anything in the project that the file doesn't declare.
 2. Run `railway login`, then `railway link`.
@@ -45,8 +45,6 @@ To release a version, push a tag such as `v0.6.0`.
 4. Set `ADMIN_PASSWORD` on the `sync` service in Railway. It won't start without one.
 5. Generate a domain for `sync` in its networking settings, then one for `demo`.
 6. Redeploy `demo`, which finds Starling by its domain and won't start without one.
-
-To update Starling, change the image's version in the file and apply it again.
 
 Anyone who signs up in the demo gets a real account in this Starling.
 
