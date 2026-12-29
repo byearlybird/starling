@@ -2,6 +2,7 @@ import type { DatabaseDefinition } from "./database";
 import { dbError } from "./error";
 import type { SyncFetch } from "./http";
 import type {
+  MergeOptions,
   OpenOptions,
   Port,
   SyncStatus,
@@ -60,69 +61,40 @@ export type Handle<D extends DatabaseDefinition> = {
 } & Controls;
 
 /**
- * How each database is opened. Each opener turns what the app passes to `open` into the database's
- * options. An opener takes one argument at most, so pass several values in an object.
+ * The page's end of the worker, which `createStarlingClient` wraps. It knows files, and nothing of
+ * who is signed in.
  */
-export type Openers<Databases> = {
-  [K in keyof Databases]: (arg?: any) => OpenOptions;
-};
-
-/** What `createClient` returns: the page's access to its databases. Each database is named by its opener's argument. */
-export type Client<
-  Databases extends Record<string, DatabaseDefinition>,
-  Open extends Openers<Databases> = Openers<Databases>,
-> = {
-  readonly databases: Databases;
+export type WorkerClient<Databases extends Record<string, DatabaseDefinition>> = {
   /**
-   * Opens a database of the definition that `database` names in `databases`, as its opener says.
    * The handle can be used at once, because calls wait until the database is open.
    * Opening a file that's already open gives the same handle, and counts as another open. The
    * handle closes when each `open` has closed.
    */
   open<K extends keyof Databases & string>(
     database: K,
-    ...arg: Parameters<Open[K]>
+    options: OpenOptions,
   ): Handle<Databases[K]>;
-  /**
-   * The name of the file a database is kept in, as its opener says.
-   * Two openers that give the same name open one database.
-   */
-  file<K extends keyof Databases & string>(
-    database: K,
-    ...arg: Parameters<Open[K]>
-  ): string;
-  /** The worst status of the open databases that sync. Show it as the app's status. */
+  /** The worst status of the open databases that sync. */
   readonly status: SyncStatus;
   onStatus(listener: (status: SyncStatus) => void): () => void;
-  /** Closes every database and stops the worker. */
-  close(): Promise<void>;
+  /** Closes every database, however many opens each has. */
+  closeAll(): Promise<void>;
+  listFiles(): Promise<string[]>;
+  /** Leaves a file that's open where it is. */
+  removeFiles(files: string[]): Promise<void>;
+  mergeFile(options: MergeOptions): Promise<void>;
 };
 
-type ClientOptions<Open> = {
+type ClientOptions = {
   worker: () => Port;
-  device?: string;
-  open: Open;
-  fetch?: SyncFetch;
+  /** Runs on the page, as only it knows who is signed in. */
+  fetch: SyncFetch;
 };
 
-/**
- * Creates the page's access to its databases, which run in a worker. The worker must `serve` the
- * same `databases`.
- * `open` says once, for each database, how it's opened: its file, and how it syncs.
- * Nothing starts until a database is opened.
- * `device` names this browser's copy of the data in its writes. When left out, it is a random name
- * that changes from time to time. No other copy may use the same name, and it must not be empty or
- * hold whitespace.
- * `fetch`, if given, sends every sync's requests from the page instead of from the worker. Pass one
- * that only works on the page, such as the `fetch` of Tauri's HTTP plugin, which keeps its own
- * cookies.
- */
-export function createClient<
+/** The worker must `serve` the same `databases`. It starts with the first call. */
+export function createWorkerClient<
   Databases extends Record<string, DatabaseDefinition>,
-  Open extends Openers<Databases>,
->(databases: Databases, options: ClientOptions<Open>): Client<Databases, Open> {
-  const { device } = options;
-  if (device === "") throw dbError("invalid", "`device` must not be empty");
+>(databases: Databases, options: ClientOptions): WorkerClient<Databases> {
   let worker: Port | undefined;
   /** Why the worker didn't load, if it didn't. Every call then rejects with it. */
   let loadError: Error | undefined;
@@ -133,7 +105,7 @@ export function createClient<
   >();
   const handles = new Map<number, HandleState>();
   const statusListeners = new Set<(status: SyncStatus) => void>();
-  /** Each open handle, keyed `${database}\n${file}`, with how many opens it has. */
+  /** By file. */
   const shared = new Map<string, { db: Handle<any>; opens: number }>();
   let overall: SyncStatus = "synced";
 
@@ -175,13 +147,13 @@ export function createClient<
     });
   }
 
-  async function fetchFor(
-    send: SyncFetch,
-    message: Extract<ToPage, { type: "fetch" }>,
-  ) {
-    const { id, url, init } = message;
+  async function fetchFor({
+    id,
+    url,
+    init,
+  }: Extract<ToPage, { type: "fetch" }>) {
     try {
-      const response = await send(url, init);
+      const response = await options.fetch(url, init);
       post({
         type: "fetched",
         id,
@@ -196,7 +168,7 @@ export function createClient<
 
   function receive(message: ToPage) {
     if (message.type === "fetch") {
-      if (options.fetch) void fetchFor(options.fetch, message);
+      void fetchFor(message);
       return;
     }
     if (message.type === "result" || message.type === "error") {
@@ -229,18 +201,6 @@ export function createClient<
     updateOverall();
   }
 
-  function optionsFor(database: string, arg: unknown[]): OpenOptions {
-    if (!databases[database])
-      throw dbError("invalid", `no database is named "${database}"`);
-    const opener = options.open[database];
-    if (!opener)
-      throw dbError(
-        "invalid",
-        `createClient's \`open\` doesn't say how "${database}" is opened`,
-      );
-    return opener(...arg);
-  }
-
   function updateOverall() {
     const all = [...handles.values()].map((handle) => handle.status);
     const next: SyncStatus = all.includes("offline")
@@ -254,7 +214,6 @@ export function createClient<
   }
 
   return {
-    databases,
     get status() {
       return overall;
     },
@@ -263,27 +222,19 @@ export function createClient<
       return () => statusListeners.delete(listener);
     },
 
-    async close() {
+    async closeAll() {
       await Promise.all([...handles.values()].map((handle) => handle.shut()));
-      worker?.terminate?.();
-      worker = undefined;
-      loadError = undefined;
     },
 
-    file: (database, ...arg) => optionsFor(database, arg).file,
+    listFiles: () => request({ type: "list-files" }),
+    removeFiles: (files) => request({ type: "remove-files", files }),
+    mergeFile: (options) => request({ type: "merge", ...options }),
 
-    open(database, ...arg) {
-      const openOptions = optionsFor(database, arg);
-      const kind = databases[database]!; // `optionsFor` throws if there is none.
-      const pollMs = openOptions.sync?.pollMs;
-      if (pollMs !== undefined && !(pollMs > 0)) {
-        throw dbError(
-          "invalid",
-          `sync.pollMs must be more than 0, not ${pollMs}`,
-        );
-      }
-      const sharedAs = `${database}\n${openOptions.file}`;
-      const open = shared.get(sharedAs);
+    open(database, openOptions) {
+      const kind = databases[database];
+      if (!kind) throw dbError("invalid", `no database is named "${database}"`);
+      const { file } = openOptions;
+      const open = shared.get(file);
       if (open) {
         open.opens++;
         return open.db;
@@ -310,8 +261,6 @@ export function createClient<
           type: "open",
           handle,
           database,
-          device,
-          fetchOnPage: !!options.fetch,
           ...rest,
           ...(sync && { sync: syncOptions }),
         });
@@ -320,7 +269,7 @@ export function createClient<
       let shutting: Promise<void> | undefined;
       const shut = (destroy: boolean) => {
         postOpen(!destroy);
-        if (shared.get(sharedAs)?.db === db) shared.delete(sharedAs);
+        if (shared.get(file)?.db === db) shared.delete(file);
         shutting ??= (async () => {
           await request({ type: "close", handle, destroy }).catch((error) => {
             // A worker that didn't load has nothing to close, but it can't delete a file either.
@@ -352,7 +301,7 @@ export function createClient<
           return request({ type: "sync", handle });
         },
         close: async () => {
-          const open = shared.get(sharedAs);
+          const open = shared.get(file);
           if (open?.db === db && --open.opens > 0) return;
           await shut(false);
         },
@@ -373,7 +322,7 @@ export function createClient<
         { query: remote("queries"), mutate: remote("mutators") },
         Object.getOwnPropertyDescriptors(controls),
       ) as Handle<any>;
-      shared.set(sharedAs, { db, opens: 1 });
+      shared.set(file, { db, opens: 1 });
       return db;
     },
   };

@@ -1,107 +1,203 @@
 import {
-  createAccount,
-  type Account,
-  type AccountOptions,
-  type SyncedFile,
-} from "./account";
-import type { DataTarget } from "./data-target";
-import { createClient, type Client, type Handle } from "./worker/client";
+  API_PATH,
+  DatabaseNameSchema,
+  syncPath,
+} from "@starling/contract/paths";
+import { createAccount, type Account } from "./account";
+import { parsePath, pathOf, type DeviceFile } from "./device-file";
+import {
+  readOrStartCopy,
+  type AccountCopy,
+  type AccountStorage,
+  type SavedAccount,
+  type SavedCopy,
+} from "./saved-copy";
+import { createWorkerClient, type Handle } from "./worker/client";
 import type { DatabaseDefinition } from "./worker/database";
-import type { OpenOptions, Port } from "./worker/protocol";
+import { dbError } from "./worker/error";
+import type {
+  OpenOptions,
+  Port,
+  SyncStatus,
+} from "./worker/protocol";
 
 type Definitions = Record<string, DatabaseDefinition>;
 
-/** Each database is opened for whoever's files it should show: `client.open("notes", target)`. */
-type TargetOpeners<Databases> = {
-  [K in keyof Databases]: (target: DataTarget) => OpenOptions;
+/**
+ * Names each database, on the device and in Starling: up to 64 lowercase letters, digits, `-` and
+ * `_`. An opener takes one argument at most, such as an ID, so pass several values in an object. No
+ * two databases may have the same name.
+ */
+export type Openers<Databases> = {
+  [K in keyof Databases]: (arg?: any) => string;
 };
 
-/** One user's databases, each under its name in `databases`. */
-export type Handles<Databases extends Definitions> = {
-  [K in keyof Databases]: Handle<Databases[K]>;
-};
-
-export type StarlingClientOptions<Databases extends Definitions> = Omit<
-  AccountOptions,
-  "url"
-> & {
+export type StarlingClientOptions<Open> = {
   /** The public address of the app's own Starling, such as https://starling.example.com. Defaults to the page's own origin. */
   url?: string;
   /** Starts the worker that calls `serve` with the same `databases`. */
   worker: () => Port;
+  /** `client.open("project", id)` opens the database that `open.project(id)` names. */
+  open: Open;
   /**
-   * A database is kept under its name in `databases`, on the device and in Starling, and polls for
-   * other devices' changes. Name what differs here. Starling takes names of up to 64 lowercase
-   * letters, digits, `-` and `_`.
+   * Keeps the user signed in. Defaults to `localStorage`. Files of a copy that isn't saved here are
+   * deleted, so it has to last as long as the worker's files, and be shared by all who share them.
    */
-  files?: { [K in keyof Databases]?: Partial<SyncedFile> };
-  /**
-   * Only for an app that works signed out. Copies what was made then into the account that the
-   * user signed in to. The signed-out files are deleted once it resolves.
-   */
-  join?: (
-    local: Handles<Databases>,
-    account: Handles<Databases>,
-  ) => Promise<void>;
+  storage?: AccountStorage;
 };
 
-export type StarlingClient<Databases extends Definitions> = {
-  /** Opens a database for `account.session.target`. Pass the whole of this to `createStarlingHooks`. */
-  client: Client<Databases, TargetOpeners<Databases>>;
+/** The databases of whoever is signed in, or what was made on this device if nobody is. */
+export type Client<
+  Databases extends Definitions,
+  Open extends Openers<Databases> = Openers<Databases>,
+> = {
+  readonly databases: Databases;
+  /**
+   * Opens a database, which then syncs if someone is signed in. The handle can be used at once, as
+   * its calls wait until the database is open. Opening one that's already open gives the same
+   * handle, which closes when each `open` has closed. Every handle closes when the user signs in or
+   * out, so open it again when `account` tells of a new session.
+   */
+  open<K extends keyof Databases & string>(
+    database: K,
+    ...arg: Parameters<Open[K]>
+  ): Handle<Databases[K]>;
+  /** The file that `open` would open now. */
+  file<K extends keyof Databases & string>(
+    database: K,
+    ...arg: Parameters<Open[K]>
+  ): string;
+  /** The worst status of the open databases that sync. Show it as the app's status. */
+  readonly status: SyncStatus;
+  onStatus(listener: (status: SyncStatus) => void): () => void;
+};
+
+export type StarlingClient<
+  Databases extends Definitions,
+  Open extends Openers<Databases> = Openers<Databases>,
+> = {
+  client: Client<Databases, Open>;
   account: Account;
 };
+
+const POLL_MS = 5000;
 
 /**
  * An app's side of Starling: its databases, which run in a worker and sync as whoever is signed in,
  * and the account that signs them in. Call it once per page.
  */
-export function createStarlingClient<Databases extends Definitions>(
+export function createStarlingClient<
+  Databases extends Definitions,
+  Open extends Openers<Databases>,
+>(
   databases: Databases,
   {
-    worker,
-    files = {},
-    join,
     url = window.location.origin,
-    ...options
-  }: StarlingClientOptions<Databases>,
-): StarlingClient<Databases> {
-  const names: (keyof Databases & string)[] = Object.keys(databases);
-  const { account, fetch, openOptions } = createAccount<
-    ReturnType<typeof openAll>
-  >({
-    ...options,
+    worker,
+    open: openers,
+    storage = localStorage,
+  }: StarlingClientOptions<Open>,
+): StarlingClient<Databases, Open> {
+  const { account, fetch, readShownCopy } = createAccount({
     url,
-    open: openAll,
-    join: join && ((local, joined) => join(local.handles, joined.handles)),
+    storage,
+    databases: {
+      closeAll: () => workerClient.closeAll(),
+      merge: mergeAll,
+      sync: syncAll,
+      removeOldFiles,
+    },
+  });
+  const workerClient = createWorkerClient(databases, { worker, fetch });
+  void removeOldFiles();
+
+  const syncUrl = (name: string) => new URL(API_PATH + syncPath(name), url).href;
+
+  const syncedOptions = (
+    file: DeviceFile,
+    account: SavedAccount,
+  ): Required<OpenOptions> => ({
+    file: pathOf(file),
+    fieldKey: account.accountKey,
+    sync: { url: syncUrl(file.name), pollMs: POLL_MS },
   });
 
-  const open = {} as TargetOpeners<Databases>;
-  for (const name of names) {
-    open[name] = (target) =>
-      openOptions(target, { file: name, database: name, ...files[name] });
-  }
-  const client = createClient(databases, { worker, fetch, open });
+  const optionsOf = (file: DeviceFile, { account }: SavedCopy): OpenOptions =>
+    account ? syncedOptions(file, account) : { file: pathOf(file) };
 
-  /** Every database of one user, as the account syncs, closes and deletes them together. */
-  function openAll(target: DataTarget) {
-    const handles = {} as Handles<Databases>;
-    // `open` takes its opener's own arguments, which TypeScript can't see are always a target.
-    const openFor = client.open as (
-      name: string,
-      target: DataTarget,
-    ) => Handle<DatabaseDefinition>;
-    for (const name of names) {
-      handles[name] = openFor(name, target) as Handle<Databases[typeof name]>;
+  function nameFile(database: string, arg: unknown[]): DeviceFile {
+    const opener = (openers as Openers<Definitions>)[database];
+    if (!opener) throw dbError("invalid", `no database is named "${database}"`);
+    const name = DatabaseNameSchema.safeParse(opener(...arg));
+    if (!name.success)
+      throw dbError("invalid", `"${database}": ${name.error.issues[0]?.message}`);
+    return { copyId: readShownCopy().copyId, database, name: name.data };
+  }
+
+  async function listFiles(): Promise<DeviceFile[]> {
+    const paths = await workerClient.listFiles();
+    return paths.map(parsePath).filter((file) => file !== null);
+  }
+
+  async function listCopy({ copyId }: SavedCopy): Promise<DeviceFile[]> {
+    return (await listFiles()).filter((file) => file.copyId === copyId);
+  }
+
+  async function mergeAll(from: SavedCopy, to: AccountCopy): Promise<void> {
+    const files = await listCopy(from);
+    // Waits for them all even if one fails, as a file that's still in use can't be deleted.
+    const merges = await Promise.allSettled(
+      files.map((file) =>
+        workerClient.mergeFile({
+          database: file.database,
+          from: pathOf(file),
+          to: syncedOptions({ ...file, copyId: to.copyId }, to.account),
+        }),
+      ),
+    );
+    const failed = merges.find((merge) => merge.status === "rejected");
+    if (failed) throw failed.reason;
+  }
+
+  async function syncAll(copy: SavedCopy): Promise<void> {
+    const files = await listCopy(copy);
+    await Promise.all(
+      files.map(async (file) => {
+        const db = workerClient.open(file.database, optionsOf(file, copy));
+        await db.sync().finally(() => db.close());
+      }),
+    );
+  }
+
+  /** What's left, by an error or as another tab has it open, goes when the app next loads. */
+  async function removeOldFiles(): Promise<void> {
+    try {
+      const files = await listFiles();
+      // Read after listing. A copy is saved before it has files, so one that isn't saved by now is old.
+      const { copyId, joiningCopyId } = readOrStartCopy(storage);
+      const old = files.filter(
+        (file) => file.copyId !== copyId && file.copyId !== joiningCopyId,
+      );
+      if (old.length > 0) await workerClient.removeFiles(old.map(pathOf));
+    } catch (error) {
+      console.warn("Couldn't delete old files", error);
     }
-    const all = Object.values<Handle<DatabaseDefinition>>(handles);
-    return {
-      handles,
-      sync: async () => void (await Promise.all(all.map((db) => db.sync()))),
-      close: async () => void (await Promise.all(all.map((db) => db.close()))),
-      destroy: async () =>
-        void (await Promise.all(all.map((db) => db.destroy()))),
-    };
   }
 
-  return { client, account };
+  return {
+    account,
+    client: {
+      databases,
+      get status() {
+        return workerClient.status;
+      },
+      onStatus: workerClient.onStatus,
+      file: (database, ...arg) => pathOf(nameFile(database, arg)),
+      open: (database, ...arg) =>
+        workerClient.open(
+          database,
+          optionsOf(nameFile(database, arg), readShownCopy()),
+        ),
+    },
+  };
 }

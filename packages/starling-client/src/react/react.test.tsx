@@ -4,10 +4,11 @@ import { expect, test } from "bun:test";
 import { Component, StrictMode, Suspense, act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { defineDatabase } from "../worker";
-import { createClient } from "../worker";
 import { memoryWorker } from "../worker/memory";
+import { parsePath } from "../device-file";
+import { SAVED_COPY_KEY, type SavedCopy } from "../saved-copy";
 import { createStarlingClient } from "../starling-client";
-import { createHooks, createStarlingHooks } from "./index";
+import { createStarlingHooks } from "./index";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -41,35 +42,42 @@ const Settings = defineDatabase<{ settings: { value: string } }>()({
 });
 const databases = { notes: Notes, settings: Settings };
 
-/** `opens` holds the file of each `open` the worker side was asked for. */
+function createStorage() {
+  const saved = new Map<string, string>();
+  return {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => void saved.set(key, value),
+  };
+}
+
+/** `opens` holds the name of each database that the worker side was asked to open. */
 function setup({ keepMs = 10 }: { keepMs?: number } = {}) {
-  const client = createClient(databases, {
+  const storage = createStorage();
+  const starling = createStarlingClient(databases, {
     worker: () => memoryWorker(databases),
-    device: "test",
-    open: {
-      notes: (file: string) => ({ file }),
-      settings: () => ({ file: "settings" }),
-    },
+    storage,
+    open: { notes: (name: string) => name, settings: () => "settings" },
   });
+  const { client } = starling;
   const opens: string[] = [];
   const handles = new Set<unknown>();
   const open = client.open;
   client.open = (database, ...arg) => {
     // Counts new handles only. A file that's already open gives the same handle without asking the worker.
     const db = open(database, ...arg);
-    if (!handles.has(db)) opens.push(client.file(database, ...arg));
+    if (!handles.has(db)) opens.push(parsePath(client.file(database, ...arg))!.name);
     handles.add(db);
     return db;
   };
   // Kept for less time than `settle` waits, so a test sees an unused database close.
-  const hooks = createHooks(client, { keepMs });
+  const hooks = createStarlingHooks(starling, { keepMs });
   function NoteList({ file }: { file: string }) {
     const { data: texts } = hooks.useQuery(["notes", file], "texts");
     return (
       <p>{texts === undefined ? "loading" : texts.join(",") || "empty"}</p>
     );
   }
-  return { client, opens, NoteList, ...hooks };
+  return { client, opens, storage, NoteList, ...hooks };
 }
 
 async function render(ui: ReactNode) {
@@ -515,20 +523,11 @@ function _types() {
 void _types;
 
 test("the session's hooks show the files of whoever is signed in", async () => {
-  const saved = new Map<string, string>();
-  const starling = createStarlingClient(databases, {
-    worker: () => memoryWorker(databases),
-    storage: {
-      getItem: (key) => saved.get(key) ?? null,
-      setItem: (key, value) => void saved.set(key, value),
-      removeItem: (key) => void saved.delete(key),
-    },
-  });
-  const { useDatabase, useQuery, useSession } = createStarlingHooks(starling);
+  const { storage, useDatabase, useQuery, useSession } = setup();
   function App() {
     const session = useSession();
-    const notes = useDatabase("notes");
-    const { data: texts } = useQuery("notes", "texts");
+    const notes = useDatabase(["notes", "mine"]);
+    const { data: texts } = useQuery(["notes", "mine"], "texts");
     return (
       <button onClick={() => notes.mutate.add("1", `by ${session.kind}`)}>
         {session.kind}: {texts?.join(",")}
@@ -543,9 +542,14 @@ test("the session's hooks show the files of whoever is signed in", async () => {
 
   // As another tab's sign-in reaches this one. The token is null, so nothing syncs.
   const user = { id: "u1", email: "a@example.com", createdAtMs: 0 };
-  saved.set("starling:account", JSON.stringify({ user, token: null, accountKey: "" }));
+  const copy: SavedCopy = {
+    copyId: crypto.randomUUID(),
+    account: { user, token: null, accountKey: "" },
+    joiningCopyId: null,
+  };
+  storage.setItem(SAVED_COPY_KEY, JSON.stringify(copy));
   await act(async () => {
-    window.dispatchEvent(new StorageEvent("storage", { key: "starling:account" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: SAVED_COPY_KEY }));
   });
   await settle();
   expect(container.textContent).toBe("ended: ");

@@ -7,11 +7,6 @@ export type SyncOptions = {
   /** Where each request of a sync is POSTed, as JSON. The server answers with `db.answerSync`'s reply, as JSON. */
   url: string;
   /**
-   * Headers sent with every request to `url`, such as `Authorization`. They are an object and not
-   * a function, because they cross to the worker as a message.
-   */
-  headers?: Record<string, string>;
-  /**
    * Also syncs this many milliseconds after each sync ends, to hear of other devices' writes.
    */
   pollMs?: number;
@@ -28,6 +23,14 @@ export type OpenOptions = {
   fieldKey?: string;
 };
 
+export type MergeOptions = {
+  /** Names the definition in `databases`, which says what to encrypt. */
+  database: string;
+  /** A file whose private fields aren't encrypted. */
+  from: string;
+  to: Required<OpenOptions>;
+};
+
 /**
  * Messages from the page to the worker. A call (each message but `open`, `fetched` and
  * `fetch-failed`) has an `id`, which its `result` or `error` echoes.
@@ -37,8 +40,6 @@ export type ToWorker =
       type: "open";
       handle: number;
       database: string;
-      device?: string;
-      fetchOnPage: boolean;
     } & OpenOptions)
   | {
       type: "call";
@@ -48,6 +49,9 @@ export type ToWorker =
       name: string;
       args: unknown[];
     }
+  | { type: "list-files"; id: number }
+  | { type: "remove-files"; id: number; files: string[] }
+  | ({ type: "merge"; id: number } & MergeOptions)
   | { type: "sync"; id: number; handle: number }
   | { type: "close"; id: number; handle: number; destroy: boolean }
   | { type: "fetched"; id: number; status: number; body: string }
@@ -72,5 +76,4 @@ export type Port = {
   postMessage(message: unknown): void;
   onmessage: ((event: MessageEvent) => unknown) | null;
   onerror?: ((event: ErrorEvent) => unknown) | null;
-  terminate?(): void;
 };

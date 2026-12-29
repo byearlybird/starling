@@ -8,16 +8,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { Session } from "../account";
-import type { DataTarget } from "../data-target";
-import type { StarlingClient } from "../starling-client";
-import type {
-  Client,
-  DatabaseDefinition,
-  Handle,
-  OpenOptions,
-  Openers,
-  SyncStatus,
-} from "../worker";
+import type { Client, Openers, StarlingClient } from "../starling-client";
+import type { DatabaseDefinition, Handle, SyncStatus } from "../worker";
 import { dbError } from "../worker/error";
 
 /**
@@ -80,16 +72,17 @@ type AnyClient = Client<Record<string, DatabaseDefinition>>;
 const later = (close: () => unknown) => setTimeout(close, 0);
 
 /**
- * Makes the hooks for `client`. Call it once, next to where the client is made.
+ * Makes the hooks for what `createStarlingClient` made. Call it once, next to that.
+ * They show the data of whoever is signed in: when that changes, each query loads again.
  * The README beside this file says how each hook names a database.
  * `keepMs` is how long a query's result, and its database, are kept after the last component stops
  * using them. A component that mounts within that time shows the result at once.
  */
-export function createHooks<
+export function createStarlingHooks<
   Databases extends Record<string, DatabaseDefinition>,
   Open extends Openers<Databases>,
 >(
-  typedClient: Client<Databases, Open>,
+  { client: typedClient, account }: StarlingClient<Databases, Open>,
   { keepMs = 1000 }: { keepMs?: number } = {},
 ) {
   // The hooks' own types check each call. Inside, a database is a name and an opener's argument.
@@ -100,6 +93,11 @@ export function createHooks<
   type Definition<R> = Databases[NameOf<R> & keyof Databases];
   type Queries<R> = Handle<Definition<R>>["query"];
   type Data<R, Q extends keyof Queries<R>> = Awaited<ReturnType<Queries<R>[Q]>>;
+
+  /** Every hook below uses it too, as which file a name means depends on who is signed in. */
+  function useSession(): Session {
+    return useSyncExternalStore(account.subscribe, () => account.session);
+  }
 
   function target(database: unknown): Target {
     return typeof database === "string"
@@ -114,7 +112,7 @@ export function createHooks<
       target,
       query,
       args,
-      key: keyOf([name, client.file(name, ...arg), query, args], query),
+      key: keyOf([client.file(name, ...arg), query, args], query),
     };
   }
 
@@ -170,7 +168,7 @@ export function createHooks<
     return entry;
   }
 
-  /** Whether an entry is only kept, and its file was destroyed since, as signing out does. */
+  /** An entry that's only kept can outlive its database, which `destroy` closes. */
   function isStale(entry: Entry): boolean {
     return entry.db.closed && !isUsed(entry);
   }
@@ -186,6 +184,7 @@ export function createHooks<
   }
 
   function useResults(requests: Request[]): QueryResult<unknown>[] {
+    useSession();
     const subscribe = useCallback(
       (listener: () => void) => {
         const used = requests.map((request) => {
@@ -322,6 +321,7 @@ export function createHooks<
   function useDatabase<const R extends Ref>(
     database: R,
   ): Opened<Definition<R>> {
+    useSession();
     const [name, ...arg] = target(database);
     const file = client.file(name, ...arg);
     const waiting = useMemo(
@@ -348,6 +348,7 @@ export function createHooks<
     database: R,
   ): SyncStatus | undefined;
   function useSyncStatus(database?: Ref): SyncStatus | undefined {
+    useSession();
     const overall = useSyncExternalStore(
       client.onStatus,
       // Given a database, the overall status isn't shown, so its changes don't render.
@@ -377,89 +378,11 @@ export function createHooks<
     useDatabase,
     useQueries,
     useQuery,
+    useSession,
     useSuspenseQueries,
     useSuspenseQuery,
     useSyncStatus,
   };
-}
-
-/**
- * The hooks for what `createStarlingClient` made. Each names a database by its name alone, and
- * shows the files of whoever is signed in: when the user signs in or out, a component's queries
- * load again from the new user's files.
- * `useSession` is the account's session, for a component to render again when it changes.
- */
-export function createStarlingHooks<
-  Databases extends Record<string, DatabaseDefinition>,
->({ client, account }: StarlingClient<Databases>) {
-  type Name = keyof Databases & string;
-  type Queries<K extends Name> = Handle<Databases[K]>["query"];
-  type Data<K extends Name, Q extends keyof Queries<K>> = Awaited<
-    ReturnType<Queries<K>[Q]>
-  >;
-
-  // The hooks' own types check each call. Inside, a database is its name and the session's target.
-  const hooks = createHooks(
-    client as unknown as Client<
-      Record<string, DatabaseDefinition>,
-      Record<string, (target: DataTarget) => OpenOptions>
-    >,
-  );
-
-  function useSession(): Session {
-    return useSyncExternalStore(account.subscribe, () => account.session);
-  }
-
-  /** Changes only when the user does, so a session that ends doesn't render the data again. */
-  function useTarget(): DataTarget {
-    return useSyncExternalStore(
-      account.subscribe,
-      () => account.session.target,
-    );
-  }
-
-  /** `status` is `"pending"` until the query loads. Then `data` holds its result, or `error` why it failed. */
-  function useQuery<K extends Name, Q extends keyof Queries<K> & string>(
-    database: K,
-    query: Q,
-    ...args: Parameters<Queries<K>[Q]>
-  ): QueryResult<Data<K, Q>> {
-    const target = useTarget();
-    return hooks.useQuery([database, target], query, ...args) as QueryResult<
-      Data<K, Q>
-    >;
-  }
-
-  /** `useQuery` for a component inside a `<Suspense>` boundary, so `data` is always set. */
-  function useSuspenseQuery<K extends Name, Q extends keyof Queries<K> & string>(
-    database: K,
-    query: Q,
-    ...args: Parameters<Queries<K>[Q]>
-  ): { data: Data<K, Q> } {
-    const target = useTarget();
-    return hooks.useSuspenseQuery([database, target], query, ...args) as {
-      data: Data<K, Q>;
-    };
-  }
-
-  /** The database, to call its mutators and `sync`. */
-  function useDatabase<K extends Name>(database: K): Opened<Databases[K]> {
-    const target = useTarget();
-    return hooks.useDatabase([database, target]) as Opened<Databases[K]>;
-  }
-
-  /** With no argument, the worst status of all open databases. Given a database, its own. */
-  function useSyncStatus(): SyncStatus;
-  function useSyncStatus(database: Name): SyncStatus | undefined;
-  function useSyncStatus(database?: Name): SyncStatus | undefined {
-    const target = useTarget();
-    // Both are the same hook underneath, so the order of hooks holds.
-    return database === undefined
-      ? hooks.useSyncStatus()
-      : hooks.useSyncStatus([database, target]);
-  }
-
-  return { useDatabase, useQuery, useSession, useSuspenseQuery, useSyncStatus };
 }
 
 /**

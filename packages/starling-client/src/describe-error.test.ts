@@ -1,18 +1,21 @@
 import { afterAll, expect, test } from "bun:test";
-import { createAccount, describeError, OtherAccountError } from "./index";
+import { createStarlingClient, describeError, OtherAccountError } from "./index";
+import { memoryWorker } from "./worker/memory";
 
 let answer: () => Response;
 const server = Bun.serve({ port: 0, fetch: () => answer() });
 afterAll(() => server.stop(true));
 
 async function signInError(url = server.url.href): Promise<unknown> {
-  const { account } = createAccount({
-    url,
-    storage: { getItem: () => null, setItem() {}, removeItem() {} },
-    open: () => {
-      throw new Error("expected sign-in to fail first");
+  const { account } = createStarlingClient(
+    {},
+    {
+      url,
+      storage: { getItem: () => null, setItem() {} },
+      worker: () => memoryWorker({}),
+      open: {},
     },
-  });
+  );
   return account
     .signIn({ email: "ada@example.com", password: "a long enough password" })
     .then(() => null, (error: unknown) => error);

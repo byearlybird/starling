@@ -1,15 +1,7 @@
 import { oc } from "@orpc/contract";
 import type { SyncReply, SyncRequest } from "@byearlybird/starling-db";
 import * as z from "zod/mini";
-import { syncPath } from "./paths";
-
-const INVALID_DATABASE_NAME =
-  "Expected a database name of 1 to 64 lowercase letters, digits, - or _";
-
-/** Lowercase only, as some file systems would keep `Notes` and `notes` in one file. */
-const DatabaseNameSchema = z
-  .string(INVALID_DATABASE_NAME)
-  .check(z.regex(/^[a-z0-9_-]{1,64}$/, INVALID_DATABASE_NAME));
+import { DatabaseNameSchema, syncPath } from "./paths";
 
 /**
  * Syncs one of the signed-in user's databases. The first sync creates it. The bodies are

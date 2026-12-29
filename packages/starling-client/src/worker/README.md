@@ -11,7 +11,7 @@ is that code:
 - The worker serves the definitions.
 - The page calls the queries and mutators, with types.
 
-It can also sync each database with a server and keep the two in step.
+It also syncs each database with Starling and keeps the two in step.
 
 ## Three files
 
@@ -44,14 +44,13 @@ serve(databases);
 
 ```ts
 // client.ts: the page's side
-import { createClient } from "@byearlybird/starling-client/worker";
+import { createStarlingClient } from "@byearlybird/starling-client";
 import { databases } from "./db";
 
-export const client = createClient(databases, {
+export const { client, account } = createStarlingClient(databases, {
+  url: "https://starling.example.com",
   worker: () => new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
-  open: {
-    tasks: () => ({ file: "tasks.starling" }), // how each database is opened, stated once
-  },
+  open: { tasks: () => "tasks" }, // names each database
 });
 const db = client.open("tasks");
 
@@ -61,9 +60,8 @@ db.onChange(() => render()); // after a write here or in another tab, or a sync
 ```
 
 Bundlers (Vite, webpack, Parcel) find a worker by the form
-`new Worker(new URL(..., import.meta.url))`, so that line stays in your code. Nothing starts until
-you open a database. So you can create the client when its module loads, and import it wherever you
-use it.
+`new Worker(new URL(..., import.meta.url))`, so that line stays in your code. Create the client when
+its module loads, and import it wherever you use it.
 
 Bun doesn't find it, so bundle the worker yourself with `bundleWorkers`, and serve its files from one
 folder:
@@ -110,64 +108,33 @@ The page then starts it with `new Worker("/workers/db.worker.js", { type: "modul
 
 ## Opening a database
 
-The `open` option of `createClient` has an opener for each database. An opener is a function that
-returns the database's options. If the opener takes an argument, you name the database by the
-opener's name plus that argument everywhere:
+The `open` option has an opener for each database: a function that returns its name. Starling takes
+names of up to 64 lowercase letters, digits, `-` and `_`. If the opener takes an argument, you name
+the database by the opener's name plus that argument everywhere:
 
 ```ts
 open: {
-  tasks: () => ({ file: "tasks.starling", sync: { url: "/api/sync" } }),
-  project: (id: string) => ({ file: `project-${id}.starling`, sync: { url: `/api/projects/${id}/sync` } }),
+  home: () => "home",
+  project: (id: string) => `project-${id}`,
 }
 
-client.open("tasks");
+client.open("home");
 client.open("project", id);
 ```
 
-An opener takes at most one argument. To pass several values, put them in an object. The options
-are:
-
-| Option         |                                                                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `file`         | The file's name in this origin's OPFS, as you'd pass it to core's `open`, such as `tasks.starling`.                                         |
-| `sync.url`     | Each request of a sync is POSTed here. The server answers with `db.answerSync`'s reply.                                                     |
-| `sync.headers` | Sent with every sync request, for example `Authorization`. An object, because it crosses to the worker as a message.                        |
-| `sync.pollMs`  | Also syncs this many milliseconds after each sync ends, to hear of other devices' writes.                                                   |
-| `fieldKey`     | Encrypts the definition's `privateFields`: 32 bytes, in base64. Without it they're stored as they are, and the database can't sync.         |
-
-For databases that sync with Starling, `createStarlingClient` from [the client](../../README.md) makes this client and fills these in.
-
-- **`client.open`** returns the database at once. Its calls wait until it's open. If the file is
-  already open, you get the same handle. It closes once every `open` of it has closed.
-- **An opener is synchronous.** If a file name takes work to find, work it out before you create the
-  client, for example with a top-level `await`.
+- **An opener takes at most one argument.** To pass several values, put them in an object.
+- **No two databases may have the same name,** as they'd sync with the same one in Starling.
+- **Don't rename a key of `databases` or a database** once the app has users. What was made under
+  the old name stays there, and a device that's signed out can't sign in while it holds a database
+  whose key is gone.
+- **`client.open`** returns the database at once. Its calls wait until it's open. If it's already
+  open, you get the same handle. It closes once every `open` of it has closed, or when the user
+  signs in or out.
+- **While it's open and someone is signed in, it syncs:** when it opens, after each write here, and
+  every five seconds to hear of other devices' writes.
 - **`db.destroy()`** closes a database and deletes its file from this browser. To delete one
   that isn't open, open it and destroy it at once: `client.open("project", id).destroy()`. Opened
   and destroyed in one go, it never syncs.
-- **`client.file`** gives the name of the file that holds a database.
-
-### Sending sync requests from the page
-
-The worker sends each sync request with its own `fetch`. To send them from the page instead, pass
-`fetch` to `createClient`. Use this for a `fetch` that works only on the page. For example, Tauri's
-HTTP plugin sends requests from the app, and keeps the server's cookies:
-
-```ts
-import { fetch } from "@tauri-apps/plugin-http";
-
-const client = createClient(databases, {
-  worker: () => new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
-  fetch, // each request goes from the worker to the page, and the answer back
-  open: {
-    tasks: () => ({
-      file: "tasks.starling",
-      sync: { url: "https://starling.example.com/sync", pollMs: 5000 },
-    }),
-  },
-});
-```
-
-`fetch` sends to `sync.url` only. Set `sync.pollMs` so that other devices' changes arrive.
 
 A call rejects with the error its query or mutator threw in the worker. An error from the database
 keeps its `code`, such as `"exists"` or `"not-found"`. So does every error this library throws:
@@ -204,10 +171,12 @@ or a test runner's DOM:
 import { memoryWorker } from "@byearlybird/starling-client/worker/memory";
 
 const databases = { tasks: Tasks };
-const client = createClient(databases, {
+const { client } = createStarlingClient(databases, {
   worker: () => memoryWorker(databases),
-  open: { tasks: () => ({ file: "tasks.starling" }) },
+  open: { tasks: () => "tasks" },
 });
 const db = client.open("tasks");
 await db.mutate.add("Buy milk");
 ```
+
+Outside a browser, also pass `url`, and a `storage` with `localStorage`'s `getItem` and `setItem`.

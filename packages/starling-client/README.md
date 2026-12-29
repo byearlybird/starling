@@ -11,16 +11,20 @@ It signs users up and in, keeps them signed in, and syncs their [StarlingDB](htt
 ```ts
 import { createAccountKey, createStarlingClient } from "@byearlybird/starling-client";
 
-const starling = createStarlingClient(databases, {
-  worker,
+export const starling = createStarlingClient(databases, {
   // Left out, it's the page's own origin, for when a proxy serves both from one address.
   url: "https://starling.example.com",
-  // Only if the app works signed out: copies what was made then into the account.
-  join: async (local, joined) =>
-    joined.notes.mutate.addMissing(await local.notes.query.all()),
+  worker: () => new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
+  // Names each database, on the device and in Starling.
+  open: {
+    home: () => "home",
+    project: (id: string) => `project-${id}`,
+  },
 });
+const { client, account } = starling;
 
-export const { client, account } = starling;
+client.open("home");
+client.open("project", id);
 
 // Sign up
 const newAccount = await createAccountKey({ email, password });
@@ -31,26 +35,35 @@ await account.signUp(email, newAccount);
 await account.signIn({ email, password });
 ```
 
-In React, the hooks show the files of whoever is signed in, and render again when that changes:
+[The worker's README](src/worker/README.md) shows how to write `databases` and the worker, and what a database can do.
+
+In React, the hooks name a database the same way, and render again when its data or the user changes:
 
 ```tsx
 import { createStarlingHooks } from "@byearlybird/starling-client/react";
 
 const { useDatabase, useQuery, useSession } = createStarlingHooks(starling);
 
-function Notes() {
+function Project({ id }: { id: string }) {
   const session = useSession(); // signed-out, signed-in or ended
-  const notes = useDatabase("notes");
-  const { data } = useQuery("notes", "all");
+  const project = useDatabase(["project", id]);
+  const { data: tasks } = useQuery(["project", id], "tasks");
   // …
 }
 ```
 
-Without React, open a database for `account.session.target` with `client.open("notes", target)`, and hear of a new session with `account.subscribe`.
+[The React README](src/react/README.md) covers what the hooks give.
 
-[The worker's README](src/worker/README.md) shows how to write `databases` and `worker`. Each database is kept under its name in `databases`, on the device and in Starling; `files` names what differs. To test an app with its databases in memory, pass `worker: () => memoryWorker(databases)` from `@byearlybird/starling-client/worker/memory`. [The React README](src/react/README.md) covers what the hooks give.
+## Signing in and out
 
-For a signed-in user, `account.session.target` says whose files to open, and holds the key to their [private fields](#encrypt-fields). If Starling refuses the user's token, `account.session` turns to `ended`: their data stays on the device, and syncs again once they sign in. Signing out deletes the device's copy, so ask first if `account.hasUnsyncedChanges()`.
+`client.open` opens the data of whoever is signed in. The account looks after the files, so an app has nothing to copy or clean up:
+
+- **Signed out,** a database works, but only on this device.
+- **Signing in or up** moves what was made signed out into the account: each database into the account's database of the same name. A record that the account already has, or has deleted, stays as it is. So two devices' databases merge if they share a name, and stay apart if each is named with a new ID.
+- **Signing out** deletes the device's copy, so ask first if `account.hasUnsyncedChanges()`.
+- **If Starling refuses the user's token,** `account.session` turns to `ended`. Their data stays on the device, and syncs again once they sign in.
+
+Each of these but the last closes every open database. The hooks open them again; without React, do so when `account.subscribe` tells you of a new session.
 
 An action that Starling refuses rejects with an `ORPCError`, whose `code` is `UNREACHABLE` if Starling can't be reached. Signing in over someone else's data rejects with an `OtherAccountError`.
 
@@ -70,10 +83,6 @@ try {
 
 While `account.session.kind` is `signed-in`, `account.session.token` says who the user is. Send it with a request to your own backend, which passes it to Starling's `GET /api/auth/user` as `Authorization: Bearer <token>`. That answers with the `user`, or 401 if the token is no longer good. **Anyone who holds the token can sync as the user**, so send it nowhere else. Read it for each request, as it changes when they sign in again.
 
-## Open databases by ID
-
-`createStarlingClient` opens a fixed set of databases, which suits most apps. One that needs a database per document can use the lower-level `createAccount` with [the worker's `createClient`](src/worker/README.md). The app then has to sync, close and delete its databases itself, and **any it misses stay on the device after signing out**. [The folders test](https://github.com/byearlybird/starling/blob/main/apps/starling/src/api/sync-client.test.ts) is a full example.
-
 ## Encrypt fields
 
 **Starling can read every field you don't list.** Name a collection's private fields where you define its database:
@@ -91,7 +100,7 @@ export const databases = {
 A signed-in user's private fields are encrypted as they're written and decrypted as they're read, so queries and mutators need nothing more. Four things to know:
 
 - A query can't filter or sort by a private field. Do that with the records it returns.
-- What's written signed out is stored as it is, on the device only. It's encrypted when `join` copies it into an account.
+- What's written signed out is stored as it is, on the device only. It's encrypted when it moves into an account.
 - A value that was altered, or moved from another record or field, fails the whole query.
 - Making a field private, or no longer private, doesn't convert what's already stored, and **reading it then fails or gives ciphertext**. Decide before you have users, or copy the data into a new database.
 

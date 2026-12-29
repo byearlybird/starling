@@ -1,7 +1,7 @@
 import { memory, open } from "@byearlybird/starling-db";
 import { Db, memoryFile } from "@byearlybird/starling-db/node";
 import { expect, test } from "bun:test";
-import { createClient } from "./client";
+import { createWorkerClient } from "./client";
 import { defineDatabase } from "./database";
 import { memoryWorker } from "./memory";
 import type { OpenOptions } from "./protocol";
@@ -39,10 +39,9 @@ const fieldKey = keyOf(1);
 /** A page and its worker, with a way past them to what the files hold. */
 function createDevice(server = createServer()) {
   const adapter = memory();
-  const client = createClient(databases, {
+  const client = createWorkerClient(databases, {
     worker: () => memoryWorker(databases, adapter),
     fetch: server.fetch,
-    open: { diary: (options: OpenOptions) => options },
   });
   return {
     open: (options: Partial<OpenOptions> = {}) =>

@@ -3,10 +3,6 @@
 import type { SyncReply, SyncRequest } from "@byearlybird/starling-db";
 import { dbError } from "./error";
 
-/**
- * Sends each request of a sync. The global `fetch` is one. So is any function that takes these
- * arguments and gives a `Response`, such as the `fetch` of Tauri's HTTP plugin.
- */
 export type SyncFetch = (
   url: string,
   init: { method: "POST"; headers: Record<string, string>; body: string },
@@ -18,8 +14,7 @@ export type SyncFetch = (
  */
 export function httpExchange(
   url: string,
-  headers: Record<string, string> = {},
-  send: SyncFetch = (url, init) => fetch(url, init),
+  send: SyncFetch,
 ): (request: SyncRequest) => Promise<SyncReply> {
   return async (request) => {
     let response: Response;
@@ -27,7 +22,7 @@ export function httpExchange(
     try {
       response = await send(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...headers },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
       });
       text = await response.text();

@@ -1,29 +1,26 @@
 # @byearlybird/starling-client/react
 
-React hooks for [the worker's client](../worker/README.md). They give you a client's databases, what the
-databases hold, and how they sync.
+React hooks for [the client](../../README.md). They give you its databases, what they hold, how they
+sync, and who is signed in.
 
 ## Setup
 
-`createHooks` makes the hooks for a client. Every hook then knows each database's queries and
-mutators, and how each database is opened. See [its README](../worker/README.md) for the client, the
+`createStarlingHooks` makes the hooks for a client. Every hook then knows each database's queries and
+mutators, and how each database is named. See [the worker's README](../worker/README.md) for the
 database definitions and the worker file.
 
 ```ts
 // client.ts
-import { createHooks } from "@byearlybird/starling-client/react";
-import { createClient } from "@byearlybird/starling-client/worker";
+import { createStarlingClient } from "@byearlybird/starling-client";
+import { createStarlingHooks } from "@byearlybird/starling-client/react";
 import { databases } from "./db";
 
-export const client = createClient(databases, {
+export const starling = createStarlingClient(databases, {
+  url: "https://starling.example.com",
   worker: () => new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
-  device, // a name for this browser's copy, which your app makes once and stores
   open: {
-    tasks: () => ({ file: "tasks.starling", sync: { url: "/api/sync" } }),
-    project: (id: string) => ({
-      file: `project-${id}.starling`,
-      sync: { url: `/api/projects/${id}/sync` },
-    }),
+    tasks: () => "tasks",
+    project: (id: string) => `project-${id}`,
   },
 });
 
@@ -31,18 +28,16 @@ export const {
   useDatabase,
   useQueries,
   useQuery,
+  useSession,
   useSuspenseQueries,
   useSuspenseQuery,
   useSyncStatus,
-} = createHooks(client);
+} = createStarlingHooks(starling);
 ```
 
 You don't need a provider, because the hooks hold the client. Render the app as it is.
 
-With `createStarlingClient`, call `createStarlingHooks(starling)` on what it returns instead. Its
-`useQuery`, `useSuspenseQuery`, `useDatabase` and `useSyncStatus` name a database by its name alone,
-such as `useQuery("tasks", "all")`, and show the files of whoever is signed in. `useSession` gives
-the account's session. Everything below about results and loading holds for them too.
+The hooks show the data of whoever is signed in. When that changes, every query loads again.
 
 ## Hooks
 
@@ -80,6 +75,7 @@ useQuery(id ? ["project", id] : null, "tasks"); // null opens nothing
 | `useDatabase(database)`                              | The database, to call its mutators and `sync`.                                                      |
 | `useSyncStatus()`                                    | The worst status across every open database, for a single badge.                                    |
 | `useSyncStatus(database)`                            | That database's own status.                                                                         |
+| `useSession()`                                       | Who is signed in: `account.session`.                                                                |
 
 ### Read a query with `useQuery`
 
@@ -102,7 +98,7 @@ return <List tasks={data} />; // `data` is set, because `status` is "success"
 `status` is `"pending"`:
 
 - until the first load
-- after the database or the arguments change, until the new data loads
+- after the database, the arguments or the user change, until the new data loads
 - while `database` is `null`
 
 After a write, the last data stays until the new data arrives.
@@ -192,7 +188,7 @@ a mutator, `db.sync()`, or a query you call once in an event handler.
 ### When a database is open
 
 A database is open while a component that names it is mounted, and for a second after. Components
-that name the same file share one handle.
+that name the same database share one handle.
 
 A database syncs only while it's open. So keep a hook mounted for each database that should stay in
 step.
@@ -202,39 +198,27 @@ the same way the hooks do. To delete one, `client.open("project", id).destroy()`
 
 ## How a query loads
 
-- **A query loads again when what it names changes:** the database's file, the query, or its
-  arguments. Arguments are compared by value, so `{ done: true }` written inline doesn't load again
+- **A query loads again when what it names changes:** the database, the query, its arguments, or who
+  is signed in. Arguments are compared by value, so `{ done: true }` written inline doesn't load again
   on each render. They must be plain data.
 - **`useQuery` never shows another query's data.** After the database or the arguments change, its
   `status` is `"pending"` until the new data loads. Data that arrives late is dropped.
 - **Components share a query.** Components that ask for the same database, query and arguments
   share one load and one result.
 - **A result is kept for a second after its last component unmounts.** Its database stays open for
-  that second too. A component that mounts in that second shows the data at once, unless the file was destroyed. To change the
-  time, pass `keepMs`: `createHooks(client, { keepMs: 5000 })`.
+  that second too. A component that mounts in that second shows the data at once, unless the database was destroyed. To change the
+  time, pass `keepMs`: `createStarlingHooks(starling, { keepMs: 5000 })`.
 - **Loading again keeps what didn't change.** Parts of the data that equal the last data are the
   same objects as before. So a memoized row renders again only when its record changed.
 
 ## Notes
 
-- **Openers are called on each render,** so keep them quick and simple. Work out anything slow, such
-  as a key derived with WebCrypto, before you create the client. A top-level `await` works for this.
-- **Only the file name is compared** between renders. A database stays open as long as its opener
-  returns the same file.
+- **Openers are called on each render,** so keep them quick and simple.
 - **StrictMode** mounts every component twice in development. Closing waits a moment, so the second
   mount reuses what the first mount opened instead of opening it again.
-- **Nothing closes the client.** It starts its worker when the first database is opened, and lives as
-  long as the page.
+- **Nothing closes the client.** Its worker lives as long as the page.
 
 ## Testing
 
-`memoryWorker` from `@byearlybird/starling-client/worker/memory` takes a worker's place, on databases in memory. Make
-the client with it, and pass that to `createHooks`:
-
-```ts
-const client = createClient(databases, {
-  worker: () => memoryWorker(databases),
-  open: { tasks: () => ({ file: "tasks.starling" }) },
-});
-const { useDatabase, useQuery } = createHooks(client);
-```
+Pass the hooks a client [made for a test](../worker/README.md#testing-an-app), with its databases in
+memory.

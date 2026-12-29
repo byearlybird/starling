@@ -1,18 +1,10 @@
-import { memory } from "@byearlybird/starling-db";
+import { memory, type FileAdapter } from "@byearlybird/starling-db";
 import { createAccountKey } from "@starling/account-key";
 import {
-  createAccount,
   createStarlingClient,
-  LOCAL,
   OtherAccountError,
-  type DataHandle,
-  type DataTarget,
 } from "@byearlybird/starling-client";
-import {
-  createClient,
-  defineDatabase,
-  type Handle,
-} from "@byearlybird/starling-client/worker";
+import { defineDatabase } from "@byearlybird/starling-client/worker";
 import { memoryWorker } from "@byearlybird/starling-client/worker/memory";
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -43,29 +35,39 @@ afterAll(() => {
 
 const password = "a long enough password";
 
-const databases = {
-  notes: defineDatabase<{ notes: { isNote: boolean } }>()({
-    queries: {
-      ids: (tx) => tx.query("notes").map(({ id }) => id),
-    },
-    mutators: {
-      add: (tx, id: string) => tx.insert("notes", id, { isNote: true }),
-    },
-  }),
-};
+const Notes = defineDatabase<{ notes: { text: string } }>()({
+  privateFields: { notes: ["text"] },
+  queries: {
+    ids: (tx) => tx.query("notes").map(({ id }) => id),
+    text: (tx, id: string) => tx.get("notes", id)?.text,
+  },
+  mutators: {
+    add: (tx, id: string, text = "") => tx.insert("notes", id, { text }),
+    remove: (tx, id: string) => tx.delete("notes", id),
+  },
+});
+const databases = { notes: Notes, folder: Notes };
 
 function createStorage() {
   const stored = new Map<string, string>();
   return {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => void stored.set(key, value),
-    removeItem: (key: string) => void stored.delete(key),
   };
 }
 
 /** A browser that keeps its files and storage when its page loads again. */
 function createDevice() {
-  const adapter = memory();
+  const files = memory();
+  let beforeNewFile = async (_name: string): Promise<void> => {};
+  const adapter: FileAdapter = {
+    ...files,
+    async open(name, onWanted) {
+      const isNew = !(await files.list()).includes(name);
+      if (isNew) await beforeNewFile(name);
+      return files.open(name, onWanted);
+    },
+  };
   const storage = createStorage();
 
   function loadPage() {
@@ -73,23 +75,21 @@ function createDevice() {
       url: server.url.href,
       storage,
       worker: () => memoryWorker(databases, adapter),
-      // A test syncs when it means to.
-      files: { notes: { syncs: "on-demand" } },
-      join: async (local, joined) => {
-        await joined.notes.sync();
-        for (const id of await local.notes.query.ids()) {
-          await joined.notes.mutate.add(id);
-        }
-      },
+      open: { notes: () => "notes", folder: (id: string) => `folder-${id}` },
     });
-    const openNotes = (target: DataTarget) => client.open("notes", target);
     return {
       account,
-      notes: () => openNotes(account.session.target),
-      openNotes,
+      notes: () => client.open("notes"),
+      folder: (id: string) => client.open("folder", id),
     };
   }
-  return { loadPage };
+  return {
+    loadPage,
+    listFiles: files.list,
+    /** Keeps a file open, as a tab that's busy with it does. */
+    hold: (name: string) => files.open(name, () => {}),
+    beforeNewFile: (run: typeof beforeNewFile) => void (beforeNewFile = run),
+  };
 }
 
 type Page = ReturnType<ReturnType<typeof createDevice>["loadPage"]>;
@@ -98,65 +98,72 @@ async function signUp({ account }: Page, email: string) {
   await account.signUp(email, await createAccountKey({ email, password }));
 }
 
-test.concurrent("what a device made signed out joins the account, and reaches the user's other device", async () => {
-  const email = "join@example.com";
-  const first = createDevice().loadPage();
-  await first.notes().mutate.add("made-signed-out");
-  await signUp(first, email);
+function userIdOf({ account }: Page): string {
+  if (account.session.kind === "signed-out") throw new Error("Nobody is signed in");
+  return account.session.user.id;
+}
 
-  expect(first.account.session).toMatchObject({
+async function until(isDone: () => Promise<boolean>): Promise<void> {
+  while (!(await isDone())) await Bun.sleep(5);
+}
+
+async function readStored(userId: string, name: string): Promise<string> {
+  const file = Bun.file(`${usersDir}/${userId}/${name}.starling`);
+  return new TextDecoder("latin1").decode(await file.bytes());
+}
+
+test.concurrent("what a device made signed out moves into the account, and reaches the user's other device", async () => {
+  const email = "join@example.com";
+  const device = createDevice();
+  const earlier = device.loadPage();
+  await earlier.notes().mutate.add("in-notes", "met Grace");
+  await earlier.folder("a").mutate.add("in-folder", "met Grace");
+
+  // This page never opens the databases, so it finds them by their files.
+  const page = device.loadPage();
+  await signUp(page, email);
+  expect(page.account.session).toMatchObject({
     kind: "signed-in",
     user: { email },
   });
-  await first.notes().sync();
-  expect(await first.openNotes(LOCAL).query.ids()).toEqual([]);
+  expect(await page.folder("a").query.text("in-folder")).toBe("met Grace");
 
-  const second = createDevice().loadPage();
-  await second.account.signIn({ email, password });
-  await second.notes().sync();
-  expect(await second.notes().query.ids()).toEqual(["made-signed-out"]);
-  expect(second.account.session.target).toEqual(first.account.session.target);
+  const other = createDevice().loadPage();
+  await other.account.signIn({ email, password });
+  await Promise.all([other.notes().sync(), other.folder("a").sync()]);
+  expect(await other.notes().query.text("in-notes")).toBe("met Grace");
+  expect(await other.folder("a").query.text("in-folder")).toBe("met Grace");
 });
 
-test.concurrent("the server holds private fields only as ciphertext, which the user's other device reads", async () => {
-  const diary = {
-    diary: defineDatabase<{ pages: { day: string; text: string } }>()({
-      privateFields: { pages: ["text"] },
-      queries: { all: (tx) => tx.query("pages") },
-      mutators: {
-        add: (tx, day: string, text: string) =>
-          tx.insert("pages", day, { day, text }),
-      },
-    }),
-  };
-  const loadPage = () =>
-    createStarlingClient(diary, {
-      url: server.url.href,
-      storage: createStorage(),
-      worker: () => memoryWorker(diary),
-      files: { diary: { syncs: "on-demand" } },
-    });
-  const email = "private@example.com";
-  const first = loadPage();
-  await first.account.signUp(email, await createAccountKey({ email, password }));
-  const { target } = first.account.session;
-  if (target.kind !== "account") throw new Error("expected to be signed in");
-  const written = first.client.open("diary", target);
-  await written.mutate.add("2026-09-01", "met Grace");
-  await written.sync();
+test.concurrent("Starling holds private fields only as ciphertext, written signed out or in", async () => {
+  const page = createDevice().loadPage();
+  await page.notes().mutate.add("signed-out", "met Grace");
+  await signUp(page, "private@example.com");
+  await page.notes().mutate.add("signed-in", "met Ada");
+  await page.notes().sync();
 
-  const file = Bun.file(`${usersDir}/${target.userId}/diary.starling`);
-  const held = new TextDecoder("latin1").decode(await file.bytes());
-  expect(held).toContain("2026-09-01");
-  expect(held).not.toContain("Grace");
+  const stored = await readStored(userIdOf(page), "notes");
+  expect(stored).toContain("signed-out");
+  expect(stored).toContain("signed-in");
+  expect(stored).not.toMatch(/Grace|Ada/);
+});
 
-  const second = loadPage();
+test.concurrent("signing in leaves what the account has, or has deleted, as it is", async () => {
+  const email = "keep@example.com";
+  const first = createDevice().loadPage();
+  await signUp(first, email);
+  await first.notes().mutate.add("same", "from the account");
+  await first.notes().mutate.add("deleted");
+  await first.notes().mutate.remove("deleted");
+  await first.notes().sync();
+
+  const second = createDevice().loadPage();
+  await second.notes().mutate.add("same", "made signed out");
+  await second.notes().mutate.add("deleted");
+  await second.notes().mutate.add("new");
   await second.account.signIn({ email, password });
-  const read = second.client.open("diary", second.account.session.target);
-  await read.sync();
-  expect(await read.query.all()).toEqual([
-    { id: "2026-09-01", values: { day: "2026-09-01", text: "met Grace" } },
-  ]);
+  expect((await second.notes().query.ids()).sort()).toEqual(["new", "same"]);
+  expect(await second.notes().query.text("same")).toBe("from the account");
 });
 
 test.concurrent("a reload stays signed in, with no word from the server", async () => {
@@ -175,30 +182,98 @@ test.concurrent("signing out ends the token and deletes the device's copy, and l
   await signUp(page, email);
   const { session } = page.account;
   if (session.kind !== "signed-in") throw new Error("Expected to be signed in");
-  const { target, token } = session;
   const askWhose = () =>
     fetch(new URL("/api/auth/user", server.url), {
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${session.token}` },
     });
   expect((await askWhose()).status).toBe(200);
   await page.notes().mutate.add("synced");
-  expect(await page.account.hasUnsyncedChanges()).toBe(false);
+  await page.folder("a").mutate.add("synced");
+  const reloaded = device.loadPage();
+  expect(await reloaded.account.hasUnsyncedChanges()).toBe(false);
 
   await page.account.signOut();
   expect((await askWhose()).status).toBe(401);
-  expect(page.account.session).toEqual({
-    kind: "signed-out",
-    target: LOCAL,
-  });
-  expect(await page.openNotes(target).query.ids()).toEqual([]);
-  expect(device.loadPage().account.session).toEqual({
-    kind: "signed-out",
-    target: LOCAL,
-  });
+  expect(page.account.session).toEqual({ kind: "signed-out" });
+  expect(await device.listFiles()).toEqual([]);
+  expect(await page.notes().query.ids()).toEqual([]);
+  expect(device.loadPage().account.session).toEqual({ kind: "signed-out" });
 
   await page.account.signIn({ email, password });
-  await page.notes().sync();
-  expect(await page.notes().query.ids()).toEqual(["synced"]);
+  await page.folder("a").sync();
+  expect(await page.folder("a").query.ids()).toEqual(["synced"]);
+});
+
+test.concurrent("a file left by signing out, as another tab had it open, goes when the app next loads", async () => {
+  const device = createDevice();
+  const page = device.loadPage();
+  await signUp(page, "left@example.com");
+  await page.notes().mutate.add("note");
+  await page.notes().sync(); // Or it would wait for the file that's held below.
+  const [file] = await device.listFiles();
+  const otherTab = await device.hold(file!);
+
+  await page.account.signOut();
+  expect(await device.listFiles()).toEqual([file!]);
+
+  otherTab.close();
+  device.loadPage();
+  await until(async () => (await device.listFiles()).length === 0);
+});
+
+test.concurrent("a tab that loads during a sign-in leaves the files being filled", async () => {
+  const device = createDevice();
+  const page = device.loadPage();
+  await page.notes().mutate.add("note");
+  await page.folder("a").mutate.add("in-folder");
+  const paused = Promise.withResolvers<void>();
+  const resumed = Promise.withResolvers<void>();
+  device.beforeNewFile(async (name) => {
+    if (!name.includes("folder-a")) return;
+    paused.resolve();
+    await resumed.promise;
+  });
+
+  const signingUp = signUp(page, "second-tab@example.com");
+  await paused.promise;
+  // Time for `notes` to be filled and closed, as a file that's open isn't deleted anyway.
+  await Bun.sleep(200);
+  const files = await device.listFiles();
+  expect(files).toHaveLength(3);
+  device.loadPage();
+  await Bun.sleep(50); // Time for that page to look for old files.
+  expect(await device.listFiles()).toEqual(files);
+
+  resumed.resolve();
+  await signingUp;
+  expect(await page.notes().query.ids()).toEqual(["note"]);
+});
+
+test.concurrent("if what was made signed out can't be moved, the user stays signed out and keeps it", async () => {
+  const email = "refused@example.com";
+  await signUp(createDevice().loadPage(), email);
+  const device = createDevice();
+  const page = device.loadPage();
+  await page.notes().mutate.add("note");
+  await page.folder("a").mutate.add("in-folder");
+  const files = await device.listFiles();
+
+  let isFull = true;
+  device.beforeNewFile(async (name) => {
+    // `notes` is still moved, and has to go.
+    if (isFull && name.includes("folder-a")) throw new Error("the disk is full");
+  });
+  await expect(page.account.signIn({ email, password })).rejects.toThrow(
+    "the disk is full",
+  );
+  expect(page.account.session).toEqual({ kind: "signed-out" });
+  expect(await page.notes().query.ids()).toEqual(["note"]);
+  expect(await device.listFiles()).toEqual(files);
+
+  isFull = false;
+  await page.account.signIn({ email, password });
+  expect(await page.notes().query.ids()).toEqual(["note"]);
+  expect(await page.folder("a").query.ids()).toEqual(["in-folder"]);
 });
 
 test.concurrent("a login changed elsewhere ends the session, which keeps its data until they sign in again", async () => {
@@ -207,7 +282,6 @@ test.concurrent("a login changed elsewhere ends the session, which keeps its dat
   const device = createDevice();
   const page = device.loadPage();
   await signUp(page, email);
-  const { target } = page.account.session;
   const notes = page.notes();
 
   const elsewhere = createDevice().loadPage();
@@ -227,7 +301,7 @@ test.concurrent("a login changed elsewhere ends the session, which keeps its dat
   // The file that was open all along syncs again.
   await page.account.signIn(next);
   await notes.sync();
-  expect(page.account.session.target).toBe(target);
+  expect(page.account.session.kind).toBe("signed-in");
   await elsewhere.notes().sync();
   expect(await elsewhere.notes().query.ids()).toEqual(["unsynced"]);
 });
@@ -251,7 +325,6 @@ test.concurrent("deleting the account needs the password, and deletes the device
   const email = "delete@example.com";
   const page = createDevice().loadPage();
   await signUp(page, email);
-  const { target } = page.account.session;
   await page.notes().mutate.add("note");
 
   await expect(page.account.deleteAccount("the wrong password")).rejects.toThrow(
@@ -260,110 +333,11 @@ test.concurrent("deleting the account needs the password, and deletes the device
   expect(await page.notes().query.ids()).toEqual(["note"]);
 
   await page.account.deleteAccount(password);
-  expect(page.account.session).toEqual({
-    kind: "signed-out",
-    target: LOCAL,
-  });
-  expect(await page.openNotes(target).query.ids()).toEqual([]);
+  expect(page.account.session).toEqual({ kind: "signed-out" });
+  expect(await page.notes().query.ids()).toEqual([]);
   await expect(page.account.signIn({ email, password })).rejects.toThrow(
     "Wrong email or password",
   );
-});
-
-const folderDatabases = { list: databases.notes, folder: databases.notes };
-
-type NotesHandle = Handle<typeof databases.notes>;
-type Folders = DataHandle & {
-  list: NotesHandle;
-  folder: (id: string) => NotesHandle;
-};
-
-/** An app with a database for each folder, and one that lists them. */
-function loadFoldersPage() {
-  const { account, fetch, openOptions } = createAccount<Folders>({
-    url: server.url.href,
-    storage: createStorage(),
-    open: openFolders,
-    join: async (local, joined) => {
-      for (const id of await local.list.query.ids()) {
-        await joined.list.mutate.add(id);
-        for (const noteId of await local.folder(id).query.ids()) {
-          await joined.folder(id).mutate.add(noteId);
-        }
-      }
-    },
-  });
-  const client = createClient(folderDatabases, {
-    worker: () => memoryWorker(folderDatabases),
-    fetch,
-    open: {
-      list: (target: DataTarget) =>
-        openOptions(target, {
-          file: "list",
-          database: "list",
-          syncs: "on-demand",
-        }),
-      folder: ({ target, id }: { target: DataTarget; id: string }) =>
-        openOptions(target, {
-          file: `folder-${id}`,
-          database: id,
-          syncs: "on-demand",
-        }),
-    },
-  });
-
-  function openFolders(target: DataTarget): Folders {
-    const list = client.open("list", target);
-    const opened = new Map<string, NotesHandle>();
-    function folder(id: string): NotesHandle {
-      const db = opened.get(id) ?? client.open("folder", { target, id });
-      opened.set(id, db);
-      return db;
-    }
-    const openListed = async () => (await list.query.ids()).map(folder);
-    return {
-      list,
-      folder,
-      async sync() {
-        // First, as it may list folders made on other devices.
-        await list.sync();
-        await Promise.all((await openListed()).map((db) => db.sync()));
-      },
-      async close() {
-        await Promise.all([list, ...opened.values()].map((db) => db.close()));
-      },
-      async destroy() {
-        await Promise.all((await openListed()).map((db) => db.destroy()));
-        await list.destroy();
-      },
-    };
-  }
-  return { account, openFolders };
-}
-
-test.concurrent("an app's databases by ID join the account, sync and are deleted with it", async () => {
-  const login = { email: "folders@example.com", password };
-  const folderId = crypto.randomUUID();
-  const first = loadFoldersPage();
-  const local = first.openFolders(LOCAL);
-  await local.list.mutate.add(folderId);
-  await local.folder(folderId).mutate.add("made-signed-out");
-  await local.close();
-
-  await first.account.signUp(login.email, await createAccountKey(login));
-  expect(await first.account.hasUnsyncedChanges()).toBe(false);
-  expect(await first.openFolders(LOCAL).folder(folderId).query.ids()).toEqual([]);
-
-  const second = loadFoldersPage();
-  await second.account.signIn(login);
-  const { target } = second.account.session;
-  const joined = second.openFolders(target);
-  await joined.sync();
-  expect(await joined.list.query.ids()).toEqual([folderId]);
-  expect(await joined.folder(folderId).query.ids()).toEqual(["made-signed-out"]);
-
-  await second.account.signOut();
-  expect(await second.openFolders(target).folder(folderId).query.ids()).toEqual([]);
 });
 
 // Not concurrent, as it replaces `fetch` for every test.
@@ -376,8 +350,7 @@ test("offline, the session lasts until the user signs out", async () => {
     { preconnect: realFetch.preconnect },
   );
   try {
-    const { account, notes, openNotes } = device.loadPage();
-    const { target } = account.session;
+    const { account, notes } = device.loadPage();
     await notes().mutate.add("note");
     await expect(notes().sync()).rejects.toThrow();
     await expect(account.deleteAccount(password)).rejects.toMatchObject({
@@ -386,7 +359,7 @@ test("offline, the session lasts until the user signs out", async () => {
     expect(account.session.kind).toBe("signed-in");
 
     await account.signOut();
-    expect(await openNotes(target).query.ids()).toEqual([]);
+    expect(await device.listFiles()).toEqual([]);
     expect(device.loadPage().account.session.kind).toBe("signed-out");
   } finally {
     globalThis.fetch = realFetch;

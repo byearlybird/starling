@@ -1,11 +1,11 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import type { Tx } from "@byearlybird/starling-db";
 import { Db, memoryFile } from "@byearlybird/starling-db/node";
-import { createClient } from "./client";
+import { createWorkerClient } from "./client";
 import { defineDatabase } from "./database";
 import type { SyncFetch } from "./http";
 import { memoryWorker } from "./memory";
-import type { OpenOptions, Port } from "./protocol";
+import type { Port } from "./protocol";
 
 /** Lets the messages already posted between the two sides arrive. */
 function nextTask(): Promise<void> {
@@ -52,13 +52,14 @@ const Tasks = defineDatabase<Schema>()({
 
 const databases = { tasks: Tasks };
 
+const refuseToSync: SyncFetch = () => {
+  throw new Error("this test wasn't meant to sync");
+};
+
 /** A page and a worker. Each file is created in memory the first time it's opened. */
-function setup(fetch?: SyncFetch) {
-  // Each test says how its database is opened.
-  const starling = createClient(databases, {
+function setup(fetch = refuseToSync) {
+  const starling = createWorkerClient(databases, {
     worker: () => memoryWorker(databases),
-    device: "laptop",
-    open: { tasks: (options: OpenOptions) => options },
     fetch,
   });
   return { starling };
@@ -76,11 +77,6 @@ async function rejection(promise: Promise<unknown>): Promise<string> {
   }
   throw new Error("it resolved");
 }
-
-const realFetch = globalThis.fetch;
-afterEach(() => {
-  globalThis.fetch = realFetch;
-});
 
 test("actions write, and queries read, through the worker", async () => {
   const { starling } = setup();
@@ -146,13 +142,6 @@ test("every error that the library throws has a code, as core's do", async () =>
   expect(() => (starling.open as (name: string) => unknown)("nothing")).toThrow(
     expect.objectContaining({ code: "invalid" }),
   );
-  expect(() =>
-    createClient(databases, {
-      worker: () => null as never,
-      device: "",
-      open: {} as never,
-    }),
-  ).toThrow(expect.objectContaining({ code: "invalid" }));
   await db.close();
   expect(await code(db.query.all())).toBe("closed");
 });
@@ -175,11 +164,10 @@ test("destroy deletes a database's file, open or not, and its calls then reject"
 
 test("a database opened only to be destroyed never syncs", async () => {
   let requests = 0;
-  globalThis.fetch = (async () => {
+  const { starling } = setup(async () => {
     requests++;
     return new Response("no", { status: 500 });
-  }) as unknown as typeof fetch;
-  const { starling } = setup();
+  });
   await starling
     .open("tasks", { file: "left", sync: { url: "/api/sync" } })
     .destroy();
@@ -205,17 +193,10 @@ test("an error keeps its code across the worker", async () => {
 
 test("it syncs with the server after each action, and reports its status", async () => {
   const server = new Db<Schema>(memoryFile(), "server");
-  globalThis.fetch = (async (_url: string, init: RequestInit) => {
-    expect((init.headers as Record<string, string>).Authorization).toBe(
-      "Bearer key",
-    );
-    return answerFrom(server, init);
-  }) as typeof fetch;
-
-  const { starling } = setup();
+  const { starling } = setup(async (_url, init) => answerFrom(server, init));
   const db = starling.open("tasks", {
     file: "synced",
-    sync: { url: "/api/sync", headers: { Authorization: "Bearer key" } },
+    sync: { url: "/api/sync" },
   });
   expect(starling.status).toBe("syncing");
   const statuses: string[] = [];
@@ -233,16 +214,14 @@ test("onChange is called during a long sync, a few times a second, and for one t
   server.transaction((tx) => {
     for (let n = 0; n < 20_000; n++) add(tx, `t${n}`, "x".repeat(200));
   });
-  let left = Infinity;
-  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+  // The connection drops partway. The page still hears of the records that arrived.
+  let left = 6;
+  let answer: SyncFetch = async (_url, init) => {
     if (left === 0) throw new Error("offline");
     left--;
     return answerFrom(server, init);
-  }) as typeof fetch;
-
-  // The connection drops partway. The page still hears of the records that arrived.
-  const { starling } = setup();
-  left = 6;
+  };
+  const { starling } = setup((url, init) => answer(url, init));
   const cut = starling.open("tasks", {
     file: "cut",
     sync: { url: "/api/sync" },
@@ -257,15 +236,13 @@ test("onChange is called during a long sync, a few times a second, and for one t
   expect(heard).toBe(1);
 
   // While an answer takes its time, the page hears of what arrived before it.
-  left = Infinity;
-  const answer = globalThis.fetch;
   let resume = () => {};
   const held = new Promise<void>((resolve) => (resume = resolve));
   let requests = 0;
-  globalThis.fetch = (async (url: string, init: RequestInit) => {
+  answer = async (_url, init) => {
     if (++requests === 7) await held;
-    return answer(url, init);
-  }) as typeof fetch;
+    return answerFrom(server, init);
+  };
   const slow = starling.open("tasks", {
     file: "slow",
     sync: { url: "/api/sync" },
@@ -278,16 +255,11 @@ test("onChange is called during a long sync, a few times a second, and for one t
   expect(await slow.query.count()).toBe(20_000);
 });
 
-test.each([
-  ["the worker's own fetch", false],
-  ["a fetch given to the client", true],
-])("through %s, a refused sync keeps its status, and one with no answer is offline until a sync gets through", async (_, isGiven) => {
+test("a refused sync keeps its status, and one with no answer is offline until a sync gets through", async () => {
   const server = new Db<Schema>(memoryFile(), "server");
   let answer: (init: RequestInit) => Response = () =>
     new Response("sign in again", { status: 401 });
-  const fetch = async (_url: string, init: RequestInit) => answer(init);
-  if (!isGiven) globalThis.fetch = fetch as typeof globalThis.fetch;
-  const { starling } = setup(isGiven ? fetch : undefined);
+  const { starling } = setup(async (_url, init) => answer(init));
   const db = starling.open("tasks", {
     file: "fetches",
     sync: { url: "/api/sync" },
@@ -347,48 +319,9 @@ test("a sync that the server refuses is logged once, but not one that's offline 
   }
 });
 
-test("a fetch given to the client sends every request of a sync, from the page", async () => {
-  const server = new Db<Schema>(memoryFile(), "server");
-  globalThis.fetch = (async () => {
-    throw new Error("the worker's own fetch was used");
-  }) as unknown as typeof fetch;
-  const sent: { url: string; headers: Record<string, string> }[] = [];
-  const { starling } = setup(async (url, init) => {
-    sent.push({ url, headers: init.headers });
-    return answerFrom(server, init);
-  });
-  const db = starling.open("tasks", {
-    file: "page-fetch",
-    sync: {
-      url: "https://sync.example/api/sync",
-      headers: { "earlybird-app": "tasks" },
-    },
-  });
-  await db.mutate.add("a", "Sent");
-  await db.sync();
-  expect(server.get("tasks", "a")).toEqual({ title: "Sent", done: false });
-  expect(db.status).toBe("synced");
-  expect(sent[0]).toEqual({
-    url: "https://sync.example/api/sync",
-    headers: { "Content-Type": "application/json", "earlybird-app": "tasks" },
-  });
-});
-
 test("with pollMs, a write on the server arrives without a write here", async () => {
   const server = new Db<Schema>(memoryFile(), "server");
   const { starling } = setup(async (_url, init) => answerFrom(server, init));
-  expect(() =>
-    starling.open("tasks", {
-      file: "never-polls",
-      sync: { url: "/api/sync", pollMs: 0 },
-    }),
-  ).toThrow(
-    expect.objectContaining({
-      code: "invalid",
-      message: "sync.pollMs must be more than 0, not 0",
-    }),
-  );
-
   const db = starling.open("tasks", {
     file: "polled",
     sync: { url: "/api/sync", pollMs: 5 },
@@ -420,20 +353,20 @@ test("opening a file twice gives one handle, which closes when both have closed"
   expect(await again.query.count()).toBe(1);
 });
 
-test("closing the client closes every database", async () => {
+test("closeAll closes every database", async () => {
   const { starling } = setup();
   const one = starling.open("tasks", { file: "one" });
   const two = starling.open("tasks", { file: "two" });
-  await starling.close();
+  await starling.closeAll();
   expect(await rejection(one.query.count())).toBe("that database was closed");
   expect(await rejection(two.query.count())).toBe("that database was closed");
 });
 
 test("a worker that fails to load fails every call, rather than leave it waiting", async () => {
   const port: Port = { postMessage() {}, onmessage: null };
-  const starling = createClient(databases, {
+  const starling = createWorkerClient(databases, {
     worker: () => port,
-    open: { tasks: (options: OpenOptions) => options },
+    fetch: refuseToSync,
   });
   const db = starling.open("tasks", {
     file: "unloaded",
@@ -457,9 +390,9 @@ test("a worker that fails to load fails every call, rather than leave it waiting
 
 test("an error in a worker that has loaded leaves it working", async () => {
   const port = memoryWorker(databases);
-  const starling = createClient(databases, {
+  const starling = createWorkerClient(databases, {
     worker: () => port,
-    open: { tasks: (options: OpenOptions) => options },
+    fetch: refuseToSync,
   });
   const db = starling.open("tasks", { file: "loaded" });
   await db.query.count();
@@ -491,27 +424,8 @@ async function typesOnly() {
   starling.open("notes", { file: "notes" });
   // @ts-expect-error: the page never sees the transaction
   db.tx;
-  // @ts-expect-error: the opener takes options, not a promise of them
+  // @ts-expect-error: a database is opened with options, not a promise of them
   starling.open("tasks", Promise.resolve({ file: "later" }));
-  // @ts-expect-error: the opener takes an argument
-  starling.open("tasks");
-  createClient(databases, {
-    worker: () => null as never,
-    device: "laptop",
-    // @ts-expect-error: every database needs an opener
-    open: {},
-  });
-  // The device name may be left out.
-  createClient(databases, {
-    worker: () => null as never,
-    open: { tasks: () => ({ file: "x" }) },
-  });
-  createClient(databases, {
-    worker: () => null as never,
-    device: "laptop",
-    // @ts-expect-error: an opener takes one argument at most
-    open: { tasks: (file: string, url: string) => ({ file, sync: { url } }) },
-  });
   // @ts-expect-error: `add` takes strings
   await db.mutate.add("a", 1);
   return [toggled, all];

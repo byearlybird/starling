@@ -1,4 +1,3 @@
-import type { Controls, OpenOptions, SyncFetch } from "./worker";
 import {
   derivePasswordKeys,
   rewrapAccountKey,
@@ -8,58 +7,19 @@ import {
   type NewAccount,
 } from "@starling/account-key";
 import type { Session as ServerSession, User } from "@starling/contract/auth";
-import { API_PATH, syncPath } from "@starling/contract/paths";
 import { bearer, createApi } from "./api";
 import {
-  fileName,
-  LOCAL,
-  targetOf,
-  type AccountTarget,
-  type DataTarget,
-  type LocalTarget,
-} from "./data-target";
-import {
-  readSavedAccount,
-  SAVED_ACCOUNT_KEY,
+  readOrStartCopy,
+  SAVED_COPY_KEY,
+  startSignedOutCopy,
+  type AccountCopy,
   type AccountStorage,
-  type SavedAccount,
-} from "./saved-account";
+  type SavedCopy,
+} from "./saved-copy";
+import type { SyncFetch } from "./worker/http";
 
-export type AccountOptions = {
-  /** The public address of the app's own Starling, such as https://starling.example.com. */
-  url: string;
-  /** Keeps the user signed in. Defaults to `localStorage`. */
-  storage?: AccountStorage;
-};
-
-export type SyncedFile = {
-  /** Names the file on the device. An account's file adds its user's ID. */
-  file: string;
-  /** Names the database in Starling: up to 64 lowercase letters, digits, `-` and `_`. */
-  database: string;
-  /**
-   * A file syncs when it opens and after each write here. To hear of other devices' writes it
-   * polls, or with "on-demand" waits for the app to call `sync()`.
-   */
-  syncs?: "polling" | "on-demand";
-};
-
-/** A StarlingDB handle, or an app's own over several. */
-export type DataHandle = Pick<Controls, "sync" | "close" | "destroy">;
-
-export type AppData<Db extends DataHandle> = {
-  open: (target: DataTarget) => Db;
-  /**
-   * For an app that works with nobody signed in. Signing in calls this to copy what `local` holds
-   * into the account, then deletes `local`. It may run again after a failure, so it has to leave
-   * what `account` already holds as it is. On a new device that's nothing until `account.sync()`.
-   */
-  join?: (local: Db, account: Db) => Promise<void>;
-};
-
-/** Who is signed in, and as `target`, which files to show. */
 export type Session =
-  | { readonly kind: "signed-out"; readonly target: LocalTarget }
+  | { readonly kind: "signed-out" }
   /** Works offline too, so Starling may not have confirmed it since the page loaded. */
   | {
       readonly kind: "signed-in";
@@ -69,17 +29,12 @@ export type Session =
        * request, as it changes. Anyone who holds it can sync as the user, so send it nowhere else.
        */
       readonly token: string;
-      readonly target: AccountTarget;
     }
   /**
    * Starling refused the user's token: it expired, or their login changed elsewhere. The data stays
    * and can be edited, but doesn't sync until they sign in again.
    */
-  | {
-      readonly kind: "ended";
-      readonly user: User;
-      readonly target: AccountTarget;
-    };
+  | { readonly kind: "ended"; readonly user: User };
 
 export type LoginChange = {
   currentPassword: string;
@@ -93,21 +48,29 @@ export type LoginChange = {
  * `UNREACHABLE` if it can't be reached. `describeError` gives the message to show.
  */
 export type Account = {
-  /** The same object until it changes, and its `target` the same until the user changes. */
+  /** The same object until it changes. */
   readonly session: Session;
   /** Tells of a new `session`. Returns a function that stops the listener. */
   subscribe: (listener: () => void) => () => void;
-  /** Pass what `createAccountKey` made, once the user has saved its recovery code. */
+  /**
+   * Pass what `createAccountKey` made, once the user has saved its recovery code. Moves what the
+   * device made signed out into the account, as `signIn` does.
+   */
   signUp: (email: string, account: NewAccount) => Promise<void>;
-  /** Rejects with an `OtherAccountError` if the device still holds someone else's data. */
+  /**
+   * Moves what the device made signed out into the account, where a record that the account already
+   * has, or has deleted, stays as it is. Rejects with an `OtherAccountError` if the device still
+   * holds someone else's data.
+   */
   signIn: (login: Login) => Promise<void>;
   /** Signs the user out on their other devices. */
   changeLogin: (change: LoginChange) => Promise<void>;
   /** Whether signing out would lose changes. True whenever Starling can't be reached to ask. */
   hasUnsyncedChanges: () => Promise<boolean>;
   /**
-   * Deletes this device's copy of the data, synced or not. Works offline too, but then the token this
-   * device had stays good until it expires.
+   * Deletes this device's copy of the data, synced or not. A file that another tab still has open
+   * goes once that tab lets go of it, or when the app next loads. Works offline too, but then the
+   * token this device had stays good until it expires.
    */
   signOut: () => Promise<void>;
   /** Deletes the account and its synced data, and this device's copy. */
@@ -123,94 +86,108 @@ export class OtherAccountError extends Error {
   }
 }
 
-const POLL_MS = 5000;
+export type DeviceDatabases = {
+  closeAll: () => Promise<void>;
+  /** Adds what `from` holds to `to`, and to its account in Starling. */
+  merge: (from: SavedCopy, to: AccountCopy) => Promise<void>;
+  /** Rejects if any of the copy's databases can't be brought in step with Starling. */
+  sync: (copy: SavedCopy) => Promise<void>;
+  /** Deletes the files of every copy but the saved one, except those that are open. Never rejects. */
+  removeOldFiles: () => Promise<void>;
+};
 
-/**
- * Starling's half of `createStarlingClient`, for an app that opens databases by ID, such as one per
- * document. Only the app knows which there are, so its `open` gives a handle over all of them.
- * The worker's `createClient` takes `fetch` and `openOptions`. `open` is only called by the account's
- * actions, so it may use a client made after this returns. Call it once per page.
- */
-export function createAccount<Db extends DataHandle>({
+/** `databases` is only called by what this returns, so it may use a client made afterwards. */
+export function createAccount({
   url,
-  storage = localStorage,
-  open,
-  join,
-}: AccountOptions & AppData<Db>): {
+  storage,
+  databases,
+}: {
+  url: string;
+  storage: AccountStorage;
+  databases: DeviceDatabases;
+}): {
   account: Account;
-  /** For `createClient`'s `fetch`. It sends the token of the moment, so a file stays open when the token changes. */
+  /** Another tab may have saved another since, which this one hears of a moment later. */
+  readShownCopy: () => SavedCopy;
+  /** Sends the token of the moment, so a database stays open when the token changes. */
   fetch: SyncFetch;
-  /** For `createClient`'s `open`. */
-  openOptions: (target: DataTarget, file: SyncedFile) => OpenOptions;
 } {
   const api = createApi(url);
-  const readSaved = () => readSavedAccount(storage);
-
-  let saved = readSaved();
-  /** Lets an account's files sync while `join` runs, before the account is saved. */
+  let shown = readOrStartCopy(storage);
+  let session = sessionOf(shown);
+  /** Lets a new copy sync while it's filled, before it's saved. */
   let joiningToken: string | null = null;
-  let session = sessionOf(saved, LOCAL);
   const listeners = new Set<() => void>();
 
-  function show(next: SavedAccount | null): void {
-    saved = next;
-    session = sessionOf(next, session.target);
+  /** Resolves once the files of a copy that this replaces are deleted. */
+  async function show(next: SavedCopy): Promise<void> {
+    const isSameCopy = next.copyId === shown.copyId;
+    // Before anyone hears of the new copy, so that all that's open belongs to the old one.
+    const closed = isSameCopy ? null : databases.closeAll();
+    shown = next;
+    session = sessionOf(next);
     for (const listener of [...listeners]) listener();
+    if (closed === null) return;
+    await closed;
+    await databases.removeOldFiles();
   }
 
-  function save(next: SavedAccount): void {
-    storage.setItem(SAVED_ACCOUNT_KEY, JSON.stringify(next));
-    show(next);
+  function write(copy: SavedCopy): void {
+    storage.setItem(SAVED_COPY_KEY, JSON.stringify(copy));
+  }
+
+  function save(next: SavedCopy): Promise<void> {
+    write(next);
+    return show(next);
   }
 
   function endSession(refusedToken: string): void {
-    if (saved?.token !== refusedToken) return;
+    if (shown.account?.token !== refusedToken) return;
     // Another tab may have signed in again, or out, since.
-    const latest = readSaved();
-    if (latest?.token === refusedToken) save({ ...latest, token: null });
-    else show(latest);
+    const latest = readOrStartCopy(storage);
+    if (latest.account?.token !== refusedToken) void show(latest);
+    else void save({ ...latest, account: { ...latest.account, token: null } });
   }
 
   // Browsers send this only to the other tabs. The key is null when everything was cleared.
   globalThis.window?.addEventListener("storage", ({ key }) => {
-    if (key === SAVED_ACCOUNT_KEY || key === null) show(readSaved());
+    if (key === SAVED_COPY_KEY || key === null)
+      void show(readOrStartCopy(storage));
   });
 
   async function startSession(
     { user, token }: ServerSession,
     accountKey: AccountKey,
   ): Promise<void> {
-    const held = readSaved();
-    if (held && held.user.id !== user.id) {
+    const held = readOrStartCopy(storage);
+    const account = { user, token, accountKey: accountKey.toBase64() };
+    if (held.account?.user.id === user.id) return save({ ...held, account });
+    if (held.account) {
       await tryRevokeToken(token);
-      throw new OtherAccountError(held.user);
+      throw new OtherAccountError(held.account.user);
     }
-    const next = { user, token, accountKey: accountKey.toBase64() };
-    if (held || !join) return save(next);
 
-    const local = open(LOCAL);
+    const joined = { copyId: crypto.randomUUID(), account, joiningCopyId: null };
+    // Before it has any files, or another tab would delete them as an old copy's.
+    write({ ...held, joiningCopyId: joined.copyId });
     joiningToken = token;
-    const joined = open(targetOf(next));
     try {
-      await join(local, joined);
+      await databases.merge(held, joined);
+      const latest = readOrStartCopy(storage);
+      const isInterrupted =
+        latest.copyId !== held.copyId || latest.joiningCopyId !== joined.copyId;
+      if (isInterrupted) throw new Error("Another tab signed in meanwhile");
+    } catch (error) {
+      await tryRevokeToken(token);
+      const latest = readOrStartCopy(storage);
+      if (latest.joiningCopyId === joined.copyId)
+        write({ ...latest, joiningCopyId: null });
+      await databases.removeOldFiles();
+      throw error;
     } finally {
       joiningToken = null;
-      await Promise.all([local.close(), joined.close()]);
     }
-    // Before deleting the local files, so the app has let go of them.
-    save(next);
-    await open(LOCAL).destroy();
-  }
-
-  async function removeData(): Promise<void> {
-    // Left over if the page closed while signing in.
-    if (join) await open(LOCAL).destroy();
-    const { target } = session;
-    // Before deleting the files, so the app has let go of them. The account stays in storage
-    // until they're gone, so if that fails the user can sign out again after a reload.
-    show(null);
-    await open(target).destroy();
-    storage.removeItem(SAVED_ACCOUNT_KEY);
+    await save(joined);
   }
 
   /** If Starling can't be reached, the token expires by itself. */
@@ -220,14 +197,16 @@ export function createAccount<Db extends DataHandle>({
       .catch(console.warn);
   }
 
-  function readUser(): User {
-    if (!saved) throw new Error("Nobody is signed in");
-    return saved.user;
+  function readAccount() {
+    if (!shown.account) throw new Error("Nobody is signed in");
+    return shown.account;
   }
 
   return {
+    readShownCopy: () => shown,
+
     async fetch(requestUrl, init) {
-      const token = joiningToken ?? saved?.token;
+      const token = joiningToken ?? shown.account?.token;
       if (!token) throw new Error("Nobody is signed in to sync");
       const response = await fetch(requestUrl, {
         ...init,
@@ -235,19 +214,6 @@ export function createAccount<Db extends DataHandle>({
       });
       if (response.status === 401) endSession(token);
       return response;
-    },
-
-    openOptions(target, { file, database, syncs = "polling" }) {
-      const path = fileName(file, target);
-      if (target.kind === "local") return { file: path };
-      return {
-        file: path,
-        fieldKey: target.accountKey,
-        sync: {
-          url: new URL(API_PATH + syncPath(database), url).href,
-          pollMs: syncs === "polling" ? POLL_MS : undefined,
-        },
-      };
     },
 
     account: {
@@ -261,8 +227,8 @@ export function createAccount<Db extends DataHandle>({
 
       async signUp(email, { keys, accountKey }) {
         // Checked first, or the account would be made and then not signed in to.
-        const held = readSaved();
-        if (held) throw new OtherAccountError(held.user);
+        const held = readOrStartCopy(storage);
+        if (held.account) throw new OtherAccountError(held.account.user);
         await startSession(
           await api.auth.signUp({ email, ...keys }),
           accountKey,
@@ -279,7 +245,7 @@ export function createAccount<Db extends DataHandle>({
       },
 
       async changeLogin({ currentPassword, email, password }) {
-        const user = readUser();
+        const { user } = readAccount();
         const { authKey, wrappingKey } = await derivePasswordKeys({
           email: user.email,
           password: currentPassword,
@@ -304,44 +270,34 @@ export function createAccount<Db extends DataHandle>({
       },
 
       async hasUnsyncedChanges() {
-        if (session.kind === "signed-out") return false;
-        const db = open(session.target);
+        if (!shown.account) return false;
         try {
           // StarlingDB keeps no list of what it has yet to send, so being in step is the only proof.
-          await db.sync();
+          await databases.sync(shown);
           return false;
         } catch {
           return true;
-        } finally {
-          await db.close();
         }
       },
 
       async signOut() {
-        readUser();
-        if (saved?.token) await tryRevokeToken(saved.token);
-        await removeData();
+        const { token } = readAccount();
+        if (token) await tryRevokeToken(token);
+        await save(startSignedOutCopy());
       },
 
       async deleteAccount(password) {
-        const { email } = readUser();
+        const { email } = readAccount().user;
         const { authKey } = await derivePasswordKeys({ email, password });
         await api.auth.deleteAccount({ email, authKey });
-        await removeData();
+        await save(startSignedOutCopy());
       },
     },
   };
 }
 
-/** Keeps the current target if it's still right, so that the app doesn't open its files again. */
-function sessionOf(saved: SavedAccount | null, current: DataTarget): Session {
-  if (!saved) return { kind: "signed-out", target: LOCAL };
-  const { user, token, accountKey } = saved;
-  const isSameData =
-    current.kind === "account" &&
-    current.userId === user.id &&
-    current.accountKey === accountKey;
-  const target = isSameData ? current : targetOf(saved);
-  if (!token) return { kind: "ended", user, target };
-  return { kind: "signed-in", user, token, target };
+function sessionOf({ account }: SavedCopy): Session {
+  if (!account) return { kind: "signed-out" };
+  const { user, token } = account;
+  return token ? { kind: "signed-in", user, token } : { kind: "ended", user };
 }

@@ -139,7 +139,7 @@ await sync(db, async (request) => {
 });
 ```
 
-With `@byearlybird/starling-client/worker`, pass the same address and header as `sync.url` and `sync.headers`, and set `sync.pollMs`, to hear of other devices' changes. Keep the app and Starling on versions of StarlingDB that speak the same sync protocol.
+Keep the app and Starling on versions of StarlingDB that speak the same sync protocol.
 
 Deleting a user deletes their databases here, but not the copies on their devices.
 

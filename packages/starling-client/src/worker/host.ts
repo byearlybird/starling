@@ -3,6 +3,7 @@ import type { FileAdapter, SharedDb } from "@byearlybird/starling-db";
 import type { DatabaseDefinition } from "./database";
 import { dbError } from "./error";
 import { httpExchange, type SyncFetch } from "./http";
+import { mergeFile } from "./merge";
 import { withPrivateFields } from "./private-fields";
 import type {
   OpenOptions,
@@ -11,6 +12,12 @@ import type {
   ToPage,
   ToWorker,
 } from "./protocol";
+
+/** A message that the page waits for an answer to. */
+type Request = Exclude<
+  ToWorker,
+  { type: "open" | "fetched" | "fetch-failed" }
+>;
 
 function noting<T extends object>(tx: T, wrote: () => void): T {
   return new Proxy(tx, {
@@ -61,6 +68,23 @@ export function host(
       post({ type: "fetch", id, url, init });
     });
 
+  async function answer(message: Request): Promise<unknown> {
+    if (message.type === "list-files") return adapter.list();
+    if (message.type === "remove-files") {
+      await Promise.all(message.files.map((file) => adapter.remove(file)));
+      return;
+    }
+    if (message.type === "merge") {
+      const definition = databases[message.database];
+      return mergeFile(message, definition, adapter, fetchOnPage);
+    }
+    const database = opened.get(message.handle);
+    if (!database) throw dbError("closed", "that database was closed");
+    const result = await database.handle(message);
+    if (message.type === "close") opened.delete(message.handle);
+    return result;
+  }
+
   port.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
     if (data.type === "fetched" || data.type === "fetch-failed") {
       const call = fetching.get(data.id);
@@ -77,18 +101,14 @@ export function host(
       return;
     }
     if (data.type === "open") {
-      const send = data.fetchOnPage ? fetchOnPage : undefined;
       opened.set(
         data.handle,
-        new Opened(data, databases[data.database], adapter, post, send),
+        new Opened(data, databases[data.database], adapter, post, fetchOnPage),
       );
       return;
     }
     try {
-      const database = opened.get(data.handle);
-      if (!database) throw dbError("closed", "that database was closed");
-      post({ type: "result", id: data.id, value: await database.handle(data) });
-      if (data.type === "close") opened.delete(data.handle);
+      post({ type: "result", id: data.id, value: await answer(data) });
     } catch (error) {
       // An error is rebuilt on the page. Its `code` (a database's) and `status` (a sync's) go
       // with it, so the page can tell errors apart the way the worker could.
@@ -122,15 +142,14 @@ class Opened {
     private readonly options: OpenOptions & {
       handle: number;
       database: string;
-      device?: string;
     },
     /** The definition whose queries and mutators the page calls. `undefined` if none has the name. */
     private readonly kind: DatabaseDefinition | undefined,
     private readonly adapter: FileAdapter,
     private readonly post: (message: ToPage) => void,
-    private readonly send: SyncFetch | undefined,
+    private readonly send: SyncFetch,
   ) {
-    const { file, device } = options;
+    const { file } = options;
     this.db = (async () => {
       if (!kind)
         throw dbError(
@@ -142,7 +161,7 @@ class Opened {
           "invalid",
           `"${options.database}" has private fields, so it needs a fieldKey to sync`,
         );
-      return open(file, { device, adapter });
+      return open(file, { adapter });
     })();
     this.db.catch(() => {}); // Not lost: the first call on it reports why it didn't open.
     this.tabs = new BroadcastChannel(`@byearlybird/starling-client:${file}`);
@@ -151,7 +170,7 @@ class Opened {
   }
 
   async handle(
-    message: Exclude<ToWorker, { type: "open" | "fetched" | "fetch-failed" }>,
+    message: Extract<Request, { type: "call" | "sync" | "close" }>,
   ): Promise<unknown> {
     if (message.type === "sync") return this.sync();
     if (message.type === "close") return this.close(message.destroy);
@@ -251,7 +270,7 @@ class Opened {
    * is saved even if the sync then fails, so the page hears of that too.
    */
   private async syncOnce() {
-    const { url, headers } = this.options.sync!;
+    const { url } = this.options.sync!;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tell = () => {
       clearTimeout(timer);
@@ -259,7 +278,7 @@ class Opened {
       this.changed(true);
     };
     try {
-      await sync(await this.db, httpExchange(url, headers, this.send), {
+      await sync(await this.db, httpExchange(url, this.send), {
         onChange: () => (timer ??= setTimeout(tell, TELL_EVERY_MS)),
       });
     } finally {

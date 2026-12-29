@@ -8,7 +8,7 @@ const starling = createStarlingClient(databases, {
   // Served by `index.ts`.
   worker: () => new Worker("/workers/database.worker.js", { type: "module" }),
   // `todos` and `todos-v2` are taken: they hold titles that this client can't decrypt.
-  files: { todos: { file: "todos-v3", database: "todos-v3" } },
+  open: { todos: () => "todos-v3" },
 });
 
 export const { account } = starling;
