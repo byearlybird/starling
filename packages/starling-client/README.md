@@ -110,4 +110,4 @@ A signed-in user's private fields are encrypted as they're written and decrypted
 
 ## Publish it
 
-Raise the version in `package.json`, and push a tag such as `client-v0.10.0`. `bun run --filter @byearlybird/starling-client build` makes the package in `dist/`.
+Raise the version in `package.json`. Merging that to `main` publishes it, then creates its tag and GitHub release. `bun run --filter @byearlybird/starling-client build` makes the package in `dist/`.

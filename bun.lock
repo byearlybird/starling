@@ -34,7 +34,7 @@
     },
     "apps/starling": {
       "name": "@starling/starling",
-      "version": "0.1.0",
+      "version": "0.6.0",
       "dependencies": {
         "@byearlybird/router": "^0.5.0",
         "@byearlybird/starling-db": "^0.6.0",

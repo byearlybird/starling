@@ -4,11 +4,17 @@ name: Publish client
 
 on:
   push:
-    tags: ["client-v*"]
+    branches: [main]
+    paths: [packages/starling-client/package.json]
 
 permissions:
-  contents: read
+  contents: write # to create the tag and release
   id-token: write
+
+# Queue rather than cancel, so a release never stops halfway.
+concurrency:
+  group: publish-client
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -21,10 +27,18 @@ jobs:
           registry-url: https://registry.npmjs.org
       # Installs the version that package.json's `packageManager` names.
       - uses: oven-sh/setup-bun@v2
-      - name: Check that the tag is the package's version
-        run: test "$GITHUB_REF_NAME" = "client-v$(jq -r .version packages/starling-client/package.json)"
       - run: bun install --frozen-lockfile
       - run: bun check
       - run: bun test --parallel
       - run: bun run --filter @byearlybird/starling-client build
-      - run: npm publish ./packages/starling-client/dist --access public
+      - name: Publish
+        run: |
+          version=$(jq -r .version packages/starling-client/package.json)
+          # Skips what's already there, so a run that failed partway can be rerun.
+          npm view "@byearlybird/starling-client@$version" version ||
+            npm publish ./packages/starling-client/dist --access public
+          # Starling's own releases are the repository's latest.
+          gh release view "client-v$version" ||
+            gh release create "client-v$version" --target "$GITHUB_SHA" --generate-notes --latest=false
+        env:
+          GH_TOKEN: ${{ github.token }}
