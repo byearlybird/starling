@@ -7,7 +7,7 @@ import type { TrustProxy } from "./api/rate-limit";
 import { openDatabase } from "./api/user-store";
 
 export type StarlingServerOptions = {
-  /** Signs in to the dashboard. Use at least 12 characters. Changing it signs the admin out everywhere. */
+  /** Signs in to the dashboard. At least 12 characters. Changing it signs the admin out everywhere. */
   adminPassword: string;
   trustProxy: TrustProxy;
   allowedOrigins: AllowedOrigins;
@@ -18,6 +18,8 @@ export type StarlingServerOptions = {
   /** Shown in the dashboard and as the title of its pages, in place of "Starling". */
   dashboardName: string;
 };
+
+const MIN_ADMIN_PASSWORD_LENGTH = 12;
 
 export type StarlingServer = {
   /** For `Bun.serve`: the API under `/api`, and the dashboard under `/admin`. */
@@ -43,6 +45,11 @@ export function createStarlingServer({
   dataDir,
   ...options
 }: StarlingServerOptions): StarlingServer {
+  if (options.adminPassword.length < MIN_ADMIN_PASSWORD_LENGTH) {
+    throw new Error(
+      `adminPassword must have at least ${MIN_ADMIN_PASSWORD_LENGTH} characters`,
+    );
+  }
   mkdirSync(dataDir, { recursive: true });
   return {
     routes: {
