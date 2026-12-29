@@ -160,8 +160,7 @@ function DeleteAccountDialog() {
       <DialogPopup>
         <DialogTitle>Delete your account?</DialogTitle>
         <DialogDescription>
-          This deletes your synced data in every app that shares this account,
-          not only your todos. It can’t be undone.
+          This deletes your account and all your todos. It can’t be undone.
         </DialogDescription>
         <DeleteAccountForm />
       </DialogPopup>

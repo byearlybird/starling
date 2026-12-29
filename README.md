@@ -1,6 +1,8 @@
 # Starling
 
-A backend-as-a-service in a box. So far: user accounts and tokens for your apps, a synced copy of each user's [StarlingDB](https://starlingdb.dev) databases, a key for each user to encrypt them with, and a dashboard to manage them.
+A backend-as-a-service in a box. So far: user accounts and tokens for your app, a synced copy of each user's [StarlingDB](https://starlingdb.dev) databases, a key for each user to encrypt them with, and a dashboard to manage them.
+
+**Each app has a Starling of its own.** An account's one key encrypts all of its data, so a second app on the same Starling could read the first one's.
 
 ```bash
 bun install
@@ -65,7 +67,7 @@ Send and receive JSON, with a `Content-Type: application/json` header on any bod
 | `GET /api/auth/user` | | `{ user }` |
 | `POST /api/auth/sign-out` | | nothing; revokes the token |
 | `POST /api/auth/change-credentials` | `{ current: { email, authKey }, next: { email, authKey, wrappedKey } }` | `{ user, wrappedKey, token, expiresAtMs }`; revokes every other token |
-| `POST /api/auth/delete-account` | `{ email, authKey }` | nothing; deletes the user and their synced data, in every app |
+| `POST /api/auth/delete-account` | `{ email, authKey }` | nothing; deletes the user and their synced data |
 
 Sign-up allows 20 requests an hour per IP address, and sign-in 20 a minute, which changing credentials and deleting an account count towards. Past that they return 429 with a `Retry-After` header in seconds.
 
@@ -88,8 +90,7 @@ const { authKey, wrappingKey } = await derivePasswordKeys({ email, password });
 const { wrappedKey } = await api.auth.signIn({ email, authKey });
 const accountKey = await unwrapAccountKey(wrappedKey, wrappingKey);
 
-// Either way, 32 bytes for your app's own use
-const fieldKey = await deriveFieldKey(accountKey, "my-app");
+// Either way, accountKey is 32 bytes to encrypt the user's data with
 ```
 
 Your app chooses which fields to encrypt, and they are encrypted before StarlingDB stores them. **Starling, and the admin in its dashboard, can read every field you don't.** Record IDs, field names, and when things sync are always visible.
@@ -103,8 +104,9 @@ The email is part of how a user's keys are made, so a new email needs new keys a
 ```ts
 const current = await derivePasswordKeys({ email, password });
 const { wrappedKey } = await api.auth.signIn({ email, authKey: current.authKey });
+const accountKey = await unwrapAccountKey(wrappedKey, current.wrappingKey);
 const login = { email: newEmail, password: newPassword }; // or the same as before
-const keys = await rewrapAccountKey({ wrappedKey, wrappingKey: current.wrappingKey, login });
+const keys = await rewrapAccountKey(accountKey, login);
 const { token } = await api.auth.changeCredentials({
   current: { email, authKey: current.authKey },
   next: { email: login.email, ...keys },
@@ -117,7 +119,7 @@ The user keeps their ID, data and recovery code. Their other devices are signed 
 
 In the dashboard, **Reset password** makes a link to send to the user. It works once, within an hour. On the page it opens, they set a new password with their recovery code and keep their data. The same code works next time.
 
-Without the code, they can only start over: that deletes their synced data, in every app, and gives them a new user ID. **Nobody can recover data for a user who has lost both their password and their recovery code.**
+Without the code, they can only start over: that deletes their synced data and gives them a new user ID. **Nobody can recover data for a user who has lost both their password and their recovery code.**
 
 ## Sync API
 

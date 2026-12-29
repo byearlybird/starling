@@ -7,7 +7,7 @@ export type AccountTarget = {
   readonly kind: "account";
   readonly userId: string;
   /** Encrypts the private fields of the account's databases. In base64. */
-  readonly fieldKey: string;
+  readonly accountKey: string;
 };
 
 /** Whose files the app shows. Each account has its own, so accounts that share a browser don't share data. */
@@ -15,8 +15,8 @@ export type DataTarget = LocalTarget | AccountTarget;
 
 export const LOCAL: LocalTarget = { kind: "local" };
 
-export function targetOf({ user, fieldKey }: SavedAccount): AccountTarget {
-  return { kind: "account", userId: user.id, fieldKey };
+export function targetOf({ user, accountKey }: SavedAccount): AccountTarget {
+  return { kind: "account", userId: user.id, accountKey };
 }
 
 export function fileName(name: string, target: DataTarget): string {

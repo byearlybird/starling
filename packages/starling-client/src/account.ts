@@ -1,9 +1,9 @@
 import type { Controls, OpenOptions, SyncFetch } from "./worker";
 import {
-  deriveFieldKey,
   derivePasswordKeys,
   rewrapAccountKey,
   unwrapAccountKey,
+  type AccountKey,
   type Login,
   type NewAccount,
 } from "@starling/account-key";
@@ -20,17 +20,13 @@ import {
 } from "./data-target";
 import {
   readSavedAccount,
+  SAVED_ACCOUNT_KEY,
   type AccountStorage,
   type SavedAccount,
 } from "./saved-account";
 
 export type AccountOptions = {
-  /**
-   * Names the app. The user's field key is made from it, so changing it locks every user out of
-   * what they encrypted. Two apps with one name share a key.
-   */
-  app: string;
-  /** Starling's public address, such as https://starling.example.com. */
+  /** The public address of the app's own Starling, such as https://starling.example.com. */
   url: string;
   /** Keeps the user signed in. Defaults to `localStorage`. */
   storage?: AccountStorage;
@@ -114,7 +110,7 @@ export type Account = {
    * device had stays good until it expires.
    */
   signOut: () => Promise<void>;
-  /** Deletes the account and its synced data, in every app, and this device's copy. */
+  /** Deletes the account and its synced data, and this device's copy. */
   deleteAccount: (password: string) => Promise<void>;
 };
 
@@ -136,7 +132,6 @@ const POLL_MS = 5000;
  * actions, so it may use a client made after this returns. Call it once per page.
  */
 export function createAccount<Db extends DataHandle>({
-  app,
   url,
   storage = localStorage,
   open,
@@ -149,8 +144,7 @@ export function createAccount<Db extends DataHandle>({
   openOptions: (target: DataTarget, file: SyncedFile) => OpenOptions;
 } {
   const api = createApi(url);
-  const storageKey = `${app}:account`;
-  const readSaved = () => readSavedAccount(storage, storageKey);
+  const readSaved = () => readSavedAccount(storage);
 
   let saved = readSaved();
   /** Lets an account's files sync while `join` runs, before the account is saved. */
@@ -165,7 +159,7 @@ export function createAccount<Db extends DataHandle>({
   }
 
   function save(next: SavedAccount): void {
-    storage.setItem(storageKey, JSON.stringify(next));
+    storage.setItem(SAVED_ACCOUNT_KEY, JSON.stringify(next));
     show(next);
   }
 
@@ -179,20 +173,19 @@ export function createAccount<Db extends DataHandle>({
 
   // Browsers send this only to the other tabs. The key is null when everything was cleared.
   globalThis.window?.addEventListener("storage", ({ key }) => {
-    if (key === storageKey || key === null) show(readSaved());
+    if (key === SAVED_ACCOUNT_KEY || key === null) show(readSaved());
   });
 
   async function startSession(
     { user, token }: ServerSession,
-    accountKey: CryptoKey,
+    accountKey: AccountKey,
   ): Promise<void> {
     const held = readSaved();
     if (held && held.user.id !== user.id) {
       await tryRevokeToken(token);
       throw new OtherAccountError(held.user);
     }
-    const fieldKey = await deriveFieldKey(accountKey, app);
-    const next = { user, token, fieldKey: fieldKey.toBase64() };
+    const next = { user, token, accountKey: accountKey.toBase64() };
     if (held || !join) return save(next);
 
     const local = open(LOCAL);
@@ -217,7 +210,7 @@ export function createAccount<Db extends DataHandle>({
     // until they're gone, so if that fails the user can sign out again after a reload.
     show(null);
     await open(target).destroy();
-    storage.removeItem(storageKey);
+    storage.removeItem(SAVED_ACCOUNT_KEY);
   }
 
   /** If Starling can't be reached, the token expires by itself. */
@@ -249,7 +242,7 @@ export function createAccount<Db extends DataHandle>({
       if (target.kind === "local") return { file: path };
       return {
         file: path,
-        fieldKey: target.fieldKey,
+        fieldKey: target.accountKey,
         sync: {
           url: new URL(API_PATH + syncPath(database), url).href,
           pollMs: syncs === "polling" ? POLL_MS : undefined,
@@ -294,18 +287,19 @@ export function createAccount<Db extends DataHandle>({
         const current = { email: user.email, authKey };
         // For the wrapped key. The change revokes the token that comes with it.
         const { wrappedKey } = await api.auth.signIn(current);
+        const accountKey = await unwrapAccountKey(wrappedKey, wrappingKey);
         // A new email needs new keys as much as a new password does.
         const login = {
           email: email ?? user.email,
           password: password ?? currentPassword,
         };
-        const keys = await rewrapAccountKey({ wrappedKey, wrappingKey, login });
+        const keys = await rewrapAccountKey(accountKey, login);
         await startSession(
           await api.auth.changeCredentials({
             current,
             next: { email: login.email, ...keys },
           }),
-          await unwrapAccountKey(wrappedKey, wrappingKey),
+          accountKey,
         );
       },
 
@@ -342,11 +336,11 @@ export function createAccount<Db extends DataHandle>({
 /** Keeps the current target if it's still right, so that the app doesn't open its files again. */
 function sessionOf(saved: SavedAccount | null, current: DataTarget): Session {
   if (!saved) return { kind: "signed-out", target: LOCAL };
-  const { user, token, fieldKey } = saved;
+  const { user, token, accountKey } = saved;
   const isSameData =
     current.kind === "account" &&
     current.userId === user.id &&
-    current.fieldKey === fieldKey;
+    current.accountKey === accountKey;
   const target = isSameData ? current : targetOf(saved);
   if (!token) return { kind: "ended", user, target };
   return { kind: "signed-in", user, token, target };

@@ -106,7 +106,7 @@ export const authContract = {
     .errors({ EMAIL_TAKEN })
     .input(CredentialsChangeSchema)
     .output(SessionSchema),
-  /** Deletes the user's synced data too, in every app. */
+  /** Deletes the user's synced data too. */
   deleteAccount: oc
     .route({
       method: "POST",

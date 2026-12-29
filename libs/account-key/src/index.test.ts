@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import {
   createAccountKey,
-  deriveFieldKey,
   derivePasswordKeys,
   recoverAccountKey,
   rewrapAccountKey,
@@ -19,13 +18,12 @@ test("an account made by the first version still opens", async () => {
     "DJASw_7q-vezg1BbIMJuDxX4CzJ78BQlRLpZj0zUKevSRoTAI8n0nkeoOsak2_pz3_SFan5GDCP8L21j",
     wrappingKey,
   );
-  const fieldKey = await deriveFieldKey(accountKey, "notes");
-  expect(fieldKey.toHex()).toBe(
-    "c74d2c79111b4040b337dac26ea096a3a4e07d31fd44f2f93d452824fd452a33",
+  expect(accountKey.toHex()).toBe(
+    "07e038342a762a70a08e8fcbd1d070b7c2632bdcd74c12bee317db3ef2d7dbd2",
   );
 });
 
-test("a new device gets the same key, however the email is typed, and each app its own", async () => {
+test("a new device gets the same key, however the email is typed", async () => {
   const account = await createAccountKey(login);
   const { authKey, wrappingKey } = await derivePasswordKeys({
     ...login,
@@ -34,9 +32,7 @@ test("a new device gets the same key, however the email is typed, and each app i
   const accountKey = await unwrapAccountKey(account.keys.wrappedKey, wrappingKey);
 
   expect(authKey).toBe(account.keys.authKey);
-  const notesKey = await deriveFieldKey(accountKey, "notes");
-  expect(notesKey).toEqual(await deriveFieldKey(account.accountKey, "notes"));
-  expect(notesKey).not.toEqual(await deriveFieldKey(accountKey, "todos"));
+  expect(accountKey).toEqual(account.accountKey);
 });
 
 test("a wrong password neither signs in nor unwraps", async () => {
@@ -71,9 +67,7 @@ test("a recovery code sets a new password and keeps the account key", async () =
   const { authKey, wrappingKey } = await derivePasswordKeys(newLogin);
   expect(recovered.authKey).toBe(authKey);
   const accountKey = await unwrapAccountKey(recovered.wrappedKey, wrappingKey);
-  expect(await deriveFieldKey(accountKey, "notes")).toEqual(
-    await deriveFieldKey(account.accountKey, "notes"),
-  );
+  expect(accountKey).toEqual(account.accountKey);
 
   const another = await createAccountKey(login);
   expect(await recover(another.recoveryCode)).toBeNull();
@@ -82,25 +76,16 @@ test("a recovery code sets a new password and keeps the account key", async () =
 test("a new email and password keep the account key", async () => {
   const account = await createAccountKey(login);
   const newLogin = { email: "ada@new.example", password: "a brand new password" };
-  const { wrappingKey } = await derivePasswordKeys(login);
-  const rewrap = (nextLogin: typeof login) =>
-    rewrapAccountKey({
-      wrappedKey: account.keys.wrappedKey,
-      wrappingKey,
-      login: nextLogin,
-    });
-  const changed = await rewrap(newLogin);
+  const changed = await rewrapAccountKey(account.accountKey, newLogin);
 
   const next = await derivePasswordKeys(newLogin);
   expect(changed.authKey).toBe(next.authKey);
   const accountKey = await unwrapAccountKey(changed.wrappedKey, next.wrappingKey);
-  expect(await deriveFieldKey(accountKey, "notes")).toEqual(
-    await deriveFieldKey(account.accountKey, "notes"),
-  );
+  expect(accountKey).toEqual(account.accountKey);
 
-  await expect(rewrap({ ...newLogin, password: "elevenchars" })).rejects.toThrow(
-    RangeError,
-  );
+  await expect(
+    rewrapAccountKey(account.accountKey, { ...newLogin, password: "elevenchars" }),
+  ).rejects.toThrow(RangeError);
 });
 
 // As above: if this fails, every recovery code saved so far has stopped working.
@@ -114,7 +99,7 @@ test("a recovery code made by the first version still works", async () => {
   if (!keys) throw new Error("expected the code to work");
   const { wrappingKey } = await derivePasswordKeys(login);
   const accountKey = await unwrapAccountKey(keys.wrappedKey, wrappingKey);
-  expect((await deriveFieldKey(accountKey, "notes")).toHex()).toBe(
-    "ce2018d23b387d61192032098af64893a0f936dbac4d107c9d68b4e97928d143",
+  expect(accountKey.toHex()).toBe(
+    "66f6ee16cca1ef41a3f0dab0a1aa5b4d9d187875d521dd93fd1eb64a76a34074",
   );
 });

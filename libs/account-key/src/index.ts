@@ -20,6 +20,9 @@ const BASE64URL = { alphabet: "base64url", omitPadding: true } as const;
 
 export type Login = { email: string; password: string };
 
+/** 32 random bytes that encrypt all of the user's data, the same on each of their devices. */
+export type AccountKey = Uint8Array<ArrayBuffer>;
+
 type PasswordKeys = {
   /** Sent to the server in the password's place. */
   authKey: string;
@@ -32,7 +35,7 @@ export type NewAccount = {
   keys: { authKey: string; wrappedKey: string; recoveryWrappedKey: string };
   /** Show it to the user to save, and never send it anywhere. It can't be shown again. */
   recoveryCode: string;
-  accountKey: CryptoKey;
+  accountKey: AccountKey;
 };
 
 /**
@@ -53,7 +56,7 @@ export async function createAccountKey(login: Login): Promise<NewAccount> {
       ),
     },
     recoveryCode,
-    accountKey: await importSecret(secret),
+    accountKey: secret,
   };
 }
 
@@ -72,9 +75,9 @@ export async function recoverAccountKey({
 }): Promise<{ authKey: string; wrappedKey: string } | null> {
   checkPasswordLength(login.password);
   const recoveryKey = await deriveRecoveryKey(recoveryCode);
-  let secret: ArrayBuffer;
+  let secret: AccountKey;
   try {
-    secret = await unwrap(recoveryWrappedKey, recoveryKey);
+    secret = await unwrapAccountKey(recoveryWrappedKey, recoveryKey);
   } catch {
     return null;
   }
@@ -82,22 +85,16 @@ export async function recoverAccountKey({
 }
 
 /**
- * For changing the email or password of a user who knows their password. A new email needs new keys
- * too, as it's part of how they're made. Sign in with the current login for the `wrappedKey`, and
- * pass the new one, whole, as `login`. The account key and recovery code stay the same. Throws if
- * the new password is too short.
+ * For changing the email or password of a user who knows their password. Pass the whole new login
+ * even if only the email changes, as the keys are made from both. The account key and recovery code
+ * stay the same. Throws if the new password is too short.
  */
-export async function rewrapAccountKey({
-  wrappedKey,
-  wrappingKey,
-  login,
-}: {
-  wrappedKey: string;
-  wrappingKey: CryptoKey;
-  login: Login;
-}): Promise<{ authKey: string; wrappedKey: string }> {
-  checkPasswordLength(login.password);
-  return wrapForLogin(await unwrap(wrappedKey, wrappingKey), login);
+export async function rewrapAccountKey(
+  accountKey: AccountKey,
+  newLogin: Login,
+): Promise<{ authKey: string; wrappedKey: string }> {
+  checkPasswordLength(newLogin.password);
+  return wrapForLogin(accountKey, newLogin);
 }
 
 /** For signing in: send the `authKey`, then pass the `wrappingKey` to `unwrapAccountKey`. */
@@ -132,19 +129,14 @@ export async function derivePasswordKeys({
 export async function unwrapAccountKey(
   wrappedKey: string,
   wrappingKey: CryptoKey,
-): Promise<CryptoKey> {
-  return importSecret(await unwrap(wrappedKey, wrappingKey));
-}
-
-/**
- * 32 bytes for an app to encrypt its fields with, the same on each of the user's devices. Each app
- * passes a name of its own, and so gets a key of its own.
- */
-export function deriveFieldKey(
-  accountKey: CryptoKey,
-  app: string,
-): Promise<Uint8Array<ArrayBuffer>> {
-  return deriveBytes(accountKey, `sync-fields:${app}`);
+): Promise<AccountKey> {
+  const wrapped = Uint8Array.fromBase64(wrappedKey, BASE64URL);
+  const secret = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: wrapped.subarray(0, IV_BYTES) },
+    wrappingKey,
+    wrapped.subarray(IV_BYTES),
+  );
+  return new Uint8Array(secret);
 }
 
 function checkPasswordLength(password: string): void {
@@ -196,18 +188,6 @@ async function wrap(
   );
   const wrapped = new Uint8Array([...iv, ...new Uint8Array(ciphertext)]);
   return wrapped.toBase64(BASE64URL);
-}
-
-function unwrap(
-  wrappedKey: string,
-  wrappingKey: CryptoKey,
-): Promise<ArrayBuffer> {
-  const wrapped = Uint8Array.fromBase64(wrappedKey, BASE64URL);
-  return crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: wrapped.subarray(0, IV_BYTES) },
-    wrappingKey,
-    wrapped.subarray(IV_BYTES),
-  );
 }
 
 async function deriveWrappingKey(

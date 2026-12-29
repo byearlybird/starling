@@ -179,8 +179,8 @@ function StartOverForm({
       <h1 className="page-title">Start over</h1>
       <p className="break-words">For {email}</p>
       <Message tone="danger">
-        This deletes all your synced data, in every app. Without your recovery
-        code, nobody can get it back.
+        This deletes all your synced data. Without your recovery code, nobody can
+        get it back.
       </Message>
       <NewPasswordField password={password} onChange={setPassword} />
       {error && <Message tone="danger">{error}</Message>}

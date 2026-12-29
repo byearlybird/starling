@@ -7,7 +7,6 @@ afterAll(() => server.stop(true));
 
 async function signInError(url = server.url.href): Promise<unknown> {
   const { account } = createAccount({
-    app: "test",
     url,
     storage: { getItem: () => null, setItem() {}, removeItem() {} },
     open: () => {

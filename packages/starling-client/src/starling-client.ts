@@ -25,7 +25,7 @@ export type StarlingClientOptions<Databases extends Definitions> = Omit<
   AccountOptions,
   "url"
 > & {
-  /** Starling's public address, such as https://starling.example.com. Defaults to the page's own origin. */
+  /** The public address of the app's own Starling, such as https://starling.example.com. Defaults to the page's own origin. */
   url?: string;
   /** Starts the worker that calls `serve` with the same `databases`. */
   worker: () => Port;

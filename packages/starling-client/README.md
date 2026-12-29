@@ -12,7 +12,6 @@ It signs users up and in, keeps them signed in, and syncs their [StarlingDB](htt
 import { createAccountKey, createStarlingClient } from "@byearlybird/starling-client";
 
 const starling = createStarlingClient(databases, {
-  app: "my-app",
   worker,
   // Left out, it's the page's own origin, for when a proxy serves both from one address.
   url: "https://starling.example.com",

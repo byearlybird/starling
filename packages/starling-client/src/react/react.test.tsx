@@ -517,7 +517,6 @@ void _types;
 test("the session's hooks show the files of whoever is signed in", async () => {
   const saved = new Map<string, string>();
   const starling = createStarlingClient(databases, {
-    app: "test",
     worker: () => memoryWorker(databases),
     storage: {
       getItem: (key) => saved.get(key) ?? null,
@@ -544,9 +543,9 @@ test("the session's hooks show the files of whoever is signed in", async () => {
 
   // As another tab's sign-in reaches this one. The token is null, so nothing syncs.
   const user = { id: "u1", email: "a@example.com", createdAtMs: 0 };
-  saved.set("test:account", JSON.stringify({ user, token: null, fieldKey: "" }));
+  saved.set("starling:account", JSON.stringify({ user, token: null, accountKey: "" }));
   await act(async () => {
-    window.dispatchEvent(new StorageEvent("storage", { key: "test:account" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "starling:account" }));
   });
   await settle();
   expect(container.textContent).toBe("ended: ");

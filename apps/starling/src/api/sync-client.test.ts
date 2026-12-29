@@ -70,7 +70,6 @@ function createDevice() {
 
   function loadPage() {
     const { client, account } = createStarlingClient(databases, {
-      app: "notes",
       url: server.url.href,
       storage,
       worker: () => memoryWorker(databases, adapter),
@@ -132,7 +131,6 @@ test.concurrent("the server holds private fields only as ciphertext, which the u
   };
   const loadPage = () =>
     createStarlingClient(diary, {
-      app: "diary",
       url: server.url.href,
       storage: createStorage(),
       worker: () => memoryWorker(diary),
@@ -283,7 +281,6 @@ type Folders = DataHandle & {
 /** An app with a database for each folder, and one that lists them. */
 function loadFoldersPage() {
   const { account, fetch, openOptions } = createAccount<Folders>({
-    app: "folders",
     url: server.url.href,
     storage: createStorage(),
     open: openFolders,
