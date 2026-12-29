@@ -1,3 +1,4 @@
+import { bundleWorkers } from "@byearlybird/starling-client/bundle-workers";
 import { serve } from "bun";
 import index from "./index.html";
 
@@ -39,19 +40,10 @@ function checkStarlingUrl(): void {
   }
 }
 
-/** Bun doesn't bundle a worker from the page's `new Worker(…)`, so it's built apart from the page. */
 async function bundleWorker(): Promise<Bun.BuildArtifact[]> {
-  const { outputs } = await Bun.build({
-    entrypoints: [
-      `${import.meta.dir}/database.worker.ts`,
-      // StarlingDB loads this from beside the worker, by the name it has here.
-      Bun.fileURLToPath(
-        import.meta.resolve("@byearlybird/starling-db/starlingdb_bg.wasm"),
-      ),
-    ],
-    naming: "[name].[ext]",
-    loader: { ".wasm": "copy" },
-    minify: !isDevelopment,
+  const { outputs } = await bundleWorkers({
+    entrypoints: [`${import.meta.dir}/database.worker.ts`],
+    isDevelopment,
   });
   return outputs;
 }

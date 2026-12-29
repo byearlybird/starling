@@ -23,7 +23,7 @@
       "dependencies": {
         "@byearlybird/router": "^0.5.0",
         "@byearlybird/starling-client": "workspace:*",
-        "@byearlybird/starling-db": "^0.5.0",
+        "@byearlybird/starling-db": "^0.6.0",
         "@byearlybird/ui": "^0.5.1",
         "@fontsource-variable/karla": "^6.0.0",
         "@phosphor-icons/react": "^2.1.10",
@@ -37,7 +37,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@byearlybird/router": "^0.5.0",
-        "@byearlybird/starling-db": "^0.5.0",
+        "@byearlybird/starling-db": "^0.6.0",
         "@byearlybird/ui": "^0.5.1",
         "@fontsource-variable/karla": "^6.0.0",
         "@orpc/client": "^1.17.4",
@@ -67,7 +67,7 @@
       "name": "@starling/contract",
       "version": "0.1.0",
       "dependencies": {
-        "@byearlybird/starling-db": "^0.5.0",
+        "@byearlybird/starling-db": "^0.6.0",
         "@orpc/contract": "^1.17.4",
         "zod": "^4.6.7",
       },
@@ -89,7 +89,7 @@
         "react-dom": "^19",
       },
       "peerDependencies": {
-        "@byearlybird/starling-db": "^0.5.0",
+        "@byearlybird/starling-db": "^0.6.0",
         "react": "^19",
       },
       "optionalPeers": [
@@ -108,7 +108,7 @@
 
     "@byearlybird/starling-client": ["@byearlybird/starling-client@workspace:packages/starling-client"],
 
-    "@byearlybird/starling-db": ["@byearlybird/starling-db@0.5.0", "", {}, "sha512-cdiG9xErvAioXslwhixgG7FxPcBk3vCfNFYTFhYtCsXRulm5MFCDLML2E53RcUrlckwLUa4HMcQS4RMQEXKsSg=="],
+    "@byearlybird/starling-db": ["@byearlybird/starling-db@0.6.0", "", {}, "sha512-Aus/s5M2f3xo/IRo2zPwfvoWCAhaZ88TZX2RZqxE0ezdVXcS5FQozXAK0dFWjgHjAh+t9dXym9EFflPCkvoMBQ=="],
 
     "@byearlybird/ui": ["@byearlybird/ui@0.5.1", "", { "dependencies": { "@base-ui/react": "1.7.0", "@phosphor-icons/react": "^2.1.10", "class-variance-authority": "^0.7.1" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-N5nQs5zyh/+1WAsM9/R+Q/GWr89ueODstNh0pgAqFAyPEigF3cGXwhH1ufLvddyrWTX27452RjS06plpooQ53g=="],
 

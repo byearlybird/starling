@@ -6,7 +6,7 @@
   "dependencies": {
     "@byearlybird/router": "^0.5.0",
     "@byearlybird/starling-client": "workspace:*",
-    "@byearlybird/starling-db": "^0.5.0",
+    "@byearlybird/starling-db": "^0.6.0",
     "@byearlybird/ui": "^0.5.1",
     "@fontsource-variable/karla": "^6.0.0",
     "@phosphor-icons/react": "^2.1.10",

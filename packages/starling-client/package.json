@@ -15,7 +15,8 @@
     "./worker": "./src/worker/index.ts",
     "./worker/serve": "./src/worker/serve.ts",
     "./worker/memory": "./src/worker/memory.ts",
-    "./react": "./src/react/index.ts"
+    "./react": "./src/react/index.ts",
+    "./bundle-workers": "./src/bundle-workers.ts"
   },
   "scripts": {
     "build": "bun build.ts"
@@ -28,7 +29,7 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@byearlybird/starling-db": "^0.5.0",
+    "@byearlybird/starling-db": "^0.6.0",
     "react": "^19"
   },
   "devDependencies": {
