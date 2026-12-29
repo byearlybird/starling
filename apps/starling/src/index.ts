@@ -1,5 +1,8 @@
 import { serve } from "bun";
-import { createStarlingServer } from "@byearlybird/starling-server";
+import { mkdirSync } from "node:fs";
+import { createApiRoutes } from "./api/api";
+import { openDatabase } from "./api/user-store";
+import dashboard from "./app/index.html";
 import { readSettings } from "./settings";
 
 // `bun dev` passes --hot. Deploy with `bun start`.
@@ -7,16 +10,23 @@ const isDevelopment =
   process.env.NODE_ENV !== "production" &&
   process.execArgv.some((flag) => flag === "--hot" || flag === "--watch");
 
-const starling = createStarlingServer({
-  ...readSettings(process.env),
-  dataDir: "data",
-  secureCookie: !isDevelopment,
-});
+// Read first, so that a bad setting stops the server before it makes any files.
+const settings = readSettings(process.env);
+
+const DATA_DIR = "data";
+mkdirSync(DATA_DIR, { recursive: true });
 
 const server = serve({
   port: process.env.PORT || 3000,
   routes: {
-    ...starling.routes,
+    "/admin": dashboard,
+    "/admin/*": dashboard,
+    ...createApiRoutes({
+      ...settings,
+      db: openDatabase(`${DATA_DIR}/sync.sqlite`),
+      usersDir: `${DATA_DIR}/users`,
+      secureCookie: !isDevelopment,
+    }),
     // The health check that ONCE and Railway ask for.
     "/up": new Response("OK"),
   },

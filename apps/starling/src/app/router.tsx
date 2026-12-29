@@ -26,7 +26,6 @@ const signedInOnly = createGuard<Session>(({ context }) => {
   if (context.kind === "signed-out") return redirect("/admin/sign-in");
 });
 
-/** The app that serves the dashboard keeps every path outside `/admin` for itself. */
 export const router = createRouter({
   context: $session,
   notFound: NotFound,

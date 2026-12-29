@@ -14,7 +14,7 @@ import { createAccountKey, createStarlingClient } from "@byearlybird/starling-cl
 const starling = createStarlingClient(databases, {
   app: "my-app",
   worker,
-  // Left out, it's the page's own origin, for an app whose server hosts Starling.
+  // Left out, it's the page's own origin, for when a proxy serves both from one address.
   url: "https://starling.example.com",
   // Only if the app works signed out: copies what was made then into the account.
   join: async (local, joined) =>
@@ -73,7 +73,7 @@ While `account.session.kind` is `signed-in`, `account.session.token` says who th
 
 ## Open databases by ID
 
-`createStarlingClient` opens a fixed set of databases, which suits most apps. One that needs a database per document can use the lower-level `createAccount` with [the worker's `createClient`](src/worker/README.md). The app then has to sync, close and delete its databases itself, and **any it misses stay on the device after signing out**. [The folders test](https://github.com/byearlybird/starling/blob/main/packages/starling-server/src/api/sync-client.test.ts) is a full example.
+`createStarlingClient` opens a fixed set of databases, which suits most apps. One that needs a database per document can use the lower-level `createAccount` with [the worker's `createClient`](src/worker/README.md). The app then has to sync, close and delete its databases itself, and **any it misses stay on the device after signing out**. [The folders test](https://github.com/byearlybird/starling/blob/main/apps/starling/src/api/sync-client.test.ts) is a full example.
 
 ## Encrypt fields
 

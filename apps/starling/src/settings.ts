@@ -1,10 +1,15 @@
 import * as z from "zod/mini";
-import type { StarlingServerOptions } from "@byearlybird/starling-server";
+import type { AllowedOrigins } from "./api/cors";
+import type { TrustProxy } from "./api/rate-limit";
 
-export type Settings = Pick<
-  StarlingServerOptions,
-  "adminPassword" | "trustProxy" | "allowedOrigins" | "dashboardName"
->;
+export type Settings = {
+  /** Signs in to the dashboard. Changing it signs the admin out everywhere. */
+  adminPassword: string;
+  trustProxy: TrustProxy;
+  allowedOrigins: AllowedOrigins;
+  /** Shown in the dashboard and as the title of its pages. */
+  dashboardName: string;
+};
 
 const INVALID_ADMIN_PASSWORD =
   "Set the environment variable ADMIN_PASSWORD to at least 12 characters";

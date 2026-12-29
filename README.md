@@ -15,10 +15,9 @@ That runs Starling and the demo, a todo list that uses it: open http://localhost
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
 - `apps/`, what you run:
-  - `apps/starling`: the server that runs Starling on its own, with its settings from the environment
+  - `apps/starling`: Starling itself, the API and the dashboard, with its settings from the environment
   - `apps/demo`: an example todo list that signs its users up and in through Starling, and syncs their todos between devices
 - `packages/`, what other projects install:
-  - `packages/starling-server`: Starling itself, the API and the dashboard, as `@byearlybird/starling-server`. Not on npm yet.
   - `packages/starling-client`: an app's side of Starling, published as `@byearlybird/starling-client`. See [its README](packages/starling-client/README.md).
 - `libs/`, what only this repository uses. A published package bundles what it needs of them:
   - `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@starling/contract`
@@ -33,30 +32,6 @@ docker run -p 3000:80 -v starling:/storage -e ADMIN_PASSWORD='at least 12 charac
 It's for x64, and listens on port 80. Mount a volume at `/storage`, or its users are lost with the container. Its settings are the environment variables in `.env.example`. Serve it over HTTPS, as the dashboard's sign-in needs it anywhere but on localhost. It also works with [ONCE](https://github.com/basecamp/once): pass `ADMIN_PASSWORD` to `once deploy` with `--env`.
 
 To release a version, push a tag such as `v0.5.0`.
-
-## Serve it from an app
-
-Starling can also run inside an app's own Bun server. `createStarlingServer` returns routes for `Bun.serve`, the API under `/api` and the dashboard under `/admin`, and the app keeps every other path:
-
-```ts
-import { createStarlingServer } from "@byearlybird/starling-server";
-import index from "./index.html";
-
-const starling = createStarlingServer({
-  adminPassword: "at least 12 characters",
-  // The header a reverse proxy names the client in, such as "x-real-ip". Null without a proxy.
-  trustProxy: null,
-  // The websites whose pages may use the API: "*", or a list of origins.
-  allowedOrigins: "*",
-  dataDir: "data",
-  secureCookie: true,
-  dashboardName: "Starling",
-});
-
-Bun.serve({ routes: { "/*": index, ...starling.routes } });
-```
-
-`apps/starling/src/index.ts` is a whole server. Its `settings.ts` reads these options from `ADMIN_PASSWORD`, `TRUST_PROXY`, `ALLOWED_ORIGINS` and `DASHBOARD_NAME`, which `.env.example` explains. The dashboard is styled with Tailwind, so the app's `bunfig.toml` needs this repository's `[serve.static]` plugin.
 
 ## Deploy to Railway
 
