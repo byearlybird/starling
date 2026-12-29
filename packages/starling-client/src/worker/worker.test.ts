@@ -1,11 +1,11 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import type { Tx } from "@byearlybird/starling-db";
 import { Db, memoryFile } from "@byearlybird/starling-db/node";
 import { createClient } from "./client";
 import { defineDatabase } from "./database";
 import type { SyncFetch } from "./http";
 import { memoryWorker } from "./memory";
-import type { OpenOptions } from "./protocol";
+import type { OpenOptions, Port } from "./protocol";
 
 /** Lets the messages already posted between the two sides arrive. */
 function nextTask(): Promise<void> {
@@ -342,6 +342,40 @@ test("a server that's down makes it offline, until a sync gets through", async (
   expect(starling.status).toBe("synced");
 });
 
+test("a sync that the server refuses is logged once, but not one that's offline or signed out", async () => {
+  const logged = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    let answer = (): Response => {
+      throw new TypeError("Failed to fetch");
+    };
+    const { starling } = setup(async () => answer());
+    const db = starling.open("tasks", {
+      file: "refused",
+      sync: { url: "/api/sync", pollMs: 1 },
+    });
+    await rejection(db.sync());
+    answer = () => new Response("sign in again", { status: 401 });
+    await rejection(db.sync());
+    await rejection(db.sync());
+    expect(logged).not.toHaveBeenCalled();
+
+    let refusals = 0;
+    answer = () => {
+      refusals++;
+      return new Response("no such database", { status: 400 });
+    };
+    while (refusals < 4) await nextTask();
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(logged.mock.calls[0]).toEqual([
+      "Couldn't sync refused",
+      expect.objectContaining({ status: 400 }),
+    ]);
+    await db.close();
+  } finally {
+    logged.mockRestore();
+  }
+});
+
 test("a fetch given to the client sends every request of a sync, from the page", async () => {
   const server = new Db<Schema>(memoryFile(), "server");
   globalThis.fetch = (async () => {
@@ -440,6 +474,44 @@ test("closing the client closes every database", async () => {
   await starling.close();
   expect(await rejection(one.query.count())).toBe("that database was closed");
   expect(await rejection(two.query.count())).toBe("that database was closed");
+});
+
+test("a worker that fails to load fails every call, rather than leave it waiting", async () => {
+  const port: Port = { postMessage() {}, onmessage: null };
+  const starling = createClient(databases, {
+    worker: () => port,
+    open: { tasks: (options: OpenOptions) => options },
+  });
+  const db = starling.open("tasks", {
+    file: "unloaded",
+    sync: { url: "/api/sync" },
+  });
+  const waiting = db.query.count().catch((error) => error);
+  port.onerror!(new ErrorEvent("error", { message: "no such script" }));
+
+  const failure = {
+    code: "worker",
+    message: "the worker failed to load: no such script",
+  };
+  expect(await waiting).toMatchObject(failure);
+  expect(await db.query.count().catch((error) => error)).toMatchObject(failure);
+  expect(starling.status).toBe("offline");
+  // Its file may still be there, so this can't seem to have worked.
+  const other = starling.open("tasks", { file: "other" });
+  expect(await other.destroy().catch((error) => error)).toMatchObject(failure);
+  await db.close();
+});
+
+test("an error in a worker that has loaded leaves it working", async () => {
+  const port = memoryWorker(databases);
+  const starling = createClient(databases, {
+    worker: () => port,
+    open: { tasks: (options: OpenOptions) => options },
+  });
+  const db = starling.open("tasks", { file: "loaded" });
+  await db.query.count();
+  port.onerror?.(new ErrorEvent("error", { message: "a listener threw" }));
+  expect(await db.query.count()).toBe(0);
 });
 
 // Type checks only, for `bun check`. They never run.

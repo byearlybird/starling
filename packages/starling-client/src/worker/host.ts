@@ -29,6 +29,12 @@ function noting<T extends object>(tx: T, wrote: () => void): T {
   });
 }
 
+/** Whether the device is offline, or the user has to sign in again. The app shows both. */
+function isExpected(error: unknown): boolean {
+  const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
+  return code === "network" || status === 401;
+}
+
 /** How long a sync gathers changes before it tells the page, which then reads its queries again. */
 const TELL_EVERY_MS = 500;
 
@@ -109,6 +115,8 @@ class Opened {
   private pollTimer?: ReturnType<typeof setTimeout>;
   private running?: Promise<void>;
   private again = false;
+  /** The last failure logged, so that polling doesn't log it again each time. */
+  private logged?: string;
 
   constructor(
     private readonly options: OpenOptions & {
@@ -139,7 +147,7 @@ class Opened {
     this.db.catch(() => {}); // Not lost: the first call on it reports why it didn't open.
     this.tabs = new BroadcastChannel(`@byearlybird/starling-client:${file}`);
     this.tabs.onmessage = () => this.changed(false);
-    if (options.sync) this.sync().catch(() => {});
+    if (options.sync) this.syncInBackground();
   }
 
   async handle(
@@ -178,7 +186,7 @@ class Opened {
     );
     if (wrote) {
       this.changed(true);
-      this.sync().catch(() => {});
+      this.syncInBackground();
     }
     return result;
   }
@@ -193,6 +201,20 @@ class Opened {
   private status(status: SyncStatus) {
     if (!this.closed)
       this.post({ type: "status", handle: this.options.handle, status });
+  }
+
+  /** For a sync that no call waits for, so that a failure the app can't explain is logged. */
+  private syncInBackground() {
+    this.sync().then(
+      () => (this.logged = undefined),
+      (error: unknown) => {
+        if (this.closed || isExpected(error)) return;
+        const message = String(error);
+        if (message === this.logged) return;
+        this.logged = message;
+        console.error(`Couldn't sync ${this.options.file}`, error);
+      },
+    );
   }
 
   /** If called during a sync, syncs again once that one is done, and resolves after the second. */
@@ -251,7 +273,7 @@ class Opened {
     if (ms === undefined || this.closed) return;
     clearTimeout(this.pollTimer);
     this.pollTimer = setTimeout(() => {
-      if (!this.running) this.sync().catch(() => {});
+      if (!this.running) this.syncInBackground();
     }, ms);
   }
 

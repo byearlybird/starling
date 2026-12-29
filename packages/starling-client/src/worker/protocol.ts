@@ -71,5 +71,6 @@ export type ToPage =
 export type Port = {
   postMessage(message: unknown): void;
   onmessage: ((event: MessageEvent) => unknown) | null;
+  onerror?: ((event: ErrorEvent) => unknown) | null;
   terminate?(): void;
 };

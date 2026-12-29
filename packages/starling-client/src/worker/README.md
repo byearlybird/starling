@@ -158,14 +158,16 @@ A call rejects with the error its query or mutator threw in the worker. An error
 keeps its `code`, such as `"exists"` or `"not-found"`. So does every error this library throws:
 `"invalid"` for a call it can't make, such as an async query, and `"closed"` for a database that
 was closed. A sync that got no answer has the code `"network"`. One that the server refused has
-`"http"`, and its HTTP `status`.
+`"http"`, and its HTTP `status`. If the worker's script fails to load, every call rejects with the
+code `"worker"`.
 
 ## Status
 
 - `db.status` is one of:
   - `syncing`
   - `synced`
-  - `offline`: it couldn't reach the server, and will try again
+  - `offline`: the last sync failed, and it will try again. If the server refused it, other than with a
+    401, the reason is in the console.
 - `client.status` is the worst status across all your open databases, for a single badge in the
   app.
 - `db.sync()` syncs now. It resolves once the database is in step, and rejects if it can't get there.

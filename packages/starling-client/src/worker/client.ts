@@ -124,6 +124,8 @@ export function createClient<
   const { device } = options;
   if (device === "") throw dbError("invalid", "`device` must not be empty");
   let worker: Port | undefined;
+  /** Why the worker didn't load, if it didn't. Every call then rejects with it. */
+  let loadError: Error | undefined;
   let nextId = 0;
   const waiting = new Map<
     number,
@@ -137,15 +139,35 @@ export function createClient<
 
   function post(message: ToWorker) {
     if (!worker) {
-      worker = options.worker();
-      worker.onmessage = ({ data }: MessageEvent<ToPage>) => receive(data);
+      const started = options.worker();
+      started.onmessage = ({ data }: MessageEvent<ToPage>) => {
+        // It loaded, so an error from now on is one that it survives.
+        started.onerror = null;
+        receive(data);
+      };
+      started.onerror = ({ message }) => failToLoad(message);
+      worker = started;
     }
     worker.postMessage(message);
+  }
+
+  /** `reason` is missing when the script couldn't be fetched. */
+  function failToLoad(reason: string | undefined) {
+    loadError = dbError(
+      "worker",
+      `the worker failed to load${reason ? `: ${reason}` : ""}`,
+    );
+    for (const { reject } of waiting.values()) reject(loadError);
+    waiting.clear();
+    for (const handle of handles.values()) {
+      if (handle.status !== undefined) setStatus(handle, "offline");
+    }
   }
 
   function request(
     message: WithoutId<Extract<ToWorker, { id: number }>>,
   ): Promise<any> {
+    if (loadError) return Promise.reject(loadError);
     const id = ++nextId;
     return new Promise((resolve, reject) => {
       waiting.set(id, { resolve, reject });
@@ -197,10 +219,14 @@ export function createClient<
     if (message.type === "changed") {
       for (const listener of handle.changeListeners) listener();
     } else {
-      handle.status = message.status;
-      for (const listener of handle.statusListeners) listener(message.status);
-      updateOverall();
+      setStatus(handle, message.status);
     }
+  }
+
+  function setStatus(handle: HandleState, status: SyncStatus) {
+    handle.status = status;
+    for (const listener of handle.statusListeners) listener(status);
+    updateOverall();
   }
 
   function optionsFor(database: string, arg: unknown[]): OpenOptions {
@@ -241,6 +267,7 @@ export function createClient<
       await Promise.all([...handles.values()].map((handle) => handle.shut()));
       worker?.terminate?.();
       worker = undefined;
+      loadError = undefined;
     },
 
     file: (database, ...arg) => optionsFor(database, arg).file,
@@ -262,8 +289,9 @@ export function createClient<
         return open.db;
       }
       const handle = ++nextId;
+      const startingStatus = loadError ? "offline" : "syncing";
       const state: HandleState = {
-        status: openOptions.sync ? "syncing" : undefined,
+        status: openOptions.sync ? startingStatus : undefined,
         changeListeners: new Set(),
         statusListeners: new Set(),
         shut: () => shut(false),
@@ -294,7 +322,10 @@ export function createClient<
         postOpen(!destroy);
         if (shared.get(sharedAs)?.db === db) shared.delete(sharedAs);
         shutting ??= (async () => {
-          await request({ type: "close", handle, destroy });
+          await request({ type: "close", handle, destroy }).catch((error) => {
+            // A worker that didn't load has nothing to close, but it can't delete a file either.
+            if (destroy || error !== loadError) throw error;
+          });
           handles.delete(handle);
           updateOverall();
         })();
