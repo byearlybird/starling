@@ -106,8 +106,8 @@ A signed-in user's private fields are encrypted as they're written and decrypted
 
 ## Versions
 
-0.9.0 adds `describeError`. 0.8.0 encrypts the fields a database lists in `privateFields`, and no longer exports `/fields`. What an app encrypted with `/fields` reads back only if its `place` was `JSON.stringify([collection, id, field])` and its text was the value's JSON. 0.7.0 exports `createAccount`, and gives a signed-in session its `token`. 0.6.0 replaces `connect` with `createStarlingClient`, which also makes the worker's client, and `createClientInMemory` with `memoryWorker`. 0.5.0 is a new package under an old name. Up to 0.4.0 it was the client of [Starling](https://github.com/byearlybird/starling), which signs in with an emailed code, and nothing carries over.
+0.10.0 opens any number of databases from one `createStarlingClient`, and encrypts with one key per account, so it can't read what earlier versions encrypted: start with new databases. `open` replaces `files` and `join`, and `app`, `createAccount`, `createClient`, `createHooks`, `LOCAL` and a session's `target` are gone. It needs StarlingDB 0.6, and adds `bundleWorkers`. 0.9.0 adds `describeError`. 0.8.0 encrypts the fields a database lists in `privateFields`, and no longer exports `/fields`. What an app encrypted with `/fields` reads back only if its `place` was `JSON.stringify([collection, id, field])` and its text was the value's JSON. 0.7.0 exports `createAccount`, and gives a signed-in session its `token`. 0.6.0 replaces `connect` with `createStarlingClient`, which also makes the worker's client, and `createClientInMemory` with `memoryWorker`. 0.5.0 is a new package under an old name. Up to 0.4.0 it was the client of [Starling](https://github.com/byearlybird/starling), which signs in with an emailed code, and nothing carries over.
 
 ## Publish it
 
-Raise the version in `package.json`, and push a tag such as `client-v0.9.0`. `bun run --filter @byearlybird/starling-client build` makes the package in `dist/`.
+Raise the version in `package.json`, and push a tag such as `client-v0.10.0`. `bun run --filter @byearlybird/starling-client build` makes the package in `dist/`.
