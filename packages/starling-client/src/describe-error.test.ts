@@ -1,7 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import { createAccount, describeError, OtherAccountError } from "./index";
 
-/** Answers every request as each test says. */
 let answer: () => Response;
 const server = Bun.serve({ port: 0, fetch: () => answer() });
 afterAll(() => server.stop(true));

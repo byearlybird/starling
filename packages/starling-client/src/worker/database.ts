@@ -1,6 +1,6 @@
 import type { Collections, Tx } from "@byearlybird/starling-db";
 
-/** What a query is given: a transaction without the operations that write. */
+/** What a query is given. */
 export type ReadTx<Schema extends Collections<Schema>> = Omit<
   Tx<Schema>,
   "insert" | "update" | "delete"

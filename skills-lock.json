@@ -1,11 +1,40 @@
 {
-  "version": 1,
   "skills": {
+    "code-review-guidelines": {
+      "commit": "157383e71dec578f70ea098b8af1ed753fb4899b",
+      "computedHash": "c7d1b416c837cd6316daa1486e978bb552ec3ce283ad659e703192ce5ddac471",
+      "skillPath": "skills/code-review-guidelines/SKILL.md",
+      "source": "byearlybird/skills",
+      "sourceType": "github"
+    },
+    "styling-components": {
+      "commit": "157383e71dec578f70ea098b8af1ed753fb4899b",
+      "computedHash": "6e0b1ec5030405c9a9af836449403715af4b4eed892843ab7c8e3e4f3587bf69",
+      "skillPath": "skills/styling-components/SKILL.md",
+      "source": "byearlybird/skills",
+      "sourceType": "github"
+    },
     "vercel-composition-patterns": {
-      "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "b65525acaa709f7565aefd21d5def822cb4169cb1e78cd0e4fef630f084ff088",
       "skillPath": "skills/composition-patterns/SKILL.md",
-      "computedHash": "575757e3e25761c8c562d6e395d29f0b76c98b1273c0bd72d88e6ab1bc9c7d42"
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "writing-commits": {
+      "commit": "157383e71dec578f70ea098b8af1ed753fb4899b",
+      "computedHash": "f1e9acd35476f1539e578fe3d02478b5c03d1213fad952ac388e02ca03924737",
+      "skillPath": "skills/writing-commits/SKILL.md",
+      "source": "byearlybird/skills",
+      "sourceType": "github"
+    },
+    "writing-typescript": {
+      "commit": "157383e71dec578f70ea098b8af1ed753fb4899b",
+      "computedHash": "28a21904e6b2af70194b5e8e719d47c1e53b7eee733ee460a282104984b139ee",
+      "skillPath": "skills/writing-typescript/SKILL.md",
+      "source": "byearlybird/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

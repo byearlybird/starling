@@ -195,10 +195,7 @@ class Opened {
       this.post({ type: "status", handle: this.options.handle, status });
   }
 
-  /**
-   * Syncs with the server. If called during a sync, it syncs again once that sync is done, and
-   * resolves after the second one.
-   */
+  /** If called during a sync, syncs again once that one is done, and resolves after the second. */
   sync(): Promise<void> {
     if (!this.options.sync || this.closed) return Promise.resolve();
     if (this.running) {

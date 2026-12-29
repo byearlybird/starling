@@ -176,7 +176,6 @@ async function deriveRecoveryKey(recoveryCode: string): Promise<CryptoKey> {
   return deriveWrappingKey(secret, "sync-recovery");
 }
 
-/** What the server stores for a login. */
 async function wrapForLogin(
   secret: BufferSource,
   login: Login,

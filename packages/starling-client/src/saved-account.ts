@@ -16,7 +16,6 @@ export type AccountStorage = Pick<
   "getItem" | "setItem" | "removeItem"
 >;
 
-/** Null if nobody is signed in. */
 export function readSavedAccount(
   storage: AccountStorage,
   key: string,

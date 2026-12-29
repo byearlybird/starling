@@ -11,7 +11,6 @@ import type { Collection } from "@starling/contract";
 
 type DatabaseRecord = Collection["records"][number];
 
-/** Cuts long values short. Each row opens its record in full. */
 export function RecordsTable({ records }: { records: DatabaseRecord[] }) {
   if (records.length === 0) return null;
 
@@ -89,7 +88,7 @@ function RecordSheet({ record }: { record: DatabaseRecord }) {
   );
 }
 
-/** Text as it is, and anything else as JSON. A field that the record lacks is left blank. */
+/** A field that the record lacks is left blank. */
 function formatValue(
   value: unknown,
   { indent }: { indent: number },

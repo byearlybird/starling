@@ -7,7 +7,6 @@ type Action = {
   run: (action: () => Promise<void>) => Promise<void>;
 };
 
-/** Tracks whether an action is running, and why it last failed. */
 export function useAction(): Action {
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);

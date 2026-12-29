@@ -41,7 +41,7 @@ const Settings = defineDatabase<{ settings: { value: string } }>()({
 });
 const databases = { notes: Notes, settings: Settings };
 
-/** Sets up a separate client for each test, its hooks, and a record by file of each `open` the worker side was asked for. */
+/** `opens` holds the file of each `open` the worker side was asked for. */
 function setup({ keepMs = 10 }: { keepMs?: number } = {}) {
   const client = createClient(databases, {
     worker: () => memoryWorker(databases),
@@ -79,7 +79,6 @@ async function render(ui: ReactNode) {
   return { container, root };
 }
 
-/** Shows the message of an error thrown below it. */
 class Boundary extends Component<
   { children: ReactNode },
   { message?: string }

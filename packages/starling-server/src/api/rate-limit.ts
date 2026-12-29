@@ -1,4 +1,3 @@
-/** The part of Bun's server that says who is connecting. */
 type ConnectionInfo = {
   requestIP(req: Request): { address: string } | null;
 };

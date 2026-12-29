@@ -68,12 +68,10 @@ type Entry = {
   listeners: Set<() => void>;
   /** Set while the entry waits to be dropped, because nothing uses it. */
   timer?: ReturnType<typeof setTimeout>;
-  /** Forgets the entry and closes its database. */
   drop: () => void;
 };
 
 type Target = [name: string, ...arg: unknown[]];
-/** One query to load: where, which, and with what. The key tells it from every other. */
 type Request = { key: string; target: Target; query: string; args: unknown[] };
 
 type AnyClient = Client<Record<string, DatabaseDefinition>>;
@@ -103,7 +101,6 @@ export function createHooks<
   type Queries<R> = Handle<Definition<R>>["query"];
   type Data<R, Q extends keyof Queries<R>> = Awaited<ReturnType<Queries<R>[Q]>>;
 
-  /** A reference, as what `client.open` takes: the name, then the opener's argument if there is one. */
   function target(database: unknown): Target {
     return typeof database === "string"
       ? [database]
@@ -121,10 +118,6 @@ export function createHooks<
     };
   }
 
-  /**
-   * The entry for a request. The first time, it opens the database, loads the query, and loads it
-   * again after each change. The database stays open until the entry is dropped.
-   */
   function entryFor({ key, target, query, args }: Request): Entry {
     const existing = entries.get(key);
     if (existing && !isStale(existing)) return existing;
@@ -187,13 +180,11 @@ export function createHooks<
     return entry.listeners.size > 0 || entry.state.status === "pending";
   }
 
-  /** Drops an entry `keepMs` after nothing uses it. */
   function dropWhenUnused(entry: Entry) {
     if (isUsed(entry) || entry.timer) return;
     entry.timer = setTimeout(entry.drop, keepMs);
   }
 
-  /** Each request's result, now and after each change. Uses the entries while the component is mounted. */
   function useResults(requests: Request[]): QueryResult<unknown>[] {
     const subscribe = useCallback(
       (listener: () => void) => {
@@ -229,7 +220,6 @@ export function createHooks<
     });
   }
 
-  /** Results that have all loaded. The component waits until then, and a failed load is thrown from it. */
   function useLoaded(requests: Request[]): QueryResult<unknown>[] {
     // Made while rendering, not in an effect. A component that suspends runs no effects, so nothing
     // else would start the loads. All of them start before any wait.

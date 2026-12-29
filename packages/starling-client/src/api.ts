@@ -10,7 +10,6 @@ export const UNREACHABLE = "UNREACHABLE";
 
 const publicContract = { auth: authContract };
 
-/** Pass the user's token with the calls that need one. */
 type CallContext = { token?: string };
 
 export type Api = ContractRouterClient<typeof publicContract, CallContext>;

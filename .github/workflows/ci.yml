@@ -1,4 +1,4 @@
-# Checks every pull request and every push to main, which Railway deploys the demo from.
+# Runs on main too, as Railway deploys the demo from it.
 name: CI
 
 on:
@@ -9,7 +9,6 @@ on:
 permissions:
   contents: read
 
-# A newer push to a branch replaces a run that is still going.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true

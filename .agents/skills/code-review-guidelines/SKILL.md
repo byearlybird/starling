@@ -1,9 +1,9 @@
 ---
 name: code-review-guidelines
-description:
-  Priorities and comment format for reviewing code in this workspace. Use when
-  reviewing a diff, branch, or PR, giving feedback on someone's changes, or
-  running /code-review.
+description: Priorities and comment format for reviewing code. Use when reviewing a diff, branch, or PR, giving feedback on someone's changes, or running /code-review.
+license: MIT
+metadata:
+  author: nickrmurphy
 ---
 
 # Code review guidelines

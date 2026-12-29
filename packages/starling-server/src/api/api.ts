@@ -38,7 +38,6 @@ const handler = new OpenAPIHandler(
   },
 );
 
-/** Routes for `Bun.serve`. */
 export function createApiRoutes({
   db,
   usersDir,

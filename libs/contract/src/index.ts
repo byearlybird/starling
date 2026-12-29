@@ -6,7 +6,6 @@ export type * from "./admin";
 export type * from "./auth";
 export * from "./paths";
 
-/** Everything the server answers. */
 export const contract = {
   auth: authContract,
   sync: syncContract,

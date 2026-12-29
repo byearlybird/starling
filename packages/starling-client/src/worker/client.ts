@@ -9,7 +9,6 @@ import type {
   ToWorker,
 } from "./protocol";
 
-/** A query or mutator as the page calls it: without the transaction, and returning a promise. */
 type Remote<F> = F extends (tx: any, ...args: infer Args) => infer R
   ? (...args: Args) => Promise<R>
   : never;
@@ -73,7 +72,6 @@ export type Client<
   Databases extends Record<string, DatabaseDefinition>,
   Open extends Openers<Databases> = Openers<Databases>,
 > = {
-  /** The definitions the client was created with. */
   readonly databases: Databases;
   /**
    * Opens a database of the definition that `database` names in `databases`, as its opener says.

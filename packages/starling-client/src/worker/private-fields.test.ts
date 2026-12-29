@@ -78,8 +78,7 @@ test("private fields are stored as ciphertext and read back as they were", async
   expect(await db.query.countOn(page.day)).toBe(1);
 });
 
-// Made by the notebook's own encryption, which this replaced. Its users' data is in this form, so it
-// has to stay readable.
+// The notebook's users have data in this form, so it has to stay readable.
 test("reads what the notebook encrypted before this was part of the client", async () => {
   const device = createDevice();
   const stored = await device.stored();

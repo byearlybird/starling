@@ -18,7 +18,6 @@ export function deriveSessionKey(adminPassword: string): Buffer {
   return scryptSync(adminPassword, "sync:session", 32);
 }
 
-/** A token is `<expiresAtMs>.<signature>`. */
 export function createSessionToken(key: Buffer, nowMs: number): string {
   const expiresAtMs = String(nowMs + SESSION_DURATION_MS);
   return `${expiresAtMs}.${sign(key, expiresAtMs)}`;

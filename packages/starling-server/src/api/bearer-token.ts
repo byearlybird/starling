@@ -7,7 +7,7 @@ export function readBearerToken(headers: Headers): string | null {
   return headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1] ?? null;
 }
 
-/** Whose token the request holds. Using the token renews it. */
+/** Using the token renews it. */
 export function requireSignedInUser({ db, reqHeaders }: Context): User {
   const token = readBearerToken(reqHeaders);
   const nowMs = Date.now();

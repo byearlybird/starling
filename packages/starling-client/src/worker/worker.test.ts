@@ -54,7 +54,7 @@ const databases = { tasks: Tasks };
 
 /** A page and a worker. Each file is created in memory the first time it's opened. */
 function setup(fetch?: SyncFetch) {
-  // Each test says how its database is opened. The opener passes its options on unchanged.
+  // Each test says how its database is opened.
   const starling = createClient(databases, {
     worker: () => memoryWorker(databases),
     device: "laptop",
@@ -442,7 +442,7 @@ test("closing the client closes every database", async () => {
   expect(await rejection(two.query.count())).toBe("that database was closed");
 });
 
-// Type checks only. `tsc` checks them, and they never run.
+// Type checks only, for `bun check`. They never run.
 async function typesOnly() {
   const { starling } = setup();
   const db = starling.open("tasks", { file: "types" });

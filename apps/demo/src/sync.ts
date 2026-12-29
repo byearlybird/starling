@@ -8,7 +8,7 @@ const starling = createStarlingClient(databases, {
   url: process.env.BUN_PUBLIC_STARLING_URL,
   // Served by `index.ts`.
   worker: () => new Worker("/workers/database.worker.js", { type: "module" }),
-  // Files named `todos` hold titles that the demo encrypted itself, in a form that can't be read now.
+  // Not `todos`: files of that name hold titles encrypted in a form the client can't read.
   files: { todos: { file: "todos-v2", database: "todos-v2" } },
 });
 
