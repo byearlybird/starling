@@ -65,7 +65,7 @@ function Project({ id }: { id: string }) {
 
 Each of these but the last closes every open database. The hooks open them again; without React, do so when `account.subscribe` tells you of a new session.
 
-An action that Starling refuses rejects with an `ORPCError`, whose `code` is `UNREACHABLE` if Starling can't be reached. Signing in over someone else's data rejects with an `OtherAccountError`.
+An action that Starling refuses rejects with a `StarlingError`, whose `code` says why, such as `EMAIL_TAKEN`, or `UNREACHABLE` if Starling can't be reached. Signing in over someone else's data rejects with an `OtherAccountError`.
 
 `describeError` gives the message to show the user for these, and `null` for anything else, which may be a bug:
 
@@ -106,7 +106,7 @@ A signed-in user's private fields are encrypted as they're written and decrypted
 
 ## Versions
 
-0.10.0 opens any number of databases from one `createStarlingClient`, and encrypts with one key per account, so it can't read what earlier versions encrypted: start with new databases. `open` replaces `files` and `join`, and `app`, `createAccount`, `createClient`, `createHooks`, `LOCAL` and a session's `target` are gone. It needs StarlingDB 0.6, and adds `bundleWorkers`. 0.9.0 adds `describeError`. 0.8.0 encrypts the fields a database lists in `privateFields`, and no longer exports `/fields`. What an app encrypted with `/fields` reads back only if its `place` was `JSON.stringify([collection, id, field])` and its text was the value's JSON. 0.7.0 exports `createAccount`, and gives a signed-in session its `token`. 0.6.0 replaces `connect` with `createStarlingClient`, which also makes the worker's client, and `createClientInMemory` with `memoryWorker`. 0.5.0 is a new package under an old name. Up to 0.4.0 it was the client of [Starling](https://github.com/byearlybird/starling), which signs in with an emailed code, and nothing carries over.
+0.11.0 replaces the `ORPCError` export with `StarlingError`, which has the same `code`s, and rejects with a plain `Error` when Starling crashes. 0.10.0 opens any number of databases from one `createStarlingClient`, and encrypts with one key per account, so it can't read what earlier versions encrypted: start with new databases. `open` replaces `files` and `join`, and `app`, `createAccount`, `createClient`, `createHooks`, `LOCAL` and a session's `target` are gone. It needs StarlingDB 0.6, and adds `bundleWorkers`. 0.9.0 adds `describeError`. 0.8.0 encrypts the fields a database lists in `privateFields`, and no longer exports `/fields`. What an app encrypted with `/fields` reads back only if its `place` was `JSON.stringify([collection, id, field])` and its text was the value's JSON. 0.7.0 exports `createAccount`, and gives a signed-in session its `token`. 0.6.0 replaces `connect` with `createStarlingClient`, which also makes the worker's client, and `createClientInMemory` with `memoryWorker`. 0.5.0 is a new package under an old name. Up to 0.4.0 it was the client of [Starling](https://github.com/byearlybird/starling), which signs in with an emailed code, and nothing carries over.
 
 ## Publish it
 

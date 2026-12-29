@@ -1,5 +1,10 @@
 import { afterAll, expect, test } from "bun:test";
-import { createStarlingClient, describeError, OtherAccountError } from "./index";
+import {
+  createStarlingClient,
+  describeError,
+  OtherAccountError,
+  StarlingError,
+} from "./index";
 import { memoryWorker } from "./worker/memory";
 
 let answer: () => Response;
@@ -28,7 +33,10 @@ test("gives what Starling says when it refuses", async () => {
       { defined: false, code: "UNAUTHORIZED", status: 401, message },
       { status: 401 },
     );
-  expect(describeError(await signInError())).toBe(message);
+  const error = await signInError();
+  expect(error).toBeInstanceOf(StarlingError);
+  expect(error).toMatchObject({ code: "UNAUTHORIZED" });
+  expect(describeError(error)).toBe(message);
 });
 
 test("says when Starling can't be reached", async () => {

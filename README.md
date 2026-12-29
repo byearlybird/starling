@@ -75,21 +75,19 @@ A token lasts 30 days, and using it for a sync or `GET /api/auth/user` starts th
 
 ## End-to-end encryption
 
-Starling never sees a password. `@starling/account-key` splits it in the browser into an `authKey`, sent in its place, and a key that stays on the device to unwrap the user's account key. Sign-up and sign-in only accept an `authKey`.
+Starling never sees a password. [`@byearlybird/starling-client`](packages/starling-client/README.md) splits it in the browser into an `authKey`, sent in its place, and a key that stays on the device to unwrap the user's account key. Sign-up and sign-in only accept an `authKey`.
 
 ```ts
 // Sign up
-const { keys, recoveryCode, accountKey } = await createAccountKey({ email, password });
-// Have the user save the recoveryCode, then:
-await api.auth.signUp({ email, ...keys });
+const newAccount = await createAccountKey({ email, password });
+// Have the user save newAccount.recoveryCode, then:
+await account.signUp(email, newAccount);
 
 // Sign in
-const { authKey, wrappingKey } = await derivePasswordKeys({ email, password });
-const { wrappedKey } = await api.auth.signIn({ email, authKey });
-const accountKey = await unwrapAccountKey(wrappedKey, wrappingKey);
-
-// Either way, accountKey is 32 bytes to encrypt the user's data with
+await account.signIn({ email, password });
 ```
+
+Either way, the device then holds the account key, 32 bytes that encrypt the user's data.
 
 Your app chooses which fields to encrypt, and they are encrypted before StarlingDB stores them. **Starling, and the admin in its dashboard, can read every field you don't.** Record IDs, field names, and when things sync are always visible.
 
@@ -100,15 +98,7 @@ The client [does it for the fields you list](packages/starling-client/README.md#
 The email is part of how a user's keys are made, so a new email needs new keys as much as a new password does. Either way, ask for the current password:
 
 ```ts
-const current = await derivePasswordKeys({ email, password });
-const { wrappedKey } = await api.auth.signIn({ email, authKey: current.authKey });
-const accountKey = await unwrapAccountKey(wrappedKey, current.wrappingKey);
-const login = { email: newEmail, password: newPassword }; // or the same as before
-const keys = await rewrapAccountKey(accountKey, login);
-const { token } = await api.auth.changeCredentials({
-  current: { email, authKey: current.authKey },
-  next: { email: login.email, ...keys },
-});
+await account.changeLogin({ currentPassword, email: newEmail, password: newPassword }); // or only one
 ```
 
 The user keeps their ID, data and recovery code. Their other devices are signed out, and any reset link stops working.

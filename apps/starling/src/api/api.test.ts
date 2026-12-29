@@ -234,7 +234,7 @@ test("a refusal says why, such as an app sending the password itself", async () 
   ).toMatchObject({
     code: "BAD_REQUEST",
     message:
-      "Expected an email address; Expected an authKey from @starling/account-key, never the password itself; Expected a wrappedKey and a recoveryWrappedKey from @starling/account-key",
+      "Expected an email address; Expected an authKey from @byearlybird/starling-client, never the password itself; Expected a wrappedKey and a recoveryWrappedKey from @byearlybird/starling-client",
   });
   expect(await refusal("/api/nope", {})).toMatchObject({ code: "NOT_FOUND" });
 });
