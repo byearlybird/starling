@@ -128,7 +128,7 @@ export function host(
 }
 
 class Opened {
-  private readonly db: Promise<SharedDb>;
+  private readonly db: Promise<{ shared: SharedDb; kind: DatabaseDefinition }>;
   /** The channel to other tabs that have the same file open. Each side hears of the other's writes through it. */
   private readonly tabs: BroadcastChannel;
   private closed = false;
@@ -143,8 +143,7 @@ class Opened {
       handle: number;
       database: string;
     },
-    /** The definition whose queries and mutators the page calls. `undefined` if none has the name. */
-    private readonly kind: DatabaseDefinition | undefined,
+    kind: DatabaseDefinition | undefined,
     private readonly adapter: FileAdapter,
     private readonly post: (message: ToPage) => void,
     private readonly send: SyncFetch,
@@ -161,7 +160,7 @@ class Opened {
           "invalid",
           `"${options.database}" has private fields, so it needs a fieldKey to sync`,
         );
-      return open(file, { adapter });
+      return { shared: await open(file, { adapter }), kind };
     })();
     this.db.catch(() => {}); // Not lost: the first call on it reports why it didn't open.
     this.tabs = new BroadcastChannel(`@byearlybird/starling-client:${file}`);
@@ -174,11 +173,11 @@ class Opened {
   ): Promise<unknown> {
     if (message.type === "sync") return this.sync();
     if (message.type === "close") return this.close(message.destroy);
-    const shared = await this.db;
+    const { shared, kind } = await this.db;
     const { group, name } = message;
     const what = group === "queries" ? "query" : "mutator";
-    const run = Object.hasOwn(this.kind![group], name)
-      ? this.kind![group][name]
+    const run = Object.hasOwn(kind[group], name)
+      ? kind[group][name]
       : undefined;
     if (!run)
       throw dbError(
@@ -194,7 +193,7 @@ class Opened {
             throw dbError("invalid", `${name} is a query, so it can't write`);
           wrote = true;
         });
-        const { privateFields } = this.kind!;
+        const { privateFields } = kind;
         return run(
           privateFields
             ? withPrivateFields(noted, privateFields, this.options.fieldKey)
@@ -278,7 +277,8 @@ class Opened {
       this.changed(true);
     };
     try {
-      await sync(await this.db, httpExchange(url, this.send), {
+      const { shared } = await this.db;
+      await sync(shared, httpExchange(url, this.send), {
         onChange: () => (timer ??= setTimeout(tell, TELL_EVERY_MS)),
       });
     } finally {
@@ -300,7 +300,7 @@ class Opened {
     this.closed = true;
     clearTimeout(this.pollTimer);
     this.tabs.close();
-    await (await this.db.catch(() => undefined))?.close();
+    await (await this.db.catch(() => undefined))?.shared.close();
     if (destroy) await this.adapter.remove(this.options.file);
   }
 }

@@ -14,10 +14,10 @@ import {
   type NewAccount,
 } from "@byearlybird/starling-client";
 import { useState, type FormEvent } from "react";
-import { logAndDescribeError } from "../errors";
 import { CenteredPage } from "../components/centered-page";
 import { RecoveryCode } from "../components/recovery-code";
 import { account } from "../sync";
+import { useAction } from "../use-action";
 
 export const signInPage = createPage({
   component: () => (
@@ -36,29 +36,22 @@ function SignInForm() {
   const [password, setPassword] = useState("");
   /** Made on this device, but not sent until its recovery code is saved. */
   const [newAccount, setNewAccount] = useState<NewAccount | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, setIsPending] = useState(false);
+  const { error, isPending, run, clearError } = useAction();
 
-  async function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setIsPending(true);
-    setError(null);
-    try {
+    void run(async () => {
       if (isNewUser) {
         setNewAccount(await createAccountKey({ email, password }));
       } else {
         await account.signIn({ email, password });
       }
-    } catch (error) {
-      setError(logAndDescribeError(error));
-    } finally {
-      setIsPending(false);
-    }
+    });
   }
 
   function handleToggle() {
     setIsNewUser(!isNewUser);
-    setError(null);
+    clearError();
   }
 
   if (newAccount) {

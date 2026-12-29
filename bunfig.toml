@@ -1,4 +1,3 @@
-
 [install]
 # Keeps every dependency in the root node_modules, the only one Railway's builder is sure to deploy.
 linker = "hoisted"
@@ -10,7 +9,3 @@ env = "BUN_PUBLIC_*"
 [test]
 # Reads StarlingDB's WebAssembly from disk, before a test file's DOM replaces the `URL` it does that with.
 preload = ["@byearlybird/starling-db/node"]
-
-[lint]
-
-[lint.rules]

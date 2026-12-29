@@ -281,7 +281,20 @@ export function createWorkerClient<
         return shutting;
       };
 
-      const controls: Controls = {
+      const remote = (group: "queries" | "mutators") =>
+        Object.fromEntries(
+          Object.keys(kind[group]).map((name) => [
+            name,
+            (...args: unknown[]) => {
+              postOpen();
+              return request({ type: "call", handle, group, name, args });
+            },
+          ]),
+        );
+
+      const db: Handle<any> = {
+        query: remote("queries"),
+        mutate: remote("mutators"),
         get status() {
           return state.status;
         },
@@ -307,21 +320,6 @@ export function createWorkerClient<
         },
         destroy: () => shut(true),
       };
-      const remote = (group: "queries" | "mutators") =>
-        Object.fromEntries(
-          Object.keys(kind[group]).map((name) => [
-            name,
-            (...args: unknown[]) => {
-              postOpen();
-              return request({ type: "call", handle, group, name, args });
-            },
-          ]),
-        );
-      // Copies the property descriptors, so `status` and `closed` stay getters.
-      const db: Handle<any> = Object.defineProperties(
-        { query: remote("queries"), mutate: remote("mutators") },
-        Object.getOwnPropertyDescriptors(controls),
-      ) as Handle<any>;
       shared.set(file, { db, opens: 1 });
       return db;
     },

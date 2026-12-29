@@ -5,6 +5,7 @@ type Action = {
   error: string | null;
   isPending: boolean;
   run: (action: () => Promise<void>) => Promise<void>;
+  clearError: () => void;
 };
 
 export function useAction(): Action {
@@ -23,5 +24,5 @@ export function useAction(): Action {
     }
   }
 
-  return { error, isPending, run };
+  return { error, isPending, run, clearError: () => setError(null) };
 }

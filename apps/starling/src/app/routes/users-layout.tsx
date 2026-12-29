@@ -16,6 +16,7 @@ import type { User } from "@starling/contract";
 import { use, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DashboardNameContext } from "../dashboard-name";
 import { api } from "../client";
+import { router } from "../router";
 import { signOut } from "../session-actions";
 import { useAction } from "../use-action";
 
@@ -120,7 +121,9 @@ function UserSearch({
             {matches.map((user) => (
               <SidebarNavItem
                 key={user.id}
-                href={`/admin/users/${user.id}`}
+                href={router.href("/admin/users/:id", {
+                  params: { id: user.id },
+                })}
                 active={user.id === openUserId}
               >
                 <span className="min-w-0 truncate">{user.email}</span>
