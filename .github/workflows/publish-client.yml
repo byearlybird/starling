@@ -25,6 +25,6 @@ jobs:
         run: test "$GITHUB_REF_NAME" = "client-v$(jq -r .version packages/starling-client/package.json)"
       - run: bun install --frozen-lockfile
       - run: bun check
-      - run: bun test
+      - run: bun test --parallel
       - run: bun run --filter @byearlybird/starling-client build
       - run: npm publish ./packages/starling-client/dist --access public

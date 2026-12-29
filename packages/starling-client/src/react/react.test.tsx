@@ -299,15 +299,6 @@ test("useSuspenseQuery throws a failed load to the error boundary", async () => 
   });
 });
 
-test("useSyncStatus, with no database, is the client's", async () => {
-  const { useSyncStatus } = setup();
-  function Status() {
-    return <p>{useSyncStatus()}</p>;
-  }
-  const { container } = await render(<Status />);
-  expect(container.textContent).toBe("synced");
-});
-
 test("a database with no opener argument is named by its name alone", async () => {
   const { useDatabase, useQuery } = setup();
   let settings!: ReturnType<typeof useDatabase<"settings">>;
@@ -465,14 +456,14 @@ test("useQueries runs one query per item, and closes a database that leaves the 
   expect(opens).toEqual(["a"]); // A new handle, so "a" had closed.
 });
 
-test("useSyncStatus, given a database, is that database's", async () => {
+test("useSyncStatus is the client's, or a database's when given one", async () => {
   const { useSyncStatus } = setup();
   function Status() {
-    return <p>{String(useSyncStatus(["notes", "local"]))}</p>;
+    return <p>{`${useSyncStatus()} ${useSyncStatus(["notes", "local"])}`}</p>;
   }
   const { container } = await render(<Status />);
   await settle();
-  expect(container.textContent).toBe("undefined"); // It doesn't sync.
+  expect(container.textContent).toBe("synced undefined"); // The database doesn't sync.
 });
 
 // Type tests. Each hook's arguments come from the database's opener, queries and mutators.

@@ -183,14 +183,38 @@ test("a token in use outlives its first expiry, but an expired one stays expired
   expect((await askWhose()).status).toBe(401);
 });
 
-test("the auth API can be called from another origin", async () => {
-  const preflight = await call("OPTIONS", "/api/auth/sign-in");
-  expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
-  expect(preflight.headers.get("access-control-allow-headers")).toContain(
-    "Authorization",
-  );
-  const failure = await call("GET", "/api/auth/user");
-  expect(failure.headers.get("access-control-allow-origin")).toBe("*");
+test("the auth and sync APIs can be called from any origin, or only from those listed", async () => {
+  const allowed = "https://app.example.com";
+  const elsewhere = "https://elsewhere.example";
+  const restricted = startServer([allowed, "http://localhost:3001"]);
+  try {
+    for (const [method, path] of [
+      ["OPTIONS", "/api/auth/sign-in"],
+      ["GET", "/api/auth/user"],
+      ["OPTIONS", "/api/databases/notes/sync"],
+      ["POST", "/api/databases/notes/sync"],
+    ] as const) {
+      const headersFor = async (origin: string, baseUrl: URL) =>
+        (await call(method, path, { headers: { origin }, baseUrl })).headers;
+
+      const open = await headersFor(elsewhere, server.url);
+      expect(open.get("access-control-allow-origin")).toBe("*");
+      if (method === "OPTIONS") {
+        expect(open.get("access-control-allow-headers")).toContain(
+          "Authorization",
+        );
+      }
+
+      const listed = await headersFor(allowed, restricted.url);
+      expect(listed.get("access-control-allow-origin")).toBe(allowed);
+      expect(listed.get("vary")).toContain("Origin");
+      const unlisted = await headersFor(elsewhere, restricted.url);
+      expect(unlisted.get("access-control-allow-origin")).toBeNull();
+      expect(unlisted.get("vary")).toContain("Origin");
+    }
+  } finally {
+    restricted.stop(true);
+  }
 });
 
 test("the admin API can't be called from another origin", async () => {
@@ -229,21 +253,6 @@ test("too many attempts are refused, invalid ones included, until a stated time"
   } finally {
     limited.stop(true);
   }
-});
-
-test("the admin deletes a user, revoking their tokens", async () => {
-  const headers = await signInAsAdmin();
-  const { user, token } = await createSignedInUser("managed@example.com");
-  expect(
-    (await call("DELETE", `/api/admin/users/${user.id}`, { headers })).status,
-  ).toBe(204);
-  expect(
-    (await call("GET", "/api/auth/user", { headers: bearer(token) })).status,
-  ).toBe(401);
-
-  const list = await call("GET", "/api/admin/users", { headers });
-  const { users } = (await list.json()) as { users: User[] };
-  expect(users).not.toContainEqual(user);
 });
 
 async function createSignedInUser(email: string) {
@@ -325,43 +334,6 @@ test("a sync request that StarlingDB can't read is refused, with the reason", as
   expect(await refusalOf(JSON.stringify({ v: 2, changes }))).toContain("notes/a");
 });
 
-test("a sync can be called from another origin, refusals included", async () => {
-  const path = "/api/databases/notes/sync";
-  const preflight = await call("OPTIONS", path);
-  expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
-  expect(preflight.headers.get("access-control-allow-headers")).toContain(
-    "Authorization",
-  );
-  const refusal = await call("POST", path, { body: {} });
-  expect(refusal.headers.get("access-control-allow-origin")).toBe("*");
-});
-
-test("only allowed origins can call the auth and sync APIs, once they're listed", async () => {
-  const allowed = "https://app.example.com";
-  const restricted = startServer([allowed, "http://localhost:3001"]);
-  try {
-    for (const [method, path] of [
-      ["OPTIONS", "/api/auth/sign-in"],
-      ["GET", "/api/auth/user"],
-      ["OPTIONS", "/api/databases/notes/sync"],
-      ["POST", "/api/databases/notes/sync"],
-    ] as const) {
-      const allowedOriginFor = async (origin: string) => {
-        const response = await call(method, path, {
-          headers: { origin },
-          baseUrl: restricted.url,
-        });
-        expect(response.headers.get("vary")).toContain("Origin");
-        return response.headers.get("access-control-allow-origin");
-      };
-      expect(await allowedOriginFor(allowed)).toBe(allowed);
-      expect(await allowedOriginFor("https://elsewhere.example")).toBeNull();
-    }
-  } finally {
-    restricted.stop(true);
-  }
-});
-
 async function readUser(
   userId: string,
   headers: Record<string, string>,
@@ -370,7 +342,7 @@ async function readUser(
   return (await response.json()) as UserDetails;
 }
 
-test("the admin sees a user's databases, which are deleted with the user", async () => {
+test("the admin sees a user's databases, and deletes them, the user and their tokens", async () => {
   const headers = await signInAsAdmin();
   const { user, token } = await createSignedInUser("databases@example.com");
   expect(await readUser(user.id, headers)).toEqual({
@@ -386,8 +358,16 @@ test("the admin sees a user's databases, which are deleted with the user", async
   expect(databases[0]?.sizeBytes).toBeGreaterThan(0);
   expect(openDatabase?.name).toBe("notes");
 
+  const listUsers = async () => {
+    const list = await call("GET", "/api/admin/users", { headers });
+    return ((await list.json()) as { users: User[] }).users;
+  };
+  expect(await listUsers()).toContainEqual(user);
+
   const userPath = `/api/admin/users/${user.id}`;
-  await call("DELETE", userPath, { headers });
+  expect((await call("DELETE", userPath, { headers })).status).toBe(204);
+  expect(await listUsers()).not.toContainEqual(user);
+  expect(findUserByToken(db, token, Date.now())).toBeNull();
   expect((await call("GET", userPath, { headers })).status).toBe(404);
   expect(readdirSync(usersDir)).not.toContain(user.id);
 });

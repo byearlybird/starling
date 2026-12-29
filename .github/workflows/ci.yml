@@ -22,5 +22,5 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun check
-      - run: bun test
+      - run: bun test --parallel
       - run: bun run --filter @byearlybird/starling-client build

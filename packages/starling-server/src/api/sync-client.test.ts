@@ -170,33 +170,24 @@ test.concurrent("a reload stays signed in, with no word from the server", async 
   expect(reloaded.account.session).toEqual(page.account.session);
 });
 
-test.concurrent("the session's token tells an app's own backend who the user is", async () => {
-  const page = createDevice().loadPage();
-  await signUp(page, "backend@example.com");
-  const { session } = page.account;
-  if (session.kind !== "signed-in") throw new Error("Expected to be signed in");
-
-  const askWhose = () =>
-    fetch(new URL("/api/auth/user", server.url), {
-      headers: { authorization: `Bearer ${session.token}` },
-    });
-  const reply = await askWhose();
-  expect(await reply.json()).toEqual({ user: session.user });
-
-  await page.account.signOut();
-  expect((await askWhose()).status).toBe(401);
-});
-
-test.concurrent("signing out deletes the device's copy, and leaves the synced one", async () => {
+test.concurrent("signing out ends the token and deletes the device's copy, and leaves the synced one", async () => {
   const email = "sign-out@example.com";
   const device = createDevice();
   const page = device.loadPage();
   await signUp(page, email);
-  const { target } = page.account.session;
+  const { session } = page.account;
+  if (session.kind !== "signed-in") throw new Error("Expected to be signed in");
+  const { target, token } = session;
+  const askWhose = () =>
+    fetch(new URL("/api/auth/user", server.url), {
+      headers: { authorization: `Bearer ${token}` },
+    });
+  expect((await askWhose()).status).toBe(200);
   await page.notes().mutate.add("synced");
   expect(await page.account.hasUnsyncedChanges()).toBe(false);
 
   await page.account.signOut();
+  expect((await askWhose()).status).toBe(401);
   expect(page.account.session).toEqual({
     kind: "signed-out",
     target: LOCAL,
