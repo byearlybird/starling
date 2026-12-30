@@ -34,10 +34,10 @@
     "react": "^19"
   },
   "devDependencies": {
-    "happy-dom": "^20",
-    "playwright": "1.63.0",
     "@starling/account-key": "workspace:*",
     "@starling/contract": "workspace:*",
+    "happy-dom": "^21.0.4",
+    "playwright": "1.66.1",
     "react-dom": "^19"
   },
   "peerDependenciesMeta": {
