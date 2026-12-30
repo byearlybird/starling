@@ -21,16 +21,6 @@ export const browserFiles: Files = {
   remove: (file) => withLock(file, () => remove(file)),
 };
 
-/**
- * Tabs that still run starling-client 0.11 or earlier use the same lock, and keep it until they hear
- * "want" on a channel of the same name. So neither may be renamed. The lock is asked for first, as
- * such a tab looks for who is waiting in case it missed the message.
- */
 function withLock<R>(file: string, run: () => Promise<R>): Promise<R> {
-  const name = `starlingdb:${file}`;
-  const result = navigator.locks.request(name, run);
-  const channel = new BroadcastChannel(name);
-  channel.postMessage("want");
-  channel.close();
-  return result;
+  return navigator.locks.request(`starlingdb:${file}`, run);
 }

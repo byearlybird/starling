@@ -71,24 +71,6 @@ const tests: Record<string, () => Promise<void>> = {
     await first.removeFiles([file]);
     expectEqual((await second.listFiles()).includes(file), false);
   },
-
-  async "a tab on starling-client 0.11 gives up the file it keeps"() {
-    const file = newFile();
-    const wanted = Promise.withResolvers<void>();
-    const channel = new BroadcastChannel(`starlingdb:${file}`);
-    channel.onmessage = ({ data }) => {
-      if (data === "want") wanted.resolve();
-    };
-    const held = Promise.withResolvers<void>();
-    void navigator.locks.request(`starlingdb:${file}`, () => {
-      held.resolve();
-      return wanted.promise;
-    });
-    await held.promise;
-    const { db } = openTab(file);
-    await db.mutate.add("a");
-    expectEqual(await db.query.read("a"), 0);
-  },
 };
 
 Object.assign(window, { tests });
