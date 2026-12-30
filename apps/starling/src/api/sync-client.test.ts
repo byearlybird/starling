@@ -19,10 +19,11 @@ import { openDatabase } from "./user-store";
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
 
 const usersDir = mkdtempSync(path.join(tmpdir(), "sync-client-"));
+const db = openDatabase(":memory:");
 const server = Bun.serve({
   port: 0,
   routes: createApiRoutes({
-    db: openDatabase(":memory:"),
+    db,
     usersDir,
     adminPassword: "correct horse battery",
     secureCookie: true,
@@ -343,6 +344,27 @@ test.concurrent(
     expect(page.account.session.kind).toBe("signed-in");
     await elsewhere.notes().sync();
     expect(await elsewhere.notes().query.ids()).toEqual(["unsynced"]);
+  },
+);
+
+test.concurrent(
+  "a login change that's refused leaves no token behind",
+  async () => {
+    await signUp(createDevice().loadPage(), "held@example.com");
+    const page = createDevice().loadPage();
+    await signUp(page, "keeps-login@example.com");
+
+    await expect(
+      page.account.changeLogin({
+        currentPassword: password,
+        email: "held@example.com",
+      }),
+    ).rejects.toMatchObject({ code: "EMAIL_TAKEN" });
+    const tokens = db
+      .query("SELECT token_hash FROM tokens WHERE user_id = ?")
+      .all(userIdOf(page));
+    expect(tokens).toHaveLength(1);
+    await page.notes().sync();
   },
 );
 

@@ -15,6 +15,10 @@ export function RecoveryCode({
   const [isSaved, setIsSaved] = useState(false);
   const { error, isPending, run } = useAction();
 
+  function handleCopy() {
+    void run(() => navigator.clipboard.writeText(code));
+  }
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     void run(onSaved);
@@ -33,10 +37,7 @@ export function RecoveryCode({
       <code className="rounded-lg border border-border p-4 text-center select-all">
         {code}
       </code>
-      <Button
-        intent="secondary"
-        onClick={() => void navigator.clipboard.writeText(code)}
-      >
+      <Button intent="secondary" onClick={handleCopy}>
         Copy
       </Button>
       <label className="flex items-center gap-3">

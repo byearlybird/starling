@@ -256,7 +256,7 @@ export function createAccount({
         });
         const current = { email: user.email, authKey };
         // For the wrapped key. The change revokes the token that comes with it.
-        const { wrappedKey } = await api.auth.signIn(current);
+        const { wrappedKey, token } = await api.auth.signIn(current);
         const accountKey = await unwrapAccountKey(wrappedKey, wrappingKey);
         // A new email needs new keys as much as a new password does.
         const login = {
@@ -264,13 +264,13 @@ export function createAccount({
           password: password ?? currentPassword,
         };
         const keys = await rewrapAccountKey(accountKey, login);
-        await startSession(
-          await api.auth.changeCredentials({
-            current,
-            next: { email: login.email, ...keys },
-          }),
-          accountKey,
-        );
+        const changed = await api.auth
+          .changeCredentials({ current, next: { email: login.email, ...keys } })
+          .catch(async (error: unknown) => {
+            await tryRevokeToken(token);
+            throw error;
+          });
+        await startSession(changed, accountKey);
       },
 
       async hasUnsyncedChanges() {
