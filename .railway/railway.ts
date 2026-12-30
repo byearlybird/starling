@@ -8,7 +8,8 @@ import {
 } from "railway/iac";
 
 // Applied with `railway config apply`, not by pushing. Anything in the linked
-// project that isn't declared here gets deleted, so give it its own project.
+// environment that isn't declared here gets deleted, but for domains, which this can't add
+// (README.md). So give it its own project.
 export default defineRailway(() => {
   // For both services, so that the demo isn't left calling an older Starling than it was built for.
   const source = github("byearlybird/starling", {

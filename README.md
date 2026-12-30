@@ -46,6 +46,8 @@ To release a version, raise it in `apps/starling/package.json`. Merging that to 
 5. Generate a domain for `starling` in its networking settings, then one for `demo`.
 6. Redeploy `demo`, which finds Starling by its domain and won't start without one.
 
+To add an environment, such as `stage`, with users and data of its own, run `railway environment new stage`, then `railway environment stage` to link it, and follow steps 3 to 6. Run `railway environment production` afterwards to link production again. A custom domain is added in Railway too, not in `railway.ts`.
+
 Anyone who signs up in the demo gets a real account in this Starling.
 
 ## Use it from an app
