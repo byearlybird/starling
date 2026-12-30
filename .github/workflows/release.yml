@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths: [apps/starling/package.json]
+  workflow_dispatch:
 
 permissions:
   contents: write # to create the tag and release
@@ -24,7 +25,8 @@ jobs:
       - run: bun install --frozen-lockfile
       # Checks types too.
       - run: bun lint --max-warnings=0
-      - run: bun test --parallel
+      # Stretching passwords is slow by design, and takes some tests past the default 5 s on two cores.
+      - run: bun test --parallel --timeout=30000
       - name: Publish the Docker image
         run: |
           version=$(jq -r .version apps/starling/package.json)
