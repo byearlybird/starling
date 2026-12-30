@@ -17,12 +17,12 @@ export default defineRailway(() => {
   });
 
   // Spelled out as Railway created it, or the next apply would try to clear both.
-  const data = volume("sync-data", {
+  const data = volume("starling-data", {
     sizeMB: 5000,
     region: "us-east4-eqdc4a",
   });
 
-  const sync = service("sync", {
+  const starling = service("starling", {
     source,
     build: {
       builder: "DOCKERFILE",
@@ -47,9 +47,9 @@ export default defineRailway(() => {
     env: {
       // In a string, Railway's variable becomes a reference that it resolves when it deploys.
       // eslint-disable-next-line @typescript-eslint/restrict-template-expressions, @typescript-eslint/no-base-to-string
-      BUN_PUBLIC_STARLING_URL: `https://${sync.env.RAILWAY_PUBLIC_DOMAIN}`,
+      BUN_PUBLIC_STARLING_URL: `https://${starling.env.RAILWAY_PUBLIC_DOMAIN}`,
     },
   });
 
-  return project("sync", { resources: [sync, data, demo] });
+  return project("starling", { resources: [starling, data, demo] });
 });
