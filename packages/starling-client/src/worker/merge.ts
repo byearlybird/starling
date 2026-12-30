@@ -1,8 +1,8 @@
-import { open, sync } from "@byearlybird/starling-db";
-import type { FileAdapter, HeldDb, Tx } from "@byearlybird/starling-db";
+import type { Db, Tx } from "@byearlybird/starling-db";
 import type { DatabaseDefinition } from "./database";
 import { dbError } from "./error";
-import { httpExchange, type SyncFetch } from "./http";
+import type { Files } from "./files";
+import { syncOverHttp, type SyncFetch } from "./http";
 import { withPrivateFields } from "./private-fields";
 import type { MergeOptions } from "./protocol";
 
@@ -14,7 +14,7 @@ import type { MergeOptions } from "./protocol";
 export async function mergeFile(
   { database, from, to }: MergeOptions,
   definition: DatabaseDefinition | undefined,
-  adapter: FileAdapter,
+  files: Files,
   send: SyncFetch,
 ): Promise<void> {
   if (!definition)
@@ -22,29 +22,28 @@ export async function mergeFile(
       "invalid",
       `this device holds a database named "${database}", which isn't in \`databases\``,
     );
-  const source = await open(from, { adapter });
-  const everything = await source.use(readAll).finally(() => source.close());
+  const everything = await files.use(from, readAll);
   if (everything.every(({ records }) => records.length === 0)) return;
 
   const { privateFields = {} } = definition;
-  const exchange = httpExchange(to.sync.url, send);
-  const target = await open(to.file, { adapter });
-  try {
-    await sync(target, exchange);
-    await target.use((db) =>
-      db.transaction((tx) =>
-        addMissing(withPrivateFields(tx, privateFields, to.fieldKey), everything),
-      ),
-    );
-    await sync(target, exchange);
-  } finally {
-    await target.close();
-  }
+  const syncTarget = () =>
+    syncOverHttp({
+      use: (run) => files.use(to.file, run),
+      url: to.sync.url,
+      send,
+    });
+  await syncTarget();
+  await files.use(to.file, (db) =>
+    db.transaction((tx) =>
+      addMissing(withPrivateFields(tx, privateFields, to.fieldKey), everything),
+    ),
+  );
+  await syncTarget();
 }
 
 type Everything = ReturnType<typeof readAll>;
 
-function readAll(db: HeldDb) {
+function readAll(db: Db) {
   return db
     .collections()
     .map((collection) => ({ collection, records: db.query(collection) }));

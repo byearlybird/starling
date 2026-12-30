@@ -1,5 +1,5 @@
 import type { SyncReply, SyncRequest } from "@byearlybird/starling-db";
-import { Db, diskFile } from "@byearlybird/starling-db/node";
+import { open } from "@byearlybird/starling-db/node";
 import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import type { Collection, UserDatabase } from "@starling/contract";
@@ -19,7 +19,7 @@ export function answerSync(
   request: SyncRequest,
 ): SyncReply {
   mkdirSync(path.join(usersDir, userId), { recursive: true });
-  const db = new Db(diskFile(databasePath(usersDir, userId, name)));
+  const db = open(databasePath(usersDir, userId, name));
   try {
     return db.answerSync(request);
   } finally {
@@ -56,7 +56,7 @@ export function readUserDatabase(
   );
   if (!isListed) return null;
 
-  const db = new Db(diskFile(databasePath(usersDir, userId, name)));
+  const db = open(databasePath(usersDir, userId, name));
   try {
     return db.collections().map((collection) => ({
       name: collection,

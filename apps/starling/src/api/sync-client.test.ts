@@ -1,11 +1,14 @@
-import { memory, type FileAdapter } from "@byearlybird/starling-db";
 import { createAccountKey } from "@starling/account-key";
 import {
   createStarlingClient,
   OtherAccountError,
 } from "@byearlybird/starling-client";
 import { defineDatabase } from "@byearlybird/starling-client/worker";
-import { memoryWorker } from "@byearlybird/starling-client/worker/memory";
+import {
+  memoryFiles,
+  memoryWorker,
+  type Files,
+} from "@byearlybird/starling-client/worker/memory";
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -58,14 +61,19 @@ function createStorage() {
 
 /** A browser that keeps its files and storage when its page loads again. */
 function createDevice() {
-  const files = memory();
+  const stored = memoryFiles();
   let beforeNewFile = async (_name: string): Promise<void> => {};
-  const adapter: FileAdapter = {
-    ...files,
-    async open(name, onWanted) {
-      const isNew = !(await files.list()).includes(name);
-      if (isNew) await beforeNewFile(name);
-      return files.open(name, onWanted);
+  let isRemoveRefused = false;
+  const files: Files = {
+    ...stored,
+    async use(file, run) {
+      const isNew = !(await stored.list()).includes(file);
+      if (isNew) await beforeNewFile(file);
+      return stored.use(file, run);
+    },
+    async remove(file) {
+      if (isRemoveRefused) throw new Error("the browser refused to delete it");
+      return stored.remove(file);
     },
   };
   const storage = createStorage();
@@ -74,7 +82,7 @@ function createDevice() {
     const { client, account } = createStarlingClient(databases, {
       url: server.url.href,
       storage,
-      worker: () => memoryWorker(databases, adapter),
+      worker: () => memoryWorker(databases, files),
       open: { notes: () => "notes", folder: (id: string) => `folder-${id}` },
     });
     return {
@@ -85,9 +93,9 @@ function createDevice() {
   }
   return {
     loadPage,
-    listFiles: files.list,
-    /** Keeps a file open, as a tab that's busy with it does. */
-    hold: (name: string) => files.open(name, () => {}),
+    listFiles: stored.list,
+    refuseRemoves: () => void (isRemoveRefused = true),
+    allowRemoves: () => void (isRemoveRefused = false),
     beforeNewFile: (run: typeof beforeNewFile) => void (beforeNewFile = run),
   };
 }
@@ -204,19 +212,18 @@ test.concurrent("signing out ends the token and deletes the device's copy, and l
   expect(await page.folder("a").query.ids()).toEqual(["synced"]);
 });
 
-test.concurrent("a file left by signing out, as another tab had it open, goes when the app next loads", async () => {
+test.concurrent("a file that signing out couldn't delete goes when the app next loads", async () => {
   const device = createDevice();
   const page = device.loadPage();
   await signUp(page, "left@example.com");
   await page.notes().mutate.add("note");
-  await page.notes().sync(); // Or it would wait for the file that's held below.
-  const [file] = await device.listFiles();
-  const otherTab = await device.hold(file!);
+  const files = await device.listFiles();
 
+  device.refuseRemoves();
   await page.account.signOut();
-  expect(await device.listFiles()).toEqual([file!]);
+  expect(await device.listFiles()).toEqual(files);
 
-  otherTab.close();
+  device.allowRemoves();
   device.loadPage();
   await until(async () => (await device.listFiles()).length === 0);
 });
@@ -236,7 +243,7 @@ test.concurrent("a tab that loads during a sign-in leaves the files being filled
 
   const signingUp = signUp(page, "second-tab@example.com");
   await paused.promise;
-  // Time for `notes` to be filled and closed, as a file that's open isn't deleted anyway.
+  // Time for `notes` to be filled.
   await Bun.sleep(200);
   const files = await device.listFiles();
   expect(files).toHaveLength(3);

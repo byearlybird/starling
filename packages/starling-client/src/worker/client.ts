@@ -80,7 +80,6 @@ export type WorkerClient<Databases extends Record<string, DatabaseDefinition>> =
   /** Closes every database, however many opens each has. */
   closeAll(): Promise<void>;
   listFiles(): Promise<string[]>;
-  /** Leaves a file that's open where it is. */
   removeFiles(files: string[]): Promise<void>;
   mergeFile(options: MergeOptions): Promise<void>;
 };

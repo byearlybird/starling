@@ -13,7 +13,7 @@ export type SyncOptions = {
 };
 
 export type OpenOptions = {
-  /** The database's file in this origin's OPFS, as `open` from `@byearlybird/starling-db` takes it, such as `tasks.starling`. */
+  /** The database's file in this origin's OPFS, as `open` from `@byearlybird/starling-db/web` takes it, such as `tasks.starling`. */
   file: string;
   sync?: SyncOptions;
   /**

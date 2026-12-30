@@ -1,7 +1,7 @@
 /**
  * A database's file on this device. Each copy of a user's data that a device makes has an ID of its
- * own, and signing in or out starts a new copy. So a file of an earlier copy is never opened again,
- * and can be deleted whenever no tab has it open.
+ * own, and signing in or out starts a new copy. So a file of an earlier copy is never needed again,
+ * and can be deleted at any time.
  */
 export type DeviceFile = {
   copyId: string;

@@ -1,5 +1,4 @@
-import { sync, type SyncReply } from "@byearlybird/starling-db";
-import { Db, memoryFile } from "@byearlybird/starling-db/node";
+import { openMemory, sync, type SyncReply } from "@byearlybird/starling-db";
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -262,8 +261,8 @@ async function createSignedInUser(email: string) {
 }
 
 /** A copy of a database, as an app on one of the user's devices holds it. */
-function createDevice(token: string, database: string) {
-  const copy = new Db<{ notes: { text: string } }>(memoryFile());
+async function openDevice(token: string, database: string) {
+  const copy = await openMemory<{ notes: { text: string } }>();
   const path = `/api/databases/${database}/sync`;
   return {
     add: (id: string, text: string) => copy.insert("notes", id, { text }),
@@ -279,13 +278,19 @@ function createDevice(token: string, database: string) {
   };
 }
 
+/** Starling makes a database when a device first syncs it. */
+async function createDatabase(token: string, name: string) {
+  const device = await openDevice(token, name);
+  await device.sync();
+}
+
 test("a user's devices sync each database apart, and from other users", async () => {
   const ada = await createSignedInUser("ada.syncs@example.com");
   const grace = await createSignedInUser("grace.syncs@example.com");
-  const phone = createDevice(ada.token, "notes");
-  const tablet = createDevice(ada.token, "notes");
-  const otherDatabase = createDevice(ada.token, "work");
-  const otherUser = createDevice(grace.token, "notes");
+  const phone = await openDevice(ada.token, "notes");
+  const tablet = await openDevice(ada.token, "notes");
+  const otherDatabase = await openDevice(ada.token, "work");
+  const otherUser = await openDevice(grace.token, "notes");
   phone.add("n1", "from the phone");
   tablet.add("n2", "from the tablet");
 
@@ -351,8 +356,8 @@ test("the admin sees a user's databases, and deletes them, the user and their to
     openDatabase: null,
   });
 
-  await createDevice(token, "work").sync();
-  await createDevice(token, "notes").sync();
+  await createDatabase(token, "work");
+  await createDatabase(token, "notes");
   const { databases, openDatabase } = await readUser(user.id, headers);
   expect(databases.map((database) => database.name)).toEqual(["notes", "work"]);
   expect(databases[0]?.sizeBytes).toBeGreaterThan(0);
@@ -375,12 +380,12 @@ test("the admin sees a user's databases, and deletes them, the user and their to
 test("the admin reads what a user's database holds, up to 100 records a collection", async () => {
   const headers = await signInAsAdmin();
   const { user, token } = await createSignedInUser("contents@example.com");
-  const device = createDevice(token, "notes");
+  const device = await openDevice(token, "notes");
   for (let i = 0; i < 101; i++) {
     device.add(`n${String(i).padStart(3, "0")}`, `note ${i}`);
   }
   await device.sync();
-  await createDevice(token, "a-first-one").sync();
+  await createDatabase(token, "a-first-one");
 
   const response = await call(
     "GET",
@@ -402,8 +407,8 @@ test("reading a database that isn't the user's finds nothing, and creates nothin
   const headers = await signInAsAdmin();
   const owner = await createSignedInUser("owner@example.com");
   const other = await createSignedInUser("other@example.com");
-  await createDevice(owner.token, "notes").sync();
-  await createDevice(other.token, "work").sync();
+  await createDatabase(owner.token, "notes");
+  await createDatabase(other.token, "work");
 
   const names = ["notes", `..%2F${owner.user.id}%2Fnotes`];
   for (const name of names) {
@@ -418,7 +423,7 @@ test("reading a database that isn't the user's finds nothing, and creates nothin
 test("an ID that isn't a user's never reaches the file system", async () => {
   const headers = await signInAsAdmin();
   const { token } = await createSignedInUser("bystander@example.com");
-  await createDevice(token, "notes").sync();
+  await createDatabase(token, "notes");
 
   const escape = "/api/admin/users/..%2F";
   expect((await call("GET", escape, { headers })).status).toBe(404);
@@ -495,7 +500,7 @@ test("recovering keeps the user's data, and signs them out elsewhere", async () 
   const headers = await signInAsAdmin();
   const email = "recovers@example.com";
   const { user, token } = await createSignedInUser(email);
-  const device = createDevice(token, "notes");
+  const device = await openDevice(token, "notes");
   device.add("n1", "still here");
   await device.sync();
 
@@ -523,7 +528,7 @@ test("recovering keeps the user's data, and signs them out elsewhere", async () 
   });
   const session = (await signIn.json()) as Session;
   expect(session.wrappedKey).toBe(keys.wrappedKey);
-  const newDevice = createDevice(session.token, "notes");
+  const newDevice = await openDevice(session.token, "notes");
   await newDevice.sync();
   expect(newDevice.texts()).toEqual(["still here"]);
 
@@ -544,7 +549,7 @@ test("a password replaced while it's being checked doesn't sign in", async () =>
 test("starting over deletes the user's data, and gives them a new ID", async () => {
   const email = "starts.over@example.com";
   const { user, token } = await createSignedInUser(email);
-  await createDevice(token, "notes").sync();
+  await createDatabase(token, "notes");
   const { secret } = createReset(db, user.id, Date.now());
 
   await call("POST", "/api/reset/start-over", {
@@ -572,7 +577,7 @@ test("a reset link expires, and stops working when another is made", async () =>
 test("changing an email and password keeps the user's data, and signs them out elsewhere", async () => {
   const email = "changes@example.com";
   const { user, token } = await createSignedInUser(email);
-  const device = createDevice(token, "notes");
+  const device = await openDevice(token, "notes");
   device.add("n1", "still here");
   await device.sync();
   const reset = createReset(db, user.id, Date.now());
@@ -595,7 +600,7 @@ test("changing an email and password keeps the user's data, and signs them out e
   expect(await startSession(db, next, Date.now())).toMatchObject({
     wrappedKey: next.wrappedKey,
   });
-  const newDevice = createDevice(session.token, "notes");
+  const newDevice = await openDevice(session.token, "notes");
   await newDevice.sync();
   expect(newDevice.texts()).toEqual(["still here"]);
 
@@ -630,7 +635,7 @@ test("a taken email or wrong password changes nothing", async () => {
 test("a user deletes their account and data, but only with their password", async () => {
   const email = "leaves@example.com";
   const { user, token } = await createSignedInUser(email);
-  await createDevice(token, "notes").sync();
+  await createDatabase(token, "notes");
   const deleteAccount = async (authKey: string) =>
     (await call("POST", "/api/auth/delete-account", { body: { email, authKey } }))
       .status;

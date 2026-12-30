@@ -179,4 +179,7 @@ const db = client.open("tasks");
 await db.mutate.add("Buy milk");
 ```
 
+Each `memoryWorker` has files of its own. To have several share them, as a browser's tabs do, make
+one `memoryFiles()` (from the same entry) and pass it to each: `memoryWorker(databases, files)`.
+
 Outside a browser, also pass `url`, and a `storage` with `localStorage`'s `getItem` and `setItem`.

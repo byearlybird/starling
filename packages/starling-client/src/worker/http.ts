@@ -1,6 +1,11 @@
 // The device's half of syncing over HTTP. StarlingDB makes each request and reads each reply, and
 // knows nothing of how they travel.
-import type { SyncReply, SyncRequest } from "@byearlybird/starling-db";
+import {
+  sync,
+  type Db,
+  type SyncReply,
+  type SyncRequest,
+} from "@byearlybird/starling-db";
 import { dbError } from "./error";
 
 export type SyncFetch = (
@@ -9,10 +14,34 @@ export type SyncFetch = (
 ) => Promise<Response>;
 
 /**
- * For `sync` from `@byearlybird/starling-db`. An error's `code` is "network" if no whole answer came
- * back, and "http" if the server refused the request, which adds its `status`.
+ * Syncs the database that `use` lends with the server at `url`. Each step is a `use` of its own, so
+ * other tabs can have the file while a request is out.
+ *
+ * An error's `code` is "network" if no whole answer came back, and "http" if the server refused the
+ * request, which adds its `status`.
  */
-export function httpExchange(
+export async function syncOverHttp({
+  use,
+  url,
+  send,
+  onChange,
+}: {
+  use: <R>(run: (db: Db) => R) => Promise<R>;
+  url: string;
+  send: SyncFetch;
+  onChange?: () => void;
+}): Promise<void> {
+  await sync(
+    {
+      startSync: () => use((db) => db.startSync()),
+      syncStep: (syncer, reply) => use((db) => db.syncStep(syncer, reply)),
+    },
+    httpExchange(url, send),
+    { onChange },
+  );
+}
+
+function httpExchange(
   url: string,
   send: SyncFetch,
 ): (request: SyncRequest) => Promise<SyncReply> {

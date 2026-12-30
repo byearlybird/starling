@@ -145,7 +145,8 @@ export function createStarlingClient<
 
   async function mergeAll(from: SavedCopy, to: AccountCopy): Promise<void> {
     const files = await listCopy(from);
-    // Waits for them all even if one fails, as a file that's still in use can't be deleted.
+    // Waits for them all even if one fails, as one still running would make its file again after
+    // it's deleted.
     const merges = await Promise.allSettled(
       files.map((file) =>
         workerClient.mergeFile({
@@ -169,7 +170,7 @@ export function createStarlingClient<
     );
   }
 
-  /** What's left, by an error or as another tab has it open, goes when the app next loads. */
+  /** What's left by an error goes when the app next loads. */
   async function removeOldFiles(): Promise<void> {
     try {
       const files = await listFiles();

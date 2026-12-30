@@ -1,8 +1,8 @@
-import { open, sync } from "@byearlybird/starling-db";
-import type { FileAdapter, SharedDb } from "@byearlybird/starling-db";
+import type { Db } from "@byearlybird/starling-db";
 import type { DatabaseDefinition } from "./database";
 import { dbError } from "./error";
-import { httpExchange, type SyncFetch } from "./http";
+import type { Files } from "./files";
+import { syncOverHttp, type SyncFetch } from "./http";
 import { mergeFile } from "./merge";
 import { withPrivateFields } from "./private-fields";
 import type {
@@ -46,13 +46,13 @@ function isExpected(error: unknown): boolean {
 const TELL_EVERY_MS = 500;
 
 /**
- * Answers the client on the other end of `port`, with its databases kept by `adapter`.
+ * Answers the client on the other end of `port`, with its databases kept in `files`.
  * `open` gets no answer. So a database that fails to open fails its first call instead.
  */
 export function host(
   port: Port,
   databases: Record<string, DatabaseDefinition>,
-  adapter: FileAdapter,
+  files: Files,
 ) {
   const opened = new Map<number, Opened>();
   const post = (message: ToPage) => port.postMessage(message);
@@ -69,14 +69,14 @@ export function host(
     });
 
   async function answer(message: Request): Promise<unknown> {
-    if (message.type === "list-files") return adapter.list();
+    if (message.type === "list-files") return files.list();
     if (message.type === "remove-files") {
-      await Promise.all(message.files.map((file) => adapter.remove(file)));
+      await Promise.all(message.files.map((file) => files.remove(file)));
       return;
     }
     if (message.type === "merge") {
       const definition = databases[message.database];
-      return mergeFile(message, definition, adapter, fetchOnPage);
+      return mergeFile(message, definition, files, fetchOnPage);
     }
     const database = opened.get(message.handle);
     if (!database) throw dbError("closed", "that database was closed");
@@ -103,7 +103,7 @@ export function host(
     if (data.type === "open") {
       opened.set(
         data.handle,
-        new Opened(data, databases[data.database], adapter, post, fetchOnPage),
+        new Opened(data, databases[data.database], files, post, fetchOnPage),
       );
       return;
     }
@@ -128,7 +128,6 @@ export function host(
 }
 
 class Opened {
-  private readonly db: Promise<{ shared: SharedDb; kind: DatabaseDefinition }>;
   /** The channel to other tabs that have the same file open. Each side hears of the other's writes through it. */
   private readonly tabs: BroadcastChannel;
   private closed = false;
@@ -143,29 +142,41 @@ class Opened {
       handle: number;
       database: string;
     },
-    kind: DatabaseDefinition | undefined,
-    private readonly adapter: FileAdapter,
+    private readonly definition: DatabaseDefinition | undefined,
+    private readonly files: Files,
     private readonly post: (message: ToPage) => void,
     private readonly send: SyncFetch,
   ) {
-    const { file } = options;
-    this.db = (async () => {
-      if (!kind)
-        throw dbError(
-          "invalid",
-          `no database is named "${options.database}": add it to serve()`,
-        );
-      if (kind.privateFields && options.sync && options.fieldKey === undefined)
-        throw dbError(
-          "invalid",
-          `"${options.database}" has private fields, so it needs a fieldKey to sync`,
-        );
-      return { shared: await open(file, { adapter }), kind };
-    })();
-    this.db.catch(() => {}); // Not lost: the first call on it reports why it didn't open.
-    this.tabs = new BroadcastChannel(`@byearlybird/starling-client:${file}`);
+    this.tabs = new BroadcastChannel(
+      `@byearlybird/starling-client:${options.file}`,
+    );
     this.tabs.onmessage = () => this.changed(false);
     if (options.sync) this.syncInBackground();
+  }
+
+  /** Checked on each use, as `open` has no answer to report it with. */
+  private requireDefinition(): DatabaseDefinition {
+    const { database, sync, fieldKey } = this.options;
+    if (!this.definition)
+      throw dbError(
+        "invalid",
+        `no database is named "${database}": add it to serve()`,
+      );
+    if (this.definition.privateFields && sync && fieldKey === undefined)
+      throw dbError(
+        "invalid",
+        `"${database}" has private fields, so it needs a fieldKey to sync`,
+      );
+    return this.definition;
+  }
+
+  /**
+   * Refuses once the database is closed. Otherwise a sync that was waiting for its server would make
+   * the file again after it was deleted, such as by signing out.
+   */
+  private async use<R>(run: (db: Db) => R): Promise<R> {
+    if (this.closed) throw dbError("closed", "that database was closed");
+    return this.files.use(this.options.file, run);
   }
 
   async handle(
@@ -173,11 +184,11 @@ class Opened {
   ): Promise<unknown> {
     if (message.type === "sync") return this.sync();
     if (message.type === "close") return this.close(message.destroy);
-    const { shared, kind } = await this.db;
+    const definition = this.requireDefinition();
     const { group, name } = message;
     const what = group === "queries" ? "query" : "mutator";
-    const run = Object.hasOwn(kind[group], name)
-      ? kind[group][name]
+    const run = Object.hasOwn(definition[group], name)
+      ? definition[group][name]
       : undefined;
     if (!run)
       throw dbError(
@@ -185,7 +196,7 @@ class Opened {
         `"${name}" is not a ${what} of "${this.options.database}"`,
       );
     let wrote = false;
-    const result = await shared.use((db) =>
+    const result = await this.use((db) =>
       db.transaction((tx) => {
         const noted = noting(tx, () => {
           // Thrown inside the transaction, so the write is rolled back.
@@ -193,7 +204,7 @@ class Opened {
             throw dbError("invalid", `${name} is a query, so it can't write`);
           wrote = true;
         });
-        const { privateFields } = kind;
+        const { privateFields } = definition;
         return run(
           privateFields
             ? withPrivateFields(noted, privateFields, this.options.fieldKey)
@@ -277,8 +288,11 @@ class Opened {
       this.changed(true);
     };
     try {
-      const { shared } = await this.db;
-      await sync(shared, httpExchange(url, this.send), {
+      this.requireDefinition();
+      await syncOverHttp({
+        use: (run) => this.use(run),
+        url,
+        send: this.send,
         onChange: () => (timer ??= setTimeout(tell, TELL_EVERY_MS)),
       });
     } finally {
@@ -300,7 +314,6 @@ class Opened {
     this.closed = true;
     clearTimeout(this.pollTimer);
     this.tabs.close();
-    await (await this.db.catch(() => undefined))?.shared.close();
-    if (destroy) await this.adapter.remove(this.options.file);
+    if (destroy) await this.files.remove(this.options.file);
   }
 }

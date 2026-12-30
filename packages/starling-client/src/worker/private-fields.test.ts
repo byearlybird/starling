@@ -1,9 +1,9 @@
-import { memory, open } from "@byearlybird/starling-db";
-import { Db, memoryFile } from "@byearlybird/starling-db/node";
+import { openMemory, type Db, type Json } from "@byearlybird/starling-db";
 import { expect, test } from "bun:test";
 import { createWorkerClient } from "./client";
 import { defineDatabase } from "./database";
-import { memoryWorker } from "./memory";
+import { memoryFiles, memoryWorker } from "./memory";
+import type { SyncFetch } from "./http";
 import type { OpenOptions } from "./protocol";
 
 type Page = { day: string; text: string; tags: string[] };
@@ -36,22 +36,26 @@ const page: Page = { day: "2026-09-01", text: "met Grace", tags: ["work"] };
 const keyOf = (byte: number) => new Uint8Array(32).fill(byte).toBase64();
 const fieldKey = keyOf(1);
 
+const refuseToSync: SyncFetch = () => {
+  throw new Error("this test wasn't meant to sync");
+};
+
 /** A page and its worker, with a way past them to what the files hold. */
-function createDevice(server = createServer()) {
-  const adapter = memory();
+function createDevice(fetch: SyncFetch = refuseToSync) {
+  const files = memoryFiles();
   const client = createWorkerClient(databases, {
-    worker: () => memoryWorker(databases, adapter),
-    fetch: server.fetch,
+    worker: () => memoryWorker(databases, files),
+    fetch,
   });
   return {
     open: (options: Partial<OpenOptions> = {}) =>
       client.open("diary", { file: "diary", fieldKey, ...options }),
-    stored: () => open<Schema>("diary", { adapter }),
+    useStored: <R>(run: (db: Db) => R) => files.use("diary", run),
   };
 }
 
-function createServer() {
-  const db = new Db<Schema>(memoryFile(), "server");
+async function createServer() {
+  const db = await openMemory<Schema>();
   let requestCount = 0;
   return {
     db,
@@ -68,7 +72,7 @@ test("private fields are stored as ciphertext and read back as they were", async
   const db = device.open();
   await db.mutate.add("1", page);
 
-  const stored = await (await device.stored()).use((held) => held.get("pages", "1"));
+  const stored = await device.useStored((db) => db.get("pages", "1"));
   expect(stored?.day).toBe(page.day);
   expect(JSON.stringify(stored)).not.toMatch(/Grace|work/);
 
@@ -80,12 +84,11 @@ test("private fields are stored as ciphertext and read back as they were", async
 // The notebook's users have data in this form, so it has to stay readable.
 test("reads what the notebook encrypted before this was part of the client", async () => {
   const device = createDevice();
-  const stored = await device.stored();
-  await stored.use((held) =>
-    held.insert("pages", "1", {
+  await device.useStored((db) =>
+    db.insert("pages", "1", {
       day: "2026-09-01",
       text: "yTWnVVTEDllqZyb8d6CUXX5HuUToK9RHiEbElcmWiM0GbTd2GYwtB3XBbg5k4bvIIgxe",
-      tags: "e1yCpkem40A4RYX_husokocCf_uPUbmj7ip62RcCP5gYIF3C0xwoq9lsYk8qG0O7" as never,
+      tags: "e1yCpkem40A4RYX_husokocCf_uPUbmj7ip62RcCP5gYIF3C0xwoq9lsYk8qG0O7",
     }),
   );
 
@@ -93,10 +96,10 @@ test("reads what the notebook encrypted before this was part of the client", asy
 });
 
 test("devices that edit different fields keep both edits, through a server that reads neither", async () => {
-  const server = createServer();
+  const server = await createServer();
   const sync = { url: "/sync" };
-  const laptop = createDevice(server).open({ sync });
-  const phone = createDevice(server).open({ sync });
+  const laptop = createDevice(server.fetch).open({ sync });
+  const phone = createDevice(server.fetch).open({ sync });
   await laptop.mutate.add("1", page);
   await laptop.sync();
   await phone.sync();
@@ -120,10 +123,9 @@ test("a value moved to another record or field, or never encrypted, is refused",
   const db = device.open();
   await db.mutate.add("1", page);
   await db.mutate.add("2", page);
-  const stored = await device.stored();
-  const read = (id: string) => stored.use((held) => held.get("pages", id)!);
-  const replaceText = (text: unknown) =>
-    stored.use((held) => held.update("pages", "2", { text: text as string }));
+  const read = (id: string) => device.useStored((db) => db.get("pages", id)!);
+  const replaceText = (text: Json | undefined) =>
+    device.useStored((db) => db.update("pages", "2", { text }));
 
   await replaceText((await read("1")).text);
   await expect(db.query.read("2")).rejects.toThrow();
@@ -150,14 +152,13 @@ test("each open file uses its own key, and another's opens nothing", async () =>
 });
 
 test("without a key, values are stored as they are and never sync", async () => {
-  const server = createServer();
-  const device = createDevice(server);
+  const server = await createServer();
+  const device = createDevice(server.fetch);
   const local = device.open({ fieldKey: undefined });
   await local.mutate.add("1", page);
-  const stored = await device.stored();
-  expect(await stored.use((held) => held.get("pages", "1"))).toEqual(page);
+  expect(await device.useStored((db) => db.get("pages", "1"))).toEqual(page);
 
-  const synced = createDevice(server).open({
+  const synced = createDevice(server.fetch).open({
     fieldKey: undefined,
     sync: { url: "/sync" },
   });

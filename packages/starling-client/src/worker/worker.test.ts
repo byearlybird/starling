@@ -1,6 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import type { Tx } from "@byearlybird/starling-db";
-import { Db, memoryFile } from "@byearlybird/starling-db/node";
+import { openMemory, type Db, type Tx } from "@byearlybird/starling-db";
 import { createWorkerClient } from "./client";
 import { defineDatabase } from "./database";
 import type { SyncFetch } from "./http";
@@ -162,6 +161,29 @@ test("destroy deletes a database's file, open or not, and its calls then reject"
   await starling.open("tasks", { file: "never-there" }).destroy(); // Nothing to delete is not an error.
 });
 
+test("a sync that waits for its server as the database is destroyed doesn't make the file again", async () => {
+  const server = await openMemory<Schema>();
+  const asked = Promise.withResolvers<void>();
+  const resumed = Promise.withResolvers<void>();
+  const { starling } = setup(async (_url, init) => {
+    asked.resolve();
+    await resumed.promise;
+    return answerFrom(server, init);
+  });
+  const db = starling.open("tasks", {
+    file: "deleted",
+    sync: { url: "/api/sync" },
+  });
+  const syncing = rejection(db.sync());
+  await asked.promise;
+  await db.destroy();
+  expect(await starling.listFiles()).toEqual([]);
+
+  resumed.resolve();
+  expect(await syncing).toBe("that database was closed");
+  expect(await starling.listFiles()).toEqual([]);
+});
+
 test("a database opened only to be destroyed never syncs", async () => {
   let requests = 0;
   const { starling } = setup(async () => {
@@ -192,7 +214,7 @@ test("an error keeps its code across the worker", async () => {
 });
 
 test("it syncs with the server after each action, and reports its status", async () => {
-  const server = new Db<Schema>(memoryFile(), "server");
+  const server = await openMemory<Schema>();
   const { starling } = setup(async (_url, init) => answerFrom(server, init));
   const db = starling.open("tasks", {
     file: "synced",
@@ -210,7 +232,7 @@ test("it syncs with the server after each action, and reports its status", async
 });
 
 test("onChange is called during a long sync, a few times a second, and for one that fails", async () => {
-  const server = new Db<Schema>(memoryFile(), "server");
+  const server = await openMemory<Schema>();
   server.transaction((tx) => {
     for (let n = 0; n < 20_000; n++) add(tx, `t${n}`, "x".repeat(200));
   });
@@ -256,7 +278,7 @@ test("onChange is called during a long sync, a few times a second, and for one t
 });
 
 test("a refused sync keeps its status, and one with no answer is offline until a sync gets through", async () => {
-  const server = new Db<Schema>(memoryFile(), "server");
+  const server = await openMemory<Schema>();
   let answer: (init: RequestInit) => Response = () =>
     new Response("sign in again", { status: 401 });
   const { starling } = setup(async (_url, init) => answer(init));
@@ -320,7 +342,7 @@ test("a sync that the server refuses is logged once, but not one that's offline 
 });
 
 test("with pollMs, a write on the server arrives without a write here", async () => {
-  const server = new Db<Schema>(memoryFile(), "server");
+  const server = await openMemory<Schema>();
   const { starling } = setup(async (_url, init) => answerFrom(server, init));
   const db = starling.open("tasks", {
     file: "polled",

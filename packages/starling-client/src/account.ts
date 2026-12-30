@@ -68,9 +68,9 @@ export type Account = {
   /** Whether signing out would lose changes. True whenever Starling can't be reached to ask. */
   hasUnsyncedChanges: () => Promise<boolean>;
   /**
-   * Deletes this device's copy of the data, synced or not. A file that another tab still has open
-   * goes once that tab lets go of it, or when the app next loads. Works offline too, but then the
-   * token this device had stays good until it expires.
+   * Deletes this device's copy of the data, synced or not. A file that can't be deleted goes when
+   * the app next loads. Works offline too, but then the token this device had stays good until it
+   * expires.
    */
   signOut: () => Promise<void>;
   /** Deletes the account and its synced data, and this device's copy. */
@@ -92,7 +92,7 @@ export type DeviceDatabases = {
   merge: (from: SavedCopy, to: AccountCopy) => Promise<void>;
   /** Rejects if any of the copy's databases can't be brought in step with Starling. */
   sync: (copy: SavedCopy) => Promise<void>;
-  /** Deletes the files of every copy but the saved one, except those that are open. Never rejects. */
+  /** Deletes the files of every copy but the saved one. Never rejects. */
   removeOldFiles: () => Promise<void>;
 };
 
