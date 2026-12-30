@@ -135,6 +135,10 @@ client.open("project", id);
   signs in or out.
 - **While it's open and someone is signed in, it syncs:** when it opens, after each write here, and
   every five seconds to hear of other devices' writes.
+- **The first write on a page asks the browser to keep the data,** with `navigator.storage.persist()`.
+  Otherwise a browser may delete it when the device runs low on space. Chrome and Safari decide by
+  themselves, and Firefox asks the user. If the answer is no, everything still works, and
+  `await navigator.storage.persisted()` is `false`.
 - **`client.remove("project", id)`** deletes a database's file from this browser, and closes it if
   it's open. What was synced stays in Starling.
 

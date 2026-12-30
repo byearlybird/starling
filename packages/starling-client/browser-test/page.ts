@@ -49,6 +49,20 @@ const tests: Record<string, () => Promise<void>> = {
     expectEqual(count >= 100, true);
   },
 
+  async "the first write asks the browser to keep the data, once"() {
+    let asked = 0;
+    navigator.storage.persist = () => {
+      asked++;
+      return Promise.resolve(true);
+    };
+    const { db } = openTab(newFile());
+    await db.query.read("a");
+    expectEqual(asked, 0);
+    await db.mutate.add("a");
+    await db.mutate.increment("a");
+    expectEqual(asked, 1);
+  },
+
   async "a file that another tab has open can be deleted"() {
     const file = newFile();
     const [first, second] = [openTab(file), openTab(file)];

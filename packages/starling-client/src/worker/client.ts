@@ -95,6 +95,7 @@ export function createWorkerClient<
   /** Why the worker didn't load, if it didn't. Every call then rejects with it. */
   let loadError: Error | undefined;
   let nextId = 0;
+  let hasAskedToPersist = false;
   const waiting = new Map<
     number,
     { resolve: (value: unknown) => void; reject: (error: Error) => void }
@@ -120,6 +121,20 @@ export function createWorkerClient<
       worker = started;
     }
     worker.postMessage(message);
+  }
+
+  /**
+   * Asks the browser not to delete this site's files when space runs low, as they may hold writes that
+   * are nowhere else. Asked at the first write, as Firefox then asks the user. Workers can't ask.
+   */
+  function askToPersist() {
+    if (hasAskedToPersist) return;
+    hasAskedToPersist = true;
+    // Missing outside a browser, and on a page that isn't served over HTTPS.
+    const storage = navigator.storage as Partial<StorageManager> | undefined;
+    storage?.persist?.().catch((error: unknown) => {
+      console.warn("Couldn't ask to keep this site's data", error);
+    });
   }
 
   /** `reason` is missing when the script couldn't be fetched. */
@@ -274,8 +289,10 @@ export function createWorkerClient<
         Object.fromEntries(
           Object.keys(kind[group]).map((name) => [
             name,
-            (...args: unknown[]) =>
-              request({ type: "call", handle, group, name, args }),
+            (...args: unknown[]) => {
+              if (group === "mutators") askToPersist();
+              return request({ type: "call", handle, group, name, args });
+            },
           ]),
         );
 
