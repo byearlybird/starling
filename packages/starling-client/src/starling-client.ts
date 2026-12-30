@@ -60,6 +60,14 @@ export type Client<
     database: K,
     ...arg: Parameters<Open[K]>
   ): Handle<Databases[K]>;
+  /**
+   * Deletes the file that `open` would open now from this browser, and closes it for everyone in this
+   * tab who has it open. Does nothing if there's no such file. What was synced stays in Starling.
+   */
+  remove<K extends keyof Databases & string>(
+    database: K,
+    ...arg: Parameters<Open[K]>
+  ): Promise<void>;
   /** The file that `open` would open now. */
   file<K extends keyof Databases & string>(
     database: K,
@@ -196,6 +204,8 @@ export function createStarlingClient<
       },
       onStatus: workerClient.onStatus,
       file: (database, ...arg) => pathOf(nameFile(database, arg)),
+      remove: async (database, ...arg) =>
+        workerClient.removeFiles([pathOf(nameFile(database, arg))]),
       open: (database, ...arg) =>
         workerClient.open(
           database,

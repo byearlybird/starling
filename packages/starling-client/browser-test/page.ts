@@ -12,6 +12,7 @@ function openTab(file: string) {
   return {
     db: client.open("counters", { file }),
     listFiles: client.listFiles,
+    removeFiles: client.removeFiles,
     kill: () => worker.terminate(),
   };
 }
@@ -53,7 +54,7 @@ const tests: Record<string, () => Promise<void>> = {
     const [first, second] = [openTab(file), openTab(file)];
     await first.db.mutate.add("a");
     expectEqual(await second.db.query.read("a"), 0);
-    await first.db.destroy();
+    await first.removeFiles([file]);
     expectEqual((await second.listFiles()).includes(file), false);
   },
 

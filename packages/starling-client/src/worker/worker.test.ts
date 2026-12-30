@@ -145,23 +145,34 @@ test("every error that the library throws has a code, as core's do", async () =>
   expect(await code(db.query.all())).toBe("closed");
 });
 
-test("destroy deletes a database's file, open or not, and its calls then reject", async () => {
+test("removing a file deletes it, open or not, and calls to its database then reject", async () => {
   const { starling } = setup();
   const db = starling.open("tasks", { file: "old" });
   await db.mutate.add("a", "One");
-  await db.destroy();
+  await starling.removeFiles(["old"]);
   expect(await rejection(db.query.all())).toBe("that database was closed");
 
   const again = starling.open("tasks", { file: "old" });
   expect(await again.query.count()).toBe(0);
   await again.mutate.add("a", "One");
   await again.close();
-  await starling.open("tasks", { file: "old" }).destroy(); // Opened again only to destroy it.
+  await starling.removeFiles(["old"]);
   expect(await starling.open("tasks", { file: "old" }).query.count()).toBe(0);
-  await starling.open("tasks", { file: "never-there" }).destroy(); // Nothing to delete is not an error.
+  await starling.removeFiles(["never-there"]); // Nothing to delete is not an error.
 });
 
-test("a sync that waits for its server as the database is destroyed doesn't make the file again", async () => {
+test("a file opened while it's being removed starts empty, and stays open", async () => {
+  const { starling } = setup();
+  const old = starling.open("tasks", { file: "again" });
+  await old.mutate.add("a", "Old");
+  const removing = starling.removeFiles(["again"]);
+  const db = starling.open("tasks", { file: "again" });
+  await removing;
+  expect(await db.query.count()).toBe(0);
+  expect(db.closed).toBe(false);
+});
+
+test("a sync that waits for its server as its file is removed doesn't make the file again", async () => {
   const server = await openMemory<Schema>();
   const asked = Promise.withResolvers<void>();
   const resumed = Promise.withResolvers<void>();
@@ -176,25 +187,12 @@ test("a sync that waits for its server as the database is destroyed doesn't make
   });
   const syncing = rejection(db.sync());
   await asked.promise;
-  await db.destroy();
+  await starling.removeFiles(["deleted"]);
   expect(await starling.listFiles()).toEqual([]);
 
   resumed.resolve();
   expect(await syncing).toBe("that database was closed");
   expect(await starling.listFiles()).toEqual([]);
-});
-
-test("a database opened only to be destroyed never syncs", async () => {
-  let requests = 0;
-  const { starling } = setup(async () => {
-    requests++;
-    return new Response("no", { status: 500 });
-  });
-  await starling
-    .open("tasks", { file: "left", sync: { url: "/api/sync" } })
-    .destroy();
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(requests).toBe(0);
 });
 
 test("an error keeps its code across the worker", async () => {
@@ -405,8 +403,9 @@ test("a worker that fails to load fails every call, rather than leave it waiting
   expect(await db.query.count().catch((error) => error)).toMatchObject(failure);
   expect(starling.status).toBe("offline");
   // Its file may still be there, so this can't seem to have worked.
-  const other = starling.open("tasks", { file: "other" });
-  expect(await other.destroy().catch((error) => error)).toMatchObject(failure);
+  expect(
+    await starling.removeFiles(["other"]).catch((error) => error),
+  ).toMatchObject(failure);
   await db.close();
 });
 

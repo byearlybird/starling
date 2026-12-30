@@ -195,7 +195,7 @@ A database syncs only while it's open. So keep a hook mounted for each database 
 step.
 
 Outside a component's lifetime, use the client itself. `client.open("project", id)` names a database
-the same way the hooks do. To delete one, `client.open("project", id).destroy()`.
+the same way the hooks do. To delete one, `client.remove("project", id)`.
 
 ## How a query loads
 
@@ -207,7 +207,7 @@ the same way the hooks do. To delete one, `client.open("project", id).destroy()`
 - **Components share a query.** Components that ask for the same database, query and arguments
   share one load and one result.
 - **A result is kept for a second after its last component unmounts.** Its database stays open for
-  that second too. A component that mounts in that second shows the data at once, unless the database was destroyed. To change the
+  that second too. A component that mounts in that second shows the data at once, unless the database was removed. To change the
   time, pass `keepMs`: `createStarlingHooks(starling, { keepMs: 5000 })`.
 - **Loading again keeps what didn't change.** Parts of the data that equal the last data are the
   same objects as before. So a memoized row renders again only when its record changed.

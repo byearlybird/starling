@@ -168,7 +168,7 @@ export function createStarlingHooks<
     return entry;
   }
 
-  /** An entry that's only kept can outlive its database, which `destroy` closes. */
+  /** An entry that's only kept can outlive its database, which `client.remove` closes. */
   function isStale(entry: Entry): boolean {
     return entry.db.closed && !isUsed(entry);
   }

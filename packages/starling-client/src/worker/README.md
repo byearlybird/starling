@@ -135,9 +135,8 @@ client.open("project", id);
   signs in or out.
 - **While it's open and someone is signed in, it syncs:** when it opens, after each write here, and
   every five seconds to hear of other devices' writes.
-- **`db.destroy()`** closes a database and deletes its file from this browser. To delete one
-  that isn't open, open it and destroy it at once: `client.open("project", id).destroy()`. Opened
-  and destroyed in one go, it never syncs.
+- **`client.remove("project", id)`** deletes a database's file from this browser, and closes it if
+  it's open. What was synced stays in Starling.
 
 A call rejects with the error its query or mutator threw in the worker. An error from the database
 keeps its `code`, such as `"exists"` or `"not-found"`. So does every error this library throws:
@@ -159,7 +158,7 @@ code `"worker"`.
 
 ## What your app must handle
 
-- When a database opens, closes or is deleted. `db.destroy()` deletes one.
+- When a database opens, closes or is deleted. `client.remove` deletes one.
 - Calls to its own server that aren't syncs, such as invites.
 - A read-then-write that spans two databases. Read from one, and pass the result to a mutator of the
   other.

@@ -183,7 +183,7 @@ class Opened {
     message: Extract<Request, { type: "call" | "sync" | "close" }>,
   ): Promise<unknown> {
     if (message.type === "sync") return this.sync();
-    if (message.type === "close") return this.close(message.destroy);
+    if (message.type === "close") return this.close();
     const definition = this.requireDefinition();
     const { group, name } = message;
     const what = group === "queries" ? "query" : "mutator";
@@ -310,10 +310,9 @@ class Opened {
     }, ms);
   }
 
-  private async close(destroy: boolean) {
+  private close() {
     this.closed = true;
     clearTimeout(this.pollTimer);
     this.tabs.close();
-    if (destroy) await this.files.remove(this.options.file);
   }
 }

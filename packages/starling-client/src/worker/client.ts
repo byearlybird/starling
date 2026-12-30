@@ -22,7 +22,7 @@ type RemoteAll<Functions> = {
 export type Controls = {
   /** Whether the database is in step with its server. `undefined` if it doesn't sync. */
   readonly status: SyncStatus | undefined;
-  /** Whether the handle was closed or its file destroyed. Open the database again for one that works. */
+  /** Whether the handle was closed, or its file removed. Open the database again for one that works. */
   readonly closed: boolean;
   /**
    * Calls `listener` after every change, whether from a mutator that wrote in any tab or from a sync.
@@ -41,11 +41,6 @@ export type Controls = {
    * Calls on the handle reject after it closes.
    */
   close(): Promise<void>;
-  /**
-   * Closes the database for everyone in this tab who opened it, and deletes its file from this
-   * browser. To delete a database that isn't open, open it and destroy it.
-   */
-  destroy(): Promise<void>;
 };
 
 /**
@@ -81,6 +76,7 @@ export type WorkerClient<Databases extends Record<string, DatabaseDefinition>> =
     /** Closes every database, however many opens each has. */
     closeAll(): Promise<void>;
     listFiles(): Promise<string[]>;
+    /** Closes the files that are open, for everyone in this tab, and deletes them all. */
     removeFiles(files: string[]): Promise<void>;
     mergeFile(options: MergeOptions): Promise<void>;
   };
@@ -108,7 +104,7 @@ export function createWorkerClient<
   /** By file. */
   const shared = new Map<
     string,
-    { db: Handle<DatabaseDefinition>; opens: number }
+    { db: Handle<DatabaseDefinition>; opens: number; shut: () => Promise<void> }
   >();
   let overall: SyncStatus = "synced";
 
@@ -231,7 +227,13 @@ export function createWorkerClient<
     },
 
     listFiles: () => request({ type: "list-files" }),
-    removeFiles: (files) => request({ type: "remove-files", files }),
+    async removeFiles(files) {
+      // All posted at once, so that a file opened again after this call is a new one.
+      await Promise.all([
+        ...files.map((file) => shared.get(file)?.shut()),
+        request({ type: "remove-files", files }),
+      ]);
+    },
     mergeFile: (options) => request({ type: "merge", ...options }),
 
     open(database, openOptions) {
@@ -249,50 +251,31 @@ export function createWorkerClient<
         status: openOptions.sync ? startingStatus : undefined,
         changeListeners: new Set(),
         statusListeners: new Set(),
-        shut: () => shut(false),
+        shut,
       };
       handles.set(handle, state);
       updateOverall();
-      // Posted before any message about this handle, so that each reaches the worker after its
-      // database is opened. A database destroyed before the end of this task, such as one opened
-      // only to be destroyed, is opened without syncing, so that it never reaches the server.
-      let posted = false;
-      const postOpen = (sync = true) => {
-        if (posted) return;
-        posted = true;
-        const { sync: syncOptions, ...rest } = openOptions;
-        post({
-          type: "open",
-          handle,
-          database,
-          ...rest,
-          ...(sync && { sync: syncOptions }),
-        });
-      };
-      queueMicrotask(() => postOpen());
+      post({ type: "open", handle, database, ...openOptions });
       let shutting: Promise<void> | undefined;
-      const shut = (destroy: boolean) => {
-        postOpen(!destroy);
+      function shut() {
         if (shared.get(file)?.db === db) shared.delete(file);
         shutting ??= (async () => {
-          await request({ type: "close", handle, destroy }).catch((error) => {
-            // A worker that didn't load has nothing to close, but it can't delete a file either.
-            if (destroy || error !== loadError) throw error;
+          await request({ type: "close", handle }).catch((error) => {
+            // A worker that didn't load has nothing to close.
+            if (error !== loadError) throw error;
           });
           handles.delete(handle);
           updateOverall();
         })();
         return shutting;
-      };
+      }
 
       const remote = (group: "queries" | "mutators") =>
         Object.fromEntries(
           Object.keys(kind[group]).map((name) => [
             name,
-            (...args: unknown[]) => {
-              postOpen();
-              return request({ type: "call", handle, group, name, args });
-            },
+            (...args: unknown[]) =>
+              request({ type: "call", handle, group, name, args }),
           ]),
         );
 
@@ -313,18 +296,14 @@ export function createWorkerClient<
           state.statusListeners.add(listener);
           return () => state.statusListeners.delete(listener);
         },
-        sync: () => {
-          postOpen();
-          return request({ type: "sync", handle });
-        },
+        sync: () => request({ type: "sync", handle }),
         close: async () => {
           const open = shared.get(file);
           if (open?.db === db && --open.opens > 0) return;
-          await shut(false);
+          await shut();
         },
-        destroy: () => shut(true),
       };
-      shared.set(file, { db, opens: 1 });
+      shared.set(file, { db, opens: 1, shut });
       return db;
     },
   };

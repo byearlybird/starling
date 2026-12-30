@@ -53,7 +53,7 @@ export type ToWorker =
   | { type: "remove-files"; id: number; files: string[] }
   | ({ type: "merge"; id: number } & MergeOptions)
   | { type: "sync"; id: number; handle: number }
-  | { type: "close"; id: number; handle: number; destroy: boolean }
+  | { type: "close"; id: number; handle: number }
   | { type: "fetched"; id: number; status: number; body: string }
   | { type: "fetch-failed"; id: number; message: string };
 
