@@ -1,7 +1,7 @@
 ---
 name: writing-commits
 description: Conventions for git commit messages. Covers choosing a Conventional Commits type and scope, marking breaking changes, and word limits for the description and body. Use when committing, amending, squashing or rewording commits, or when titling a pull request that will be squash-merged.
-license: MIT
+license: Apache-2.0
 metadata:
   author: nickrmurphy
 ---

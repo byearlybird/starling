@@ -1,7 +1,7 @@
 ---
 name: code-review-guidelines
 description: Priorities and comment format for reviewing code. Use when reviewing a diff, branch, or PR, giving feedback on someone's changes, or running /code-review.
-license: MIT
+license: Apache-2.0
 metadata:
   author: nickrmurphy
 ---

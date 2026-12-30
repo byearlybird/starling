@@ -1,7 +1,7 @@
 ---
 name: styling-components
 description: Conventions for styling React components with Tailwind and class-variance-authority (cva). Covers keeping classes on the element they style, joining conditional classes with a helper, declaring variants with cva and typing props from them, when repeated styles should become a component, and using theme tokens over arbitrary values. Use when writing, editing or reviewing React/JSX/TSX styled with Tailwind, even a one-line tweak, including when a class depends on a prop or state, when building a Button, Badge or Input with several looks, when markup repeats the same utilities, or when cx, clsx, cn, cva, compoundVariants, VariantProps or values like w-[13px] come up.
-license: MIT
+license: Apache-2.0
 metadata:
   author: nickrmurphy
 ---

@@ -1,15 +1,15 @@
 {
   "skills": {
     "code-review-guidelines": {
-      "commit": "157383e71dec578f70ea098b8af1ed753fb4899b",
-      "computedHash": "c7d1b416c837cd6316daa1486e978bb552ec3ce283ad659e703192ce5ddac471",
+      "commit": "d1bc2c24da00d13f8d5679095fcc018bec342c39",
+      "computedHash": "5c6b65fe748ec228e28fa8f5f48732e7c8f0952e0fb6f6a799e0e3f90f3f90ba",
       "skillPath": "skills/code-review-guidelines/SKILL.md",
       "source": "byearlybird/skills",
       "sourceType": "github"
     },
     "styling-components": {
-      "commit": "157383e71dec578f70ea098b8af1ed753fb4899b",
-      "computedHash": "6e0b1ec5030405c9a9af836449403715af4b4eed892843ab7c8e3e4f3587bf69",
+      "commit": "d1bc2c24da00d13f8d5679095fcc018bec342c39",
+      "computedHash": "bf0fc427914b55049fd185f83b7a8952610dce8dc40a6018b61999c724a80624",
       "skillPath": "skills/styling-components/SKILL.md",
       "source": "byearlybird/skills",
       "sourceType": "github"
@@ -22,15 +22,15 @@
       "sourceType": "github"
     },
     "writing-commits": {
-      "commit": "157383e71dec578f70ea098b8af1ed753fb4899b",
-      "computedHash": "f1e9acd35476f1539e578fe3d02478b5c03d1213fad952ac388e02ca03924737",
+      "commit": "d1bc2c24da00d13f8d5679095fcc018bec342c39",
+      "computedHash": "eab375b1d134379618f4e1769ba3391cf93b4120d178a81dd4fef88688336617",
       "skillPath": "skills/writing-commits/SKILL.md",
       "source": "byearlybird/skills",
       "sourceType": "github"
     },
     "writing-typescript": {
-      "commit": "157383e71dec578f70ea098b8af1ed753fb4899b",
-      "computedHash": "28a21904e6b2af70194b5e8e719d47c1e53b7eee733ee460a282104984b139ee",
+      "commit": "d1bc2c24da00d13f8d5679095fcc018bec342c39",
+      "computedHash": "8126fb7cda463b9fd254ee1ca82b19956274ce3e169d6aad164c95c431368b6f",
       "skillPath": "skills/writing-typescript/SKILL.md",
       "source": "byearlybird/skills",
       "sourceType": "github"
