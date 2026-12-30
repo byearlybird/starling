@@ -42,8 +42,8 @@ To release a version, raise it in `apps/starling/package.json`. Merging that to 
 1. Create an empty Railway project just for Starling. Applying **deletes** anything in the project that the file doesn't declare.
 2. Run `railway login`, then `railway link`.
 3. Run `railway config plan` to preview, then `railway config apply`.
-4. Set `ADMIN_PASSWORD` on the `sync` service in Railway. It won't start without one.
-5. Generate a domain for `sync` in its networking settings, then one for `demo`.
+4. Set `ADMIN_PASSWORD` on the `starling` service in Railway. It won't start without one.
+5. Generate a domain for `starling` in its networking settings, then one for `demo`.
 6. Redeploy `demo`, which finds Starling by its domain and won't start without one.
 
 Anyone who signs up in the demo gets a real account in this Starling.
