@@ -217,12 +217,7 @@ export function createWorkerClient<
   }
 
   function updateOverall() {
-    const all = [...handles.values()].map((handle) => handle.status);
-    const next: SyncStatus = all.includes("offline")
-      ? "offline"
-      : all.includes("syncing")
-        ? "syncing"
-        : "synced";
+    const next = worstOf([...handles.values()].map(({ status }) => status));
     if (next === overall) return;
     overall = next;
     for (const listener of statusListeners) listener(next);
@@ -336,3 +331,9 @@ type HandleState = {
   /** Closes the handle, however many opens it has. */
   shut: () => Promise<void>;
 };
+
+function worstOf(statuses: readonly (SyncStatus | undefined)[]): SyncStatus {
+  if (statuses.includes("offline")) return "offline";
+  if (statuses.includes("syncing")) return "syncing";
+  return "synced";
+}

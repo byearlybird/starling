@@ -36,10 +36,7 @@ export type Opened<Definition extends DatabaseDefinition> = Pick<
   "query" | "mutate" | "sync"
 >;
 
-/**
- * A query as a component sees it. `data` is set only once it has loaded, and `error` only if the
- * latest load failed.
- */
+/** A query as a component sees it. */
 export type QueryResult<T> =
   | { status: "pending"; data: undefined; error: undefined }
   | { status: "error"; data: undefined; error: unknown }
@@ -74,7 +71,6 @@ const later = (close: () => unknown) => setTimeout(close, 0);
 /**
  * Makes the hooks for what `createStarlingClient` made. Call it once, next to that.
  * They show the data of whoever is signed in: when that changes, each query loads again.
- * The README beside this file says how each hook names a database.
  * `keepMs` is how long a query's result, and its database, are kept after the last component stops
  * using them. A component that mounts within that time shows the result at once.
  */
@@ -236,8 +232,7 @@ export function createStarlingHooks<
 
   /**
    * A query's result, loaded again after each change to the database.
-   * `status` is `"pending"` until it loads, and while `database` is `null`. Then `data` holds what
-   * the query returned, or `error` holds why the load failed.
+   * Stays `"pending"` while `database` is `null`.
    * It never gives the result of another database, query or arguments.
    * Components that ask for the same query share one load.
    */

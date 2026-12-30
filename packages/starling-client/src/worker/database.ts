@@ -39,7 +39,8 @@ export type DatabaseDefinition<
  * mutators in one call.
  * Queries and mutators see the fields in `privateFields` as they were written, and only what's stored
  * is encrypted. They can't filter or sort by one.
- * The "Queries and mutators" section of the README beside this file says what they may do.
+ * What they may do: https://github.com/byearlybird/starling/blob/main/packages/starling-client/src/worker/README.md
+ * (Queries and mutators).
  */
 export function defineDatabase<Schema extends Collections<Schema>>() {
   return <

@@ -37,7 +37,7 @@ export const resetPage = createPage({
   component: ResetPassword,
 });
 
-/** Kept after the `#`, which browsers don't send, so it stays out of server logs. */
+/** The secret comes after the `#`, which browsers don't send, so it stays out of server logs. */
 async function readReset(): Promise<ResettingUser> {
   const secret = window.location.hash.slice(1);
   return { secret, ...(await api.reset.read({ secret })) };
@@ -84,6 +84,8 @@ function ResetPassword() {
             <p>Go back to your app and sign in with it.</p>
           </div>
         );
+      default:
+        return step satisfies never;
     }
   }
 

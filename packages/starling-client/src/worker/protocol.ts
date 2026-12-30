@@ -71,7 +71,7 @@ export type ToPage =
   | { type: "status"; handle: number; status: SyncStatus }
   | { type: "fetch"; id: number; url: string; init: Parameters<SyncFetch>[1] };
 
-/** One end of a channel: a `Worker` on the page, the worker's `self` inside it, or a `MessagePort` in tests. */
+/** One end of a channel: a `Worker` on the page, the worker's `self` inside it, or the `MessagePort` that `memoryWorker` returns. */
 export type Port = {
   postMessage(message: unknown): void;
   onmessage: ((event: MessageEvent) => unknown) | null;

@@ -1,4 +1,4 @@
-import type { Db } from "@byearlybird/starling-db";
+import type { Db, Tx } from "@byearlybird/starling-db";
 import type { DatabaseDefinition } from "./database";
 import { dbError } from "./error";
 import type { Files } from "./files";
@@ -8,6 +8,7 @@ import { withPrivateFields } from "./private-fields";
 import type {
   OpenOptions,
   Port,
+  SyncOptions,
   SyncStatus,
   ToPage,
   ToWorker,
@@ -16,21 +17,28 @@ import type {
 /** A message that the page waits for an answer to. */
 type Request = Exclude<ToWorker, { type: "open" | "fetched" | "fetch-failed" }>;
 
-function noting<T extends object>(tx: T, wrote: () => void): T {
-  return new Proxy(tx, {
-    get(target, name) {
-      const value = Reflect.get(target, name, target);
-      if (typeof value !== "function") return value;
-      if (name === "insert" || name === "update" || name === "delete") {
-        return (...args: unknown[]) => {
-          const result = value.apply(target, args);
-          wrote();
-          return result;
-        };
-      }
-      return value.bind(target);
+/** Calls `onWrite` after each write. What it throws rolls back the transaction. */
+function withWriteHook(tx: Tx, onWrite: () => void): Tx {
+  return {
+    insert(collection, id, values) {
+      tx.insert(collection, id, values);
+      onWrite();
     },
-  });
+    update(collection, id, values) {
+      tx.update(collection, id, values);
+      onWrite();
+    },
+    delete(collection, id) {
+      tx.delete(collection, id);
+      onWrite();
+    },
+    get: (collection, id) => tx.get(collection, id),
+    query: (collection, options) => tx.query(collection, options),
+    count: (collection, options) => tx.count(collection, options),
+    collections: () => tx.collections(),
+    stamps: (collection, id) => tx.stamps(collection, id),
+    deletedIds: (collection, limit) => tx.deletedIds(collection, limit),
+  };
 }
 
 /** Whether the device is offline, or the user has to sign in again. The app shows both. */
@@ -53,7 +61,7 @@ export function host(
   port: Port,
   databases: Record<string, DatabaseDefinition>,
   files: Files,
-) {
+): void {
   const opened = new Map<number, Opened>();
   const post = (message: ToPage) => port.postMessage(message);
   const fetching = new Map<
@@ -85,19 +93,23 @@ export function host(
     return result;
   }
 
+  function settleFetch(
+    reply: Extract<ToWorker, { type: "fetched" | "fetch-failed" }>,
+  ) {
+    const call = fetching.get(reply.id);
+    fetching.delete(reply.id);
+    if (reply.type === "fetch-failed") {
+      call?.reject(new TypeError(reply.message));
+      return;
+    }
+    // A status such as 204 can't have a body, even an empty one.
+    const body = reply.body === "" ? null : reply.body;
+    call?.resolve(new Response(body, { status: reply.status }));
+  }
+
   port.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
     if (data.type === "fetched" || data.type === "fetch-failed") {
-      const call = fetching.get(data.id);
-      fetching.delete(data.id);
-      if (data.type === "fetch-failed")
-        call?.reject(new TypeError(data.message));
-      // A status such as 204 can't have a body, even an empty one.
-      else
-        call?.resolve(
-          new Response(data.body === "" ? null : data.body, {
-            status: data.status,
-          }),
-        );
+      settleFetch(data);
       return;
     }
     if (data.type === "open") {
@@ -150,7 +162,7 @@ class Opened {
     this.tabs = new BroadcastChannel(
       `@byearlybird/starling-client:${options.file}`,
     );
-    this.tabs.onmessage = () => this.changed(false);
+    this.tabs.onmessage = () => this.tellPage();
     if (options.sync) this.syncInBackground();
   }
 
@@ -198,8 +210,7 @@ class Opened {
     let wrote = false;
     const result = await this.use((db) =>
       db.transaction((tx) => {
-        const noted = noting(tx, () => {
-          // Thrown inside the transaction, so the write is rolled back.
+        const noted = withWriteHook(tx, () => {
           if (group === "queries")
             throw dbError("invalid", `${name} is a query, so it can't write`);
           wrote = true;
@@ -214,17 +225,21 @@ class Opened {
       }),
     );
     if (wrote) {
-      this.changed(true);
+      this.tellPageAndTabs();
       this.syncInBackground();
     }
     return result;
   }
 
-  /** Tells the page of a change. For a write in this tab, also tells the other tabs. */
-  private changed(here: boolean) {
+  private tellPage() {
     if (this.closed) return;
     this.post({ type: "changed", handle: this.options.handle });
-    if (here) this.tabs.postMessage("changed");
+  }
+
+  private tellPageAndTabs() {
+    if (this.closed) return;
+    this.tellPage();
+    this.tabs.postMessage("changed");
   }
 
   private status(status: SyncStatus) {
@@ -248,24 +263,25 @@ class Opened {
 
   /** If called during a sync, syncs again once that one is done, and resolves after the second. */
   sync(): Promise<void> {
-    if (!this.options.sync || this.closed) return Promise.resolve();
+    const { sync } = this.options;
+    if (!sync || this.closed) return Promise.resolve();
     if (this.running) {
       this.again = true;
       return this.running;
     }
-    this.running = this.rounds().finally(() => {
+    this.running = this.rounds(sync).finally(() => {
       this.running = undefined;
       this.pollLater();
     });
     return this.running;
   }
 
-  private async rounds() {
+  private async rounds(sync: SyncOptions) {
     this.status("syncing");
     try {
       do {
         this.again = false;
-        await this.syncOnce();
+        await this.syncOnce(sync);
       } while (this.again && !this.closed);
       this.status("synced");
     } catch (error) {
@@ -279,13 +295,12 @@ class Opened {
    * Syncs once, and tells the page of what arrives while the rest is still on its way. What arrived
    * is saved even if the sync then fails, so the page hears of that too.
    */
-  private async syncOnce() {
-    const { url } = this.options.sync!;
+  private async syncOnce({ url }: SyncOptions) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tell = () => {
       clearTimeout(timer);
       timer = undefined;
-      this.changed(true);
+      this.tellPageAndTabs();
     };
     try {
       this.requireDefinition();
