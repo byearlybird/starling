@@ -323,11 +323,11 @@ test("a sync request that StarlingDB can't read is refused, with the reason", as
   };
 
   expect(await refusalOf("not json")).toContain("Malformed");
-  expect(await refusalOf('{"v":2,"ranges":"abc"}')).toContain("`ranges`");
-  expect(await refusalOf('{"v":3}')).toContain("version 3");
+  expect(await refusalOf('{"v":3,"ranges":"abc"}')).toContain("`ranges`");
+  expect(await refusalOf('{"v":2}')).toContain("version 2");
   // A bad record is the request's fault too, and not damage in the server's file.
   const changes = [{ collection: "notes", id: "a", record: "nonsense" }];
-  expect(await refusalOf(JSON.stringify({ v: 2, changes }))).toContain(
+  expect(await refusalOf(JSON.stringify({ v: 3, changes }))).toContain(
     "notes/a",
   );
 });

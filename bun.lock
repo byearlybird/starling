@@ -23,7 +23,7 @@
       "dependencies": {
         "@byearlybird/router": "^0.5.0",
         "@byearlybird/starling-client": "workspace:*",
-        "@byearlybird/starling-db": "^0.7.0",
+        "@byearlybird/starling-db": "^0.8.0",
         "@byearlybird/ui": "^0.6.0",
         "@fontsource-variable/karla": "^6.0.0",
         "@phosphor-icons/react": "^2.1.10",
@@ -34,10 +34,10 @@
     },
     "apps/starling": {
       "name": "@starling/starling",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@byearlybird/router": "^0.5.0",
-        "@byearlybird/starling-db": "^0.7.0",
+        "@byearlybird/starling-db": "^0.8.0",
         "@byearlybird/ui": "^0.6.0",
         "@fontsource-variable/karla": "^6.0.0",
         "@orpc/client": "^1.17.4",
@@ -67,14 +67,14 @@
       "name": "@starling/contract",
       "version": "0.1.0",
       "dependencies": {
-        "@byearlybird/starling-db": "^0.7.0",
+        "@byearlybird/starling-db": "^0.8.0",
         "@orpc/contract": "^1.17.4",
         "zod": "^4.6.7",
       },
     },
     "packages/starling-client": {
       "name": "@byearlybird/starling-client",
-      "version": "0.12.0",
+      "version": "0.13.0",
       "dependencies": {
         "@noble/ciphers": "^2.5.0",
         "@orpc/client": "^1.17.4",
@@ -90,7 +90,7 @@
         "react-dom": "^19",
       },
       "peerDependencies": {
-        "@byearlybird/starling-db": "^0.7.0",
+        "@byearlybird/starling-db": "^0.8.0",
         "react": "^19",
       },
       "optionalPeers": [
@@ -109,7 +109,7 @@
 
     "@byearlybird/starling-client": ["@byearlybird/starling-client@workspace:packages/starling-client"],
 
-    "@byearlybird/starling-db": ["@byearlybird/starling-db@0.7.0", "", {}, "sha512-d5PqMsDASnzx+tmcBvWqNhaMQ/OwcBlfzRl7iSkPwCDKliSrO17pOYOYaz7twfL2lXKCTFgVwaZiFLPY/ohIpg=="],
+    "@byearlybird/starling-db": ["@byearlybird/starling-db@0.8.0", "", {}, "sha512-4n5+vFNtcdbPWSOT/p8NYN2NEHGi/qmuHkfGI9RfS0aiE1/RNzfaiW5wTidB/1m1dR+HpcKVeIDjQnQnHyvIlA=="],
 
     "@byearlybird/ui": ["@byearlybird/ui@0.6.0", "", { "dependencies": { "@base-ui/react": "1.7.0", "@phosphor-icons/react": "^2.1.10", "class-variance-authority": "^0.7.1" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-V42Gxry7x6mmqRcm/aLM+UY2zaX1VLreefBPV8xh5AZYlgKwEu227TpFPQ+0JMScHco/SRoVOyw9g58kgQYbqQ=="],
 
