@@ -35,7 +35,9 @@ const server = serve({
   reusePort: false,
 });
 
-console.log(`🚀 Starling running at ${server.url}, with its dashboard at ${server.url}admin`);
+console.log(
+  `🚀 Starling running at ${server.url}, with its dashboard at ${server.url}admin`,
+);
 
 // Without this, a container ignores being stopped, and is killed after a delay.
 process.once("SIGTERM", () => process.exit());

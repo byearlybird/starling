@@ -9,12 +9,16 @@ npm install @byearlybird/starling-client @byearlybird/starling-db
 It signs users up and in, keeps them signed in, and syncs their [StarlingDB](https://starlingdb.dev) databases, which it runs in a web worker:
 
 ```ts
-import { createAccountKey, createStarlingClient } from "@byearlybird/starling-client";
+import {
+  createAccountKey,
+  createStarlingClient,
+} from "@byearlybird/starling-client";
 
 export const starling = createStarlingClient(databases, {
   // Left out, it's the page's own origin, for when a proxy serves both from one address.
   url: "https://starling.example.com",
-  worker: () => new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
+  worker: () =>
+    new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
   // Names each database, on the device and in Starling.
   open: {
     home: () => "home",

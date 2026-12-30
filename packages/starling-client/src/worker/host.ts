@@ -14,10 +14,7 @@ import type {
 } from "./protocol";
 
 /** A message that the page waits for an answer to. */
-type Request = Exclude<
-  ToWorker,
-  { type: "open" | "fetched" | "fetch-failed" }
->;
+type Request = Exclude<ToWorker, { type: "open" | "fetched" | "fetch-failed" }>;
 
 function noting<T extends object>(tx: T, wrote: () => void): T {
   return new Proxy(tx, {
@@ -38,7 +35,10 @@ function noting<T extends object>(tx: T, wrote: () => void): T {
 
 /** Whether the device is offline, or the user has to sign in again. The app shows both. */
 function isExpected(error: unknown): boolean {
-  const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
+  const { code, status } = (error ?? {}) as {
+    code?: unknown;
+    status?: unknown;
+  };
   return code === "network" || status === 401;
 }
 

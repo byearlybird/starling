@@ -6,7 +6,13 @@ export type ReadTx<Schema extends Collections<Schema>> = Omit<
   "insert" | "update" | "delete"
 >;
 
+// `any` lets an app's functions take the arguments they like, and the worker call them.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Functions<T> = Record<string, (tx: T, ...args: any[]) => unknown>;
+
+/** Whatever schema their transaction has. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyFunctions = Functions<any>;
 
 /**
  * The fields of each collection to encrypt before they're stored. Whoever runs the server can read
@@ -18,8 +24,8 @@ export type PrivateFields<Schema extends Collections<Schema>> = {
 
 /** A kind of database: what the page may read from it, and what the page may do to it. */
 export type DatabaseDefinition<
-  Queries extends Functions<any> = Functions<any>,
-  Mutators extends Functions<any> = Functions<any>,
+  Queries extends AnyFunctions = AnyFunctions,
+  Mutators extends AnyFunctions = AnyFunctions,
 > = {
   queries: Queries;
   mutators: Mutators;

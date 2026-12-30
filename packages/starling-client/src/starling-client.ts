@@ -15,11 +15,7 @@ import {
 import { createWorkerClient, type Handle } from "./worker/client";
 import type { DatabaseDefinition } from "./worker/database";
 import { dbError } from "./worker/error";
-import type {
-  OpenOptions,
-  Port,
-  SyncStatus,
-} from "./worker/protocol";
+import type { OpenOptions, Port, SyncStatus } from "./worker/protocol";
 
 type Definitions = Record<string, DatabaseDefinition>;
 
@@ -29,6 +25,8 @@ type Definitions = Record<string, DatabaseDefinition>;
  * two databases may have the same name.
  */
 export type Openers<Databases> = {
+  // `any`, so that each opener names the type of its own argument.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [K in keyof Databases]: (arg?: any) => string;
 };
 
@@ -111,7 +109,8 @@ export function createStarlingClient<
   const workerClient = createWorkerClient(databases, { worker, fetch });
   void removeOldFiles();
 
-  const syncUrl = (name: string) => new URL(API_PATH + syncPath(name), url).href;
+  const syncUrl = (name: string) =>
+    new URL(API_PATH + syncPath(name), url).href;
 
   const syncedOptions = (
     file: DeviceFile,
@@ -130,7 +129,10 @@ export function createStarlingClient<
     if (!opener) throw dbError("invalid", `no database is named "${database}"`);
     const name = DatabaseNameSchema.safeParse(opener(...arg));
     if (!name.success)
-      throw dbError("invalid", `"${database}": ${name.error.issues[0]?.message}`);
+      throw dbError(
+        "invalid",
+        `"${database}": ${name.error.issues[0]?.message}`,
+      );
     return { copyId: readShownCopy().copyId, database, name: name.data };
   }
 

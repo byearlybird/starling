@@ -80,8 +80,8 @@ function ResetLink({ reset }: { reset: Reset }) {
         <FieldLabel>Link to send them</FieldLabel>
         <Input readOnly value={url} />
         <FieldDescription>
-          Works once, until {expiresAt}. You won’t see it again, but you can make
-          another with Reset password.
+          Works once, until {expiresAt}. You won’t see it again, but you can
+          make another with Reset password.
         </FieldDescription>
       </Field>
       {error && <Message tone="danger">{error}</Message>}

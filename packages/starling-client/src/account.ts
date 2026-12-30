@@ -167,7 +167,11 @@ export function createAccount({
       throw new OtherAccountError(held.account.user);
     }
 
-    const joined = { copyId: crypto.randomUUID(), account, joiningCopyId: null };
+    const joined = {
+      copyId: crypto.randomUUID(),
+      account,
+      joiningCopyId: null,
+    };
     // Before it has any files, or another tab would delete them as an old copy's.
     write({ ...held, joiningCopyId: joined.copyId });
     joiningToken = token;

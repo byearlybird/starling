@@ -136,7 +136,7 @@ test("a query that is async or writes is refused, and writes nothing", async () 
 test("every error that the library throws has a code, as core's do", async () => {
   const { starling } = setup();
   const code = (promise: Promise<unknown>) =>
-    promise.catch((error) => error.code);
+    promise.catch((error: { code?: unknown }) => error.code);
   const db = starling.open("tasks", { file: "codes" });
   expect(() => (starling.open as (name: string) => unknown)("nothing")).toThrow(
     expect.objectContaining({ code: "invalid" }),
@@ -422,7 +422,7 @@ test("an error in a worker that has loaded leaves it working", async () => {
   expect(await db.query.count()).toBe(0);
 });
 
-// Type checks only, for `bun check`. They never run.
+// Type checks only, for `bun lint`. They never run.
 async function typesOnly() {
   const { starling } = setup();
   const db = starling.open("tasks", { file: "types" });
@@ -445,7 +445,7 @@ async function typesOnly() {
   // @ts-expect-error: no such kind of database
   starling.open("notes", { file: "notes" });
   // @ts-expect-error: the page never sees the transaction
-  db.tx;
+  void db.tx;
   // @ts-expect-error: a database is opened with options, not a promise of them
   starling.open("tasks", Promise.resolve({ file: "later" }));
   // @ts-expect-error: `add` takes strings

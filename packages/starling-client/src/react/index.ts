@@ -202,6 +202,7 @@ export function createStarlingHooks<
         };
       },
       // A request with the same key is the same request.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       [requests.map(({ key }) => key).join("\n")],
     );
     // `useSyncExternalStore` needs the same array back until a result changes.
@@ -326,14 +327,18 @@ export function createStarlingHooks<
     const file = client.file(name, ...arg);
     const waiting = useMemo(
       () => waitingDatabase(client.databases[name]!),
+      // Another file needs a database that waits for it.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       [name, file],
     );
     useEffect(() => {
       const db = client.open(name, ...arg);
       waiting.open(db);
       return () => void later(() => db.close());
+      // `waiting` changes with the file, which `name` and `arg` decide.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [waiting]);
-    return waiting.db as Opened<Definition<R>>;
+    return waiting.db;
   }
 
   /**
@@ -369,6 +374,8 @@ export function createStarlingHooks<
         stop();
         later(() => db.close());
       };
+      // `arg` is a new array on every render, and `file` changes when what it holds does.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [name, file]);
     if (file === undefined) return overall;
     return own?.file === file ? own.status : undefined;

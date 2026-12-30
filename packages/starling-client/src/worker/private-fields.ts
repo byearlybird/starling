@@ -43,7 +43,9 @@ export function withPrivateFields(
       ...fieldsInWhere(options?.where),
       ...[options?.orderBy ?? []].flat().flatMap(Object.keys),
     ];
-    const field = privateFields[collection]?.find((name) => used.includes(name));
+    const field = privateFields[collection]?.find((name) =>
+      used.includes(name),
+    );
     if (field === undefined) return;
     throw dbError(
       "invalid",
@@ -53,9 +55,17 @@ export function withPrivateFields(
 
   return {
     insert: (collection, id, values) =>
-      tx.insert(collection, id, mapPrivate(collection, id, values, encryptField)),
+      tx.insert(
+        collection,
+        id,
+        mapPrivate(collection, id, values, encryptField),
+      ),
     update: (collection, id, values) =>
-      tx.update(collection, id, mapPrivate(collection, id, values, encryptField)),
+      tx.update(
+        collection,
+        id,
+        mapPrivate(collection, id, values, encryptField),
+      ),
     delete: (collection, id) => tx.delete(collection, id),
     get(collection, id) {
       const values = tx.get(collection, id);

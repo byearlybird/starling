@@ -19,7 +19,8 @@ function openTab(file: string) {
 const newFile = () => `${crypto.randomUUID()}.starling`;
 
 function expectEqual(actual: unknown, expected: unknown): void {
-  if (actual !== expected) throw new Error(`got ${actual}, not ${expected}`);
+  if (actual !== expected)
+    throw new Error(`got ${String(actual)}, not ${String(expected)}`);
 }
 
 const tests: Record<string, () => Promise<void>> = {

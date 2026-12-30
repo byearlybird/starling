@@ -30,6 +30,6 @@ export function memoryWorker(
   files: Files = memoryFiles(),
 ): Port {
   const channel = new MessageChannel();
-  host(channel.port1 as unknown as Port, databases, files);
-  return channel.port2 as unknown as Port;
+  host(channel.port1, databases, files);
+  return channel.port2;
 }

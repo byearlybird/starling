@@ -65,7 +65,8 @@ function setup({ keepMs = 10 }: { keepMs?: number } = {}) {
   client.open = (database, ...arg) => {
     // Counts new handles only. A file that's already open gives the same handle without asking the worker.
     const db = open(database, ...arg);
-    if (!handles.has(db)) opens.push(parsePath(client.file(database, ...arg))!.name);
+    if (!handles.has(db))
+      opens.push(parsePath(client.file(database, ...arg))!.name);
     handles.add(db);
     return db;
   };
@@ -474,8 +475,9 @@ test("useSyncStatus is the client's, or a database's when given one", async () =
   expect(container.textContent).toBe("synced undefined"); // The database doesn't sync.
 });
 
-// Type tests. Each hook's arguments come from the database's opener, queries and mutators.
-function _types() {
+// Type tests, never run. Each hook's arguments come from the database's opener, queries and mutators.
+// It's named as a hook because the linter lets only hooks and components call hooks.
+function useTypes() {
   const {
     useDatabase,
     useQueries,
@@ -520,7 +522,7 @@ function _types() {
   useDatabase(["notes", "a"]).close();
   return [texts, theme, names, each, always];
 }
-void _types;
+void useTypes;
 
 test("the session's hooks show the files of whoever is signed in", async () => {
   const { storage, useDatabase, useQuery, useSession } = setup();

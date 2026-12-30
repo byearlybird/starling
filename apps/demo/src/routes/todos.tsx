@@ -67,7 +67,10 @@ function TodoList({
           <header className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <h1 className="page-title">Todos</h1>
-              <p className="break-words text-label text-text-muted" role="status">
+              <p
+                className="break-words text-label text-text-muted"
+                role="status"
+              >
                 {syncStatus === "offline"
                   ? "Not syncing right now. Changes are saved on this device."
                   : session.user.email}
@@ -83,8 +86,11 @@ function TodoList({
 
           {session.kind === "ended" && (
             <Message tone="danger">
-              You’ve been signed out. <a href="/sign-in" className="underline">Sign in again</a> to
-              sync your todos.
+              You’ve been signed out.{" "}
+              <a href="/sign-in" className="underline">
+                Sign in again
+              </a>{" "}
+              to sync your todos.
             </Message>
           )}
           <AddTodoForm onAdd={(title) => run(() => db.mutate.add(title))} />
@@ -108,7 +114,9 @@ function TodoList({
                 />
                 <ListRowContent>
                   <ListRowTitle
-                    className={isDone ? "text-text-muted line-through" : undefined}
+                    className={
+                      isDone ? "text-text-muted line-through" : undefined
+                    }
                   >
                     {title}
                   </ListRowTitle>
@@ -131,8 +139,8 @@ function TodoList({
             <DialogPopup>
               <DialogTitle>Sign out without syncing?</DialogTitle>
               <DialogDescription>
-                Signing out deletes the todos on this device, and Starling may not
-                have your latest changes.
+                Signing out deletes the todos on this device, and Starling may
+                not have your latest changes.
               </DialogDescription>
               {actionError && <Message tone="danger">{actionError}</Message>}
               <DialogActions>

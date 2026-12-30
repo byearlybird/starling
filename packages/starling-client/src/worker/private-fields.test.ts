@@ -134,7 +134,9 @@ test("a value moved to another record or field, or never encrypted, is refused",
   await replaceText("written by the server");
   await expect(db.query.read("2")).rejects.toThrow();
   await replaceText(1);
-  await expect(db.query.read("2")).rejects.toThrow("pages.text is not encrypted");
+  await expect(db.query.read("2")).rejects.toThrow(
+    "pages.text is not encrypted",
+  );
 });
 
 test("each open file uses its own key, and another's opens nothing", async () => {
@@ -172,15 +174,21 @@ test("without a key, values are stored as they are and never sync", async () => 
 test.each([
   ["with a key", fieldKey],
   ["without one", undefined],
-])("a query can't filter or sort by a private field, %s", async (_, fieldKey) => {
-  const { query } = createDevice().open({ fieldKey });
-  const refused = { code: "invalid", message: expect.stringContaining("private") };
-  await expect(query.withText("met Grace")).rejects.toMatchObject(refused);
-  await expect(query.countTagged("work")).rejects.toMatchObject(refused);
-  await expect(query.byDayAndText()).rejects.toMatchObject(refused);
-});
+])(
+  "a query can't filter or sort by a private field, %s",
+  async (_, fieldKey) => {
+    const { query } = createDevice().open({ fieldKey });
+    const refused = {
+      code: "invalid",
+      message: expect.stringContaining("private"),
+    };
+    await expect(query.withText("met Grace")).rejects.toMatchObject(refused);
+    await expect(query.countTagged("work")).rejects.toMatchObject(refused);
+    await expect(query.byDayAndText()).rejects.toMatchObject(refused);
+  },
+);
 
-/** Never called. `bun check` fails if one of these compiles. */
+/** Never called. `bun lint` fails if one of these compiles. */
 function _typeErrors() {
   const none = { queries: {}, mutators: {} };
   // @ts-expect-error no such collection

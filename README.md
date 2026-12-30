@@ -12,7 +12,7 @@ bun dev                # or `bun start` in production, behind HTTPS
 
 That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone, and `bun start` runs only Starling.
 
-`bun test` runs the tests and `bun check` type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`. To back it up, stop the server and copy the folder.
+`bun test` runs the tests, and `bun lint` lints and type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`. To back it up, stop the server and copy the folder.
 
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
@@ -58,14 +58,14 @@ Send and receive JSON, with a `Content-Type: application/json` header on any bod
 
 `libs/contract` defines every route's path, input, reply and custom error codes as an [oRPC](https://orpc.dev) contract. The server implements it, and the dashboard and `@byearlybird/starling-client` are typed from it.
 
-| Request | Body | Returns |
-| --- | --- | --- |
-| `POST /api/auth/sign-up` | `{ email, authKey, wrappedKey, recoveryWrappedKey }` | `{ user, wrappedKey, token, expiresAtMs }` |
-| `POST /api/auth/sign-in` | `{ email, authKey }` | `{ user, wrappedKey, token, expiresAtMs }` |
-| `GET /api/auth/user` | | `{ user }` |
-| `POST /api/auth/sign-out` | | nothing; revokes the token |
+| Request                             | Body                                                                    | Returns                                                               |
+| ----------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `POST /api/auth/sign-up`            | `{ email, authKey, wrappedKey, recoveryWrappedKey }`                    | `{ user, wrappedKey, token, expiresAtMs }`                            |
+| `POST /api/auth/sign-in`            | `{ email, authKey }`                                                    | `{ user, wrappedKey, token, expiresAtMs }`                            |
+| `GET /api/auth/user`                |                                                                         | `{ user }`                                                            |
+| `POST /api/auth/sign-out`           |                                                                         | nothing; revokes the token                                            |
 | `POST /api/auth/change-credentials` | `{ current: { email, authKey }, next: { email, authKey, wrappedKey } }` | `{ user, wrappedKey, token, expiresAtMs }`; revokes every other token |
-| `POST /api/auth/delete-account` | `{ email, authKey }` | nothing; deletes the user and their synced data |
+| `POST /api/auth/delete-account`     | `{ email, authKey }`                                                    | nothing; deletes the user and their synced data                       |
 
 Sign-up allows 20 requests an hour per IP address, and sign-in 20 a minute, which changing credentials and deleting an account count towards. Past that they return 429 with a `Retry-After` header in seconds.
 
@@ -98,7 +98,11 @@ The client [does it for the fields you list](packages/starling-client/README.md#
 The email is part of how a user's keys are made, so a new email needs new keys as much as a new password does. Either way, ask for the current password:
 
 ```ts
-await account.changeLogin({ currentPassword, email: newEmail, password: newPassword }); // or only one
+await account.changeLogin({
+  currentPassword,
+  email: newEmail,
+  password: newPassword,
+}); // or only one
 ```
 
 The user keeps their ID, data and recovery code. Their other devices are signed out, and any reset link stops working.
@@ -117,11 +121,17 @@ Without the code, they can only start over: that deletes their synced data and g
 import { sync } from "@byearlybird/starling-db";
 
 await sync(db, async (request) => {
-  const response = await fetch("https://starling.example.com/api/databases/notes/sync", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-  });
+  const response = await fetch(
+    "https://starling.example.com/api/databases/notes/sync",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(request),
+    },
+  );
   if (!response.ok) throw new Error(`Sync failed: ${response.status}`);
   return response.json();
 });

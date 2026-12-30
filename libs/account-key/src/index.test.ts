@@ -29,7 +29,10 @@ test("a new device gets the same key, however the email is typed", async () => {
     ...login,
     email: " Ada@Example.com",
   });
-  const accountKey = await unwrapAccountKey(account.keys.wrappedKey, wrappingKey);
+  const accountKey = await unwrapAccountKey(
+    account.keys.wrappedKey,
+    wrappingKey,
+  );
 
   expect(authKey).toBe(account.keys.authKey);
   expect(accountKey).toEqual(account.accountKey);
@@ -75,16 +78,25 @@ test("a recovery code sets a new password and keeps the account key", async () =
 
 test("a new email and password keep the account key", async () => {
   const account = await createAccountKey(login);
-  const newLogin = { email: "ada@new.example", password: "a brand new password" };
+  const newLogin = {
+    email: "ada@new.example",
+    password: "a brand new password",
+  };
   const changed = await rewrapAccountKey(account.accountKey, newLogin);
 
   const next = await derivePasswordKeys(newLogin);
   expect(changed.authKey).toBe(next.authKey);
-  const accountKey = await unwrapAccountKey(changed.wrappedKey, next.wrappingKey);
+  const accountKey = await unwrapAccountKey(
+    changed.wrappedKey,
+    next.wrappingKey,
+  );
   expect(accountKey).toEqual(account.accountKey);
 
   await expect(
-    rewrapAccountKey(account.accountKey, { ...newLogin, password: "elevenchars" }),
+    rewrapAccountKey(account.accountKey, {
+      ...newLogin,
+      password: "elevenchars",
+    }),
   ).rejects.toThrow(RangeError);
 });
 

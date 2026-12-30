@@ -69,18 +69,20 @@ export const admin = os.admin.router({
       deleteAccount(context.db, context.usersDir, user.id);
     }),
 
-    read: os.admin.users.read.handler(({ input, context: { db, usersDir } }) => {
-      const user = requireUser(db, input.id);
-      const databases = listUserDatabases(usersDir, user.id);
-      const name = input.database ?? databases[0]?.name;
-      if (name === undefined) return { user, databases, openDatabase: null };
+    read: os.admin.users.read.handler(
+      ({ input, context: { db, usersDir } }) => {
+        const user = requireUser(db, input.id);
+        const databases = listUserDatabases(usersDir, user.id);
+        const name = input.database ?? databases[0]?.name;
+        if (name === undefined) return { user, databases, openDatabase: null };
 
-      const collections = readUserDatabase(usersDir, user.id, name);
-      if (!collections) {
-        throw new ORPCError("NOT_FOUND", { message: "No such database" });
-      }
-      return { user, databases, openDatabase: { name, collections } };
-    }),
+        const collections = readUserDatabase(usersDir, user.id, name);
+        if (!collections) {
+          throw new ORPCError("NOT_FOUND", { message: "No such database" });
+        }
+        return { user, databases, openDatabase: { name, collections } };
+      },
+    ),
   }),
 });
 

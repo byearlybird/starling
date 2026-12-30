@@ -17,7 +17,8 @@ import { databases } from "./db";
 
 export const starling = createStarlingClient(databases, {
   url: "https://starling.example.com",
-  worker: () => new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
+  worker: () =>
+    new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
   open: {
     tasks: () => "tasks",
     project: (id: string) => `project-${id}`,

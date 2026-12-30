@@ -10,7 +10,7 @@ import type {
   ToWorker,
 } from "./protocol";
 
-type Remote<F> = F extends (tx: any, ...args: infer Args) => infer R
+type Remote<F> = F extends (tx: never, ...args: infer Args) => infer R
   ? (...args: Args) => Promise<R>
   : never;
 
@@ -64,25 +64,26 @@ export type Handle<D extends DatabaseDefinition> = {
  * The page's end of the worker, which `createStarlingClient` wraps. It knows files, and nothing of
  * who is signed in.
  */
-export type WorkerClient<Databases extends Record<string, DatabaseDefinition>> = {
-  /**
-   * The handle can be used at once, because calls wait until the database is open.
-   * Opening a file that's already open gives the same handle, and counts as another open. The
-   * handle closes when each `open` has closed.
-   */
-  open<K extends keyof Databases & string>(
-    database: K,
-    options: OpenOptions,
-  ): Handle<Databases[K]>;
-  /** The worst status of the open databases that sync. */
-  readonly status: SyncStatus;
-  onStatus(listener: (status: SyncStatus) => void): () => void;
-  /** Closes every database, however many opens each has. */
-  closeAll(): Promise<void>;
-  listFiles(): Promise<string[]>;
-  removeFiles(files: string[]): Promise<void>;
-  mergeFile(options: MergeOptions): Promise<void>;
-};
+export type WorkerClient<Databases extends Record<string, DatabaseDefinition>> =
+  {
+    /**
+     * The handle can be used at once, because calls wait until the database is open.
+     * Opening a file that's already open gives the same handle, and counts as another open. The
+     * handle closes when each `open` has closed.
+     */
+    open<K extends keyof Databases & string>(
+      database: K,
+      options: OpenOptions,
+    ): Handle<Databases[K]>;
+    /** The worst status of the open databases that sync. */
+    readonly status: SyncStatus;
+    onStatus(listener: (status: SyncStatus) => void): () => void;
+    /** Closes every database, however many opens each has. */
+    closeAll(): Promise<void>;
+    listFiles(): Promise<string[]>;
+    removeFiles(files: string[]): Promise<void>;
+    mergeFile(options: MergeOptions): Promise<void>;
+  };
 
 type ClientOptions = {
   worker: () => Port;
@@ -100,12 +101,15 @@ export function createWorkerClient<
   let nextId = 0;
   const waiting = new Map<
     number,
-    { resolve: (value: any) => void; reject: (error: Error) => void }
+    { resolve: (value: unknown) => void; reject: (error: Error) => void }
   >();
   const handles = new Map<number, HandleState>();
   const statusListeners = new Set<(status: SyncStatus) => void>();
   /** By file. */
-  const shared = new Map<string, { db: Handle<any>; opens: number }>();
+  const shared = new Map<
+    string,
+    { db: Handle<DatabaseDefinition>; opens: number }
+  >();
   let overall: SyncStatus = "synced";
 
   function post(message: ToWorker) {
@@ -137,12 +141,13 @@ export function createWorkerClient<
 
   function request(
     message: WithoutId<Extract<ToWorker, { id: number }>>,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each message has its own kind of answer
   ): Promise<any> {
     if (loadError) return Promise.reject(loadError);
     const id = ++nextId;
     return new Promise((resolve, reject) => {
       waiting.set(id, { resolve, reject });
-      post({ ...message, id } as ToWorker);
+      post({ ...message, id });
     });
   }
 
@@ -291,7 +296,7 @@ export function createWorkerClient<
           ]),
         );
 
-      const db: Handle<any> = {
+      const db: Handle<DatabaseDefinition> = {
         query: remote("queries"),
         mutate: remote("mutators"),
         get status() {

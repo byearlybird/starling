@@ -69,7 +69,9 @@ const SettingsSchema = z.object({
   ),
 });
 
-export function readSettings(env: Record<string, string | undefined>): Settings {
+export function readSettings(
+  env: Record<string, string | undefined>,
+): Settings {
   // A blank line in .env, such as `TRUST_PROXY=`, means the setting isn't set.
   const filledIn = Object.fromEntries(
     Object.entries(env).filter(([, value]) => value !== ""),

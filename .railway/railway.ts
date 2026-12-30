@@ -45,6 +45,8 @@ export default defineRailway(() => {
     start: "bun run start:demo",
     healthcheck: "/",
     env: {
+      // In a string, Railway's variable becomes a reference that it resolves when it deploys.
+      // eslint-disable-next-line @typescript-eslint/restrict-template-expressions, @typescript-eslint/no-base-to-string
       BUN_PUBLIC_STARLING_URL: `https://${sync.env.RAILWAY_PUBLIC_DOMAIN}`,
     },
   });

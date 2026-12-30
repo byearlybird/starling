@@ -9,7 +9,7 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 - `apps/` is run, `packages/` is published, and `libs/` is internal: a package bundles what it uses of `libs/`, which isn't on npm.
 - Use exclusively ESM.
 - Run commands from the root: `bun <script>`, `bun run --filter <package> <script>`, `bun add --filter <package>`, `bunx`.
-- Before committing: `bun check` and `bun test` pass, and after a change to `packages/starling-client`, `bun run --filter @byearlybird/starling-client build` and `test:browser`, which needs `bunx playwright install --only-shell chromium` once.
+- Before committing: `bun fmt --check`, `bun lint --max-warnings=0`, which checks types too, and `bun test` pass, and after a change to `packages/starling-client`, `bun run --filter @byearlybird/starling-client build` and `test:browser`, which needs `bunx playwright install --only-shell chromium` once.
 
 ## Skills
 

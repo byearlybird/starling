@@ -23,7 +23,10 @@ async function signInError(url = server.url.href): Promise<unknown> {
   );
   return account
     .signIn({ email: "ada@example.com", password: "a long enough password" })
-    .then(() => null, (error: unknown) => error);
+    .then(
+      () => null,
+      (error: unknown) => error,
+    );
 }
 
 test("gives what Starling says when it refuses", async () => {

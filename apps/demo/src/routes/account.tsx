@@ -134,8 +134,8 @@ function ChangePasswordForm() {
           onChange={(event) => setNewPassword(event.target.value)}
         />
         <FieldDescription>
-          At least {MIN_PASSWORD_LENGTH} characters. Your recovery code stays the
-          same.
+          At least {MIN_PASSWORD_LENGTH} characters. Your recovery code stays
+          the same.
         </FieldDescription>
       </Field>
       {error && <Message tone="danger">{error}</Message>}

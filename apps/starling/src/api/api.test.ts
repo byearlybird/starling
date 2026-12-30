@@ -29,8 +29,8 @@ const dashboardName = "Acme";
 const db = openDatabase(":memory:");
 const usersDir = mkdtempSync(path.join(tmpdir(), "sync-files-"));
 const server = startServer();
-afterAll(() => {
-  server.stop(true);
+afterAll(async () => {
+  await server.stop(true);
   rmSync(usersDir, { recursive: true });
 });
 
@@ -117,17 +117,11 @@ test("a user signs up, signs in elsewhere, and signs out of one session", async 
 });
 
 test("sign-up rejects a taken email and invalid credentials", async () => {
-  await createUser(
-    db,
-    keysFor("taken@example.com"),
-    0,
-  );
+  await createUser(db, keysFor("taken@example.com"), 0);
   const statusFor = async (body: unknown) =>
     (await call("POST", "/api/auth/sign-up", { body })).status;
 
-  expect(
-    await statusFor(keysFor("TAKEN@example.com")),
-  ).toBe(409);
+  expect(await statusFor(keysFor("TAKEN@example.com"))).toBe(409);
   expect(await statusFor(keysFor("nope"))).toBe(400);
   const { recoveryWrappedKey, ...unrecoverable } = keysFor("new@example.com");
   expect(await statusFor(unrecoverable)).toBe(400);
@@ -135,11 +129,7 @@ test("sign-up rejects a taken email and invalid credentials", async () => {
 });
 
 test("a wrong password and an unknown email look the same", async () => {
-  await createUser(
-    db,
-    keysFor("known@example.com"),
-    0,
-  );
+  await createUser(db, keysFor("known@example.com"), 0);
   const wrongPassword = await call("POST", "/api/auth/sign-in", {
     body: { email: "known@example.com", authKey: "b".repeat(43) },
   });
@@ -152,11 +142,7 @@ test("a wrong password and an unknown email look the same", async () => {
 });
 
 test("a user token expires", async () => {
-  const user = await createUser(
-    db,
-    keysFor("expiring@example.com"),
-    0,
-  );
+  const user = await createUser(db, keysFor("expiring@example.com"), 0);
   if (!user) throw new Error("expected a new user");
   const { token } = issueToken(db, user.id, 0);
   expect(findUserByToken(db, token, TOKEN_DURATION_MS - 1)).toEqual(user);
@@ -212,7 +198,7 @@ test("the auth and sync APIs can be called from any origin, or only from those l
       expect(unlisted.get("vary")).toContain("Origin");
     }
   } finally {
-    restricted.stop(true);
+    await restricted.stop(true);
   }
 });
 
@@ -229,7 +215,12 @@ test("a refusal says why, such as an app sending the password itself", async () 
     (await call("POST", path, { body })).json();
 
   expect(
-    await refusal("/api/auth/sign-up", { email: "nope", authKey: "a raw password", wrappedKey: "", recoveryWrappedKey: "r".repeat(80) }),
+    await refusal("/api/auth/sign-up", {
+      email: "nope",
+      authKey: "a raw password",
+      wrappedKey: "",
+      recoveryWrappedKey: "r".repeat(80),
+    }),
   ).toMatchObject({
     code: "BAD_REQUEST",
     message:
@@ -250,7 +241,7 @@ test("too many attempts are refused, invalid ones included, until a stated time"
     expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(refused.headers.get("access-control-allow-origin")).toBe("*");
   } finally {
-    limited.stop(true);
+    await limited.stop(true);
   }
 });
 
@@ -336,7 +327,9 @@ test("a sync request that StarlingDB can't read is refused, with the reason", as
   expect(await refusalOf('{"v":3}')).toContain("version 3");
   // A bad record is the request's fault too, and not damage in the server's file.
   const changes = [{ collection: "notes", id: "a", record: "nonsense" }];
-  expect(await refusalOf(JSON.stringify({ v: 2, changes }))).toContain("notes/a");
+  expect(await refusalOf(JSON.stringify({ v: 2, changes }))).toContain(
+    "notes/a",
+  );
 });
 
 async function readUser(
@@ -432,11 +425,7 @@ test("an ID that isn't a user's never reaches the file system", async () => {
 });
 
 test("managing users needs the admin, not a user token", async () => {
-  const user = await createUser(
-    db,
-    keysFor("plain@example.com"),
-    Date.now(),
-  );
+  const user = await createUser(db, keysFor("plain@example.com"), Date.now());
   if (!user) throw new Error("expected a new user");
   const headers = bearer(issueToken(db, user.id, Date.now()).token);
 
@@ -567,7 +556,9 @@ test("starting over deletes the user's data, and gives them a new ID", async () 
 test("a reset link expires, and stops working when another is made", async () => {
   const { user } = await createSignedInUser("links@example.com");
   const first = createReset(db, user.id, 0);
-  expect(findUserByReset(db, first.secret, RESET_DURATION_MS - 1)).not.toBeNull();
+  expect(
+    findUserByReset(db, first.secret, RESET_DURATION_MS - 1),
+  ).not.toBeNull();
   expect(findUserByReset(db, first.secret, RESET_DURATION_MS)).toBeNull();
 
   createReset(db, user.id, 0);
@@ -626,7 +617,9 @@ test("a taken email or wrong password changes nothing", async () => {
     return response.status;
   };
 
-  expect(await statusFor(keysFor(email).authKey, "Occupied@example.com")).toBe(409);
+  expect(await statusFor(keysFor(email).authKey, "Occupied@example.com")).toBe(
+    409,
+  );
   expect(await statusFor("b".repeat(43), "free@example.com")).toBe(401);
   expect(findUserByToken(db, token, Date.now())).toMatchObject({ email });
   expect(await startSession(db, keysFor(email), Date.now())).not.toBeNull();
@@ -637,8 +630,11 @@ test("a user deletes their account and data, but only with their password", asyn
   const { user, token } = await createSignedInUser(email);
   await createDatabase(token, "notes");
   const deleteAccount = async (authKey: string) =>
-    (await call("POST", "/api/auth/delete-account", { body: { email, authKey } }))
-      .status;
+    (
+      await call("POST", "/api/auth/delete-account", {
+        body: { email, authKey },
+      })
+    ).status;
 
   expect(await deleteAccount("b".repeat(43))).toBe(401);
   expect(readdirSync(usersDir)).toContain(user.id);

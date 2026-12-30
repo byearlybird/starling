@@ -32,8 +32,8 @@ export function DeleteUserDialog({ user }: { user: User }) {
       <DialogPopup>
         <DialogTitle>Delete {user.email}?</DialogTitle>
         <DialogDescription>
-          They’ll be signed out everywhere, and their databases deleted. This can’t be
-          undone.
+          They’ll be signed out everywhere, and their databases deleted. This
+          can’t be undone.
         </DialogDescription>
         {error && <Message tone="danger">{error}</Message>}
         <DialogActions>

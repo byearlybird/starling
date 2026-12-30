@@ -223,7 +223,12 @@ export function renewToken(db: Database, token: string, nowMs: number): void {
   db.query(
     `UPDATE tokens SET expires_at_ms = ?
      WHERE token_hash = ? AND expires_at_ms > ? AND expires_at_ms <= ?`,
-  ).run(expiresAtMs, hashToken(token), nowMs, expiresAtMs - RENEWAL_INTERVAL_MS);
+  ).run(
+    expiresAtMs,
+    hashToken(token),
+    nowMs,
+    expiresAtMs - RENEWAL_INTERVAL_MS,
+  );
 }
 
 export function revokeToken(db: Database, token: string): void {
@@ -231,7 +236,11 @@ export function revokeToken(db: Database, token: string): void {
 }
 
 /** Replaces any reset the user already had. Like a token, only its hash is stored. */
-export function createReset(db: Database, userId: string, nowMs: number): Reset {
+export function createReset(
+  db: Database,
+  userId: string,
+  nowMs: number,
+): Reset {
   const secret = randomBytes(32).toString("base64url");
   const expiresAtMs = nowMs + RESET_DURATION_MS;
   db.query(

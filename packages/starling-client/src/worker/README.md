@@ -26,8 +26,10 @@ export const Tasks = defineDatabase<{ tasks: Task }>()({
     all: (tx) => tx.query("tasks"),
   },
   mutators: {
-    add: (tx, title: string) => tx.insert("tasks", crypto.randomUUID(), { title, done: false }),
-    toggle: (tx, id: string) => tx.update("tasks", id, { done: !tx.get("tasks", id)?.done }),
+    add: (tx, title: string) =>
+      tx.insert("tasks", crypto.randomUUID(), { title, done: false }),
+    toggle: (tx, id: string) =>
+      tx.update("tasks", id, { done: !tx.get("tasks", id)?.done }),
   },
 });
 
@@ -49,7 +51,8 @@ import { databases } from "./db";
 
 export const { client, account } = createStarlingClient(databases, {
   url: "https://starling.example.com",
-  worker: () => new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
+  worker: () =>
+    new Worker(new URL("./db.worker.ts", import.meta.url), { type: "module" }),
   open: { tasks: () => "tasks" }, // names each database
 });
 const db = client.open("tasks");

@@ -22,7 +22,8 @@ jobs:
       # Installs the version that package.json's `packageManager` names.
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun check
+      # Checks types too.
+      - run: bun lint --max-warnings=0
       - run: bun test --parallel
       - name: Publish the Docker image
         run: |

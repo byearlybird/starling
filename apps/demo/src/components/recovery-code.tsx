@@ -27,8 +27,8 @@ export function RecoveryCode({
     >
       <h1 className="page-title">Save your recovery code</h1>
       <p>
-        If you forget your password, this is the only way to get your todos back.
-        Keep it somewhere safe. You won’t see it again.
+        If you forget your password, this is the only way to get your todos
+        back. Keep it somewhere safe. You won’t see it again.
       </p>
       <code className="rounded-lg border border-border p-4 text-center select-all">
         {code}
