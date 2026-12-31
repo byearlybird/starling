@@ -6,12 +6,17 @@ import { memoryFiles, memoryWorker } from "./memory";
 import type { SyncFetch } from "./http";
 import type { OpenOptions } from "./protocol";
 
-type Page = { day: string; text: string; tags: string[] };
+type Page = {
+  day: string;
+  text: string;
+  tags: string[];
+  place?: { city: string };
+};
 type Schema = { pages: Page };
 
 const databases = {
   diary: defineDatabase<Schema>()({
-    privateFields: { pages: ["text", "tags"] },
+    privateFields: { pages: ["text", "tags", "place"] },
     queries: {
       read: (tx, id: string) => tx.get("pages", id),
       on: (tx, day: string) => tx.query("pages", { where: { day } }),
@@ -21,6 +26,8 @@ const databases = {
         tx.count("pages", {
           where: { any: [{ day: "" }, { all: [{ tags: { contains: tag } }] }] },
         }),
+      inCity: (tx, city: string) =>
+        tx.query("pages", { where: { place: { where: { city } } } }),
       byDayAndText: (tx) =>
         tx.query("pages", { orderBy: [{ day: "asc" }, { text: "asc" }] }),
     },
@@ -184,6 +191,7 @@ test.each([
     };
     await expect(query.withText("met Grace")).rejects.toMatchObject(refused);
     await expect(query.countTagged("work")).rejects.toMatchObject(refused);
+    await expect(query.inCity("Oslo")).rejects.toMatchObject(refused);
     await expect(query.byDayAndText()).rejects.toMatchObject(refused);
   },
 );
