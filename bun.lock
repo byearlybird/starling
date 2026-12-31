@@ -23,7 +23,7 @@
       "dependencies": {
         "@byearlybird/router": "^0.5.1",
         "@byearlybird/starling-client": "workspace:*",
-        "@byearlybird/starling-db": "^0.8.1",
+        "@byearlybird/starling-db": "^0.9.0",
         "@byearlybird/ui": "^0.10.0",
         "@fontsource-variable/besley": "^6.0.1",
         "@fontsource-variable/schibsted-grotesk": "^6.0.2",
@@ -38,7 +38,7 @@
       "version": "0.7.2",
       "dependencies": {
         "@byearlybird/router": "^0.5.1",
-        "@byearlybird/starling-db": "^0.8.1",
+        "@byearlybird/starling-db": "^0.9.0",
         "@byearlybird/ui": "^0.10.0",
         "@fontsource-variable/besley": "^6.0.1",
         "@fontsource-variable/schibsted-grotesk": "^6.0.2",
@@ -69,7 +69,7 @@
       "name": "@starling/contract",
       "version": "0.1.0",
       "dependencies": {
-        "@byearlybird/starling-db": "^0.8.1",
+        "@byearlybird/starling-db": "^0.9.0",
         "@orpc/contract": "^1.17.4",
         "zod": "^4.6.7",
       },
@@ -92,7 +92,7 @@
         "react-dom": "^19",
       },
       "peerDependencies": {
-        "@byearlybird/starling-db": "^0.8.0",
+        "@byearlybird/starling-db": "^0.9.0",
         "react": "^19",
       },
       "optionalPeers": [
@@ -111,7 +111,7 @@
 
     "@byearlybird/starling-client": ["@byearlybird/starling-client@workspace:packages/starling-client"],
 
-    "@byearlybird/starling-db": ["@byearlybird/starling-db@0.8.1", "", {}, "sha512-esVkCqCuoths/xn4LSdlKmTcz6bpK3l3qkrNDgG3854CfHpTPvjDnBu+OHOmVJAR4ptXCutSXZoAo5CYRmhjsw=="],
+    "@byearlybird/starling-db": ["@byearlybird/starling-db@0.9.0", "", {}, "sha512-ZPkdwVg1ss3rur4bsEavKUekSr54y+8A1/iir7/zYlCewwVPiLDdwQLrjPrndVBgYe9ILWIKNj0lneKair1J5g=="],
 
     "@byearlybird/ui": ["@byearlybird/ui@0.10.0", "", { "dependencies": { "@base-ui/react": "1.10.0", "@phosphor-icons/react": "^2.1.10", "class-variance-authority": "^0.7.1" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-9ULD3Wj+dEYOaLmhuW73II6AmCVQ3pVpdIXWYIxCa9TwQHE64wfGXsgu3F5DHuIatenn9UzVmCSMUVnQiwnAIA=="],
 
