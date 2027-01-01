@@ -3,16 +3,14 @@ import {
   runDurableObjectAlarm,
   runInDurableObject,
 } from "cloudflare:test";
+import { exports } from "cloudflare:workers";
 import type { SyncRequest } from "@byearlybird/starling-db";
 import type { Session } from "@starling/contract";
 import { expect, test, vi } from "vite-plus/test";
-import { host } from "#test-host";
+import { fetchStarling, readStored } from "#test-host";
 import { TEST_ENV } from "../test-env";
-import { findAccounts } from "./find-accounts";
+import { findAccounts } from "./objects";
 import { SyncedDatabase } from "./synced-database";
-import { findSyncedDatabase } from "./user-databases";
-
-const { fetchStarling, readStored } = host;
 
 function post(path: string, body: unknown, token = "") {
   return fetchStarling(`http://localhost${path}`, {
@@ -76,7 +74,7 @@ test("data that couldn't be deleted with its user is tried again", async () => {
 });
 
 test("a sync that fails partway changes nothing", async () => {
-  const database = findSyncedDatabase("user", "notes");
+  const database = exports.SyncedDatabase.getByName("user/notes");
   await database.answerSync(createSyncRequest("from before"));
   const before = await readStored("user", "notes");
   expect(before).toContain("from before");

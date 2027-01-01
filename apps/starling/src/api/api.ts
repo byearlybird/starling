@@ -5,26 +5,26 @@ import { API_PATH, DATABASES_PATH } from "@starling/contract";
 import type { Settings } from "../settings";
 import { deriveSessionKey, findOrCreateSessionSecret } from "./admin-session";
 import { withCors } from "./cors";
+import type { Database } from "./database";
 import type { Context } from "./orpc";
 import { createRateLimiter, toClientKey } from "./rate-limit";
 import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
 import { reset } from "./routes/reset";
 import { sync, type SyncContext } from "./routes/sync";
+import type { FindSyncedDatabase } from "./synced-database";
 
 const MINUTE_MS = 60 * 1000;
 
-/** `clientAddress` is the IP address that the rate limits count a request against. */
-export type AccountsApi = (
-  req: Request,
-  clientAddress: string,
-) => Promise<Response>;
+type AccountsApiOptions = Settings & {
+  db: Database;
+  findSyncedDatabase: FindSyncedDatabase;
+  /** The IP address that the rate limits count a request against. */
+  readClientAddress: (req: Request) => string | null | undefined;
+};
 
-/** What the accounts need of the host they run on. */
-type AccountsHost = Pick<
-  Context,
-  "db" | "userDatabases" | "deleteLeftDatabasesSoon"
->;
+type SyncApiOptions = Pick<Settings, "allowedOrigins"> &
+  Omit<SyncContext, "reqHeaders">;
 
 const accountsHandler = new OpenAPIHandler(
   { auth, admin, reset },
@@ -40,16 +40,19 @@ const syncHandler = new OpenAPIHandler(
 );
 
 export function createAccountsApi({
+  db,
+  findSyncedDatabase,
+  readClientAddress,
   adminPassword,
   allowedOrigins,
   dashboardName,
-  ...host
-}: AccountsHost & Settings): AccountsApi {
+}: AccountsApiOptions): (req: Request) => Promise<Response> {
   const shared = {
-    ...host,
+    db,
+    findSyncedDatabase,
     adminPassword,
     adminSessionKey: deriveSessionKey(
-      findOrCreateSessionSecret(host.db),
+      findOrCreateSessionSecret(db),
       adminPassword,
     ),
     dashboardName,
@@ -60,14 +63,11 @@ export function createAccountsApi({
     },
   };
 
-  async function answer(
-    req: Request,
-    clientAddress: string,
-  ): Promise<Response> {
+  async function answer(req: Request): Promise<Response> {
     const context: Context = {
       ...shared,
       secureCookie: new URL(req.url).hostname !== "localhost",
-      clientKey: toClientKey(clientAddress),
+      clientKey: toClientKey(readClientAddress(req) ?? "unknown"),
       reqHeaders: req.headers,
       resHeaders: new Headers(),
     };
@@ -77,39 +77,35 @@ export function createAccountsApi({
     });
     return response ?? notFound();
   }
+  const answerWithCors = withCors(allowedOrigins, answer);
 
-  return (req, clientAddress) => {
+  return (req) => {
     const { pathname } = new URL(req.url);
     // The rest, as the admin's routes, trust a cookie, so other websites mustn't call them.
     const isForApps = pathname.startsWith(`${API_PATH}/auth/`);
-    const handle = () => answer(req, clientAddress);
-    return isForApps ? withCors(allowedOrigins, req, handle) : handle();
+    return isForApps ? answerWithCors(req) : answer(req);
   };
 }
 
-/** Which of the two APIs should answer. A host may run them apart. */
+/** Which of the two APIs answers. Cloudflare runs them apart. */
 export function isSyncRequest(req: Request): boolean {
   const { pathname } = new URL(req.url);
   return pathname.startsWith(`${API_PATH}${DATABASES_PATH}/`);
 }
 
-type SyncHost = Omit<SyncContext, "reqHeaders">;
-
 /** Needs the accounts only to say who the token's user is. */
 export function createSyncApi({
   allowedOrigins,
-  ...host
-}: SyncHost & Pick<Settings, "allowedOrigins">): (
-  req: Request,
-) => Promise<Response> {
-  return (req) =>
-    withCors(allowedOrigins, req, async () => {
-      const { response } = await syncHandler.handle(req, {
-        prefix: API_PATH,
-        context: { ...host, reqHeaders: req.headers },
-      });
-      return response ?? notFound();
+  findSyncedDatabase,
+  authorizeSync,
+}: SyncApiOptions): (req: Request) => Promise<Response> {
+  return withCors(allowedOrigins, async (req) => {
+    const { response } = await syncHandler.handle(req, {
+      prefix: API_PATH,
+      context: { findSyncedDatabase, authorizeSync, reqHeaders: req.headers },
     });
+    return response ?? notFound();
+  });
 }
 
 /** Shaped like oRPC's own errors, so every failure reads the same. */

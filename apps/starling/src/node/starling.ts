@@ -1,62 +1,49 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import {
-  createAccountsApi,
-  createSyncApi,
-  isSyncRequest,
-  type AccountsApi,
-} from "../api/api";
-import { createTables, type Database } from "../api/database";
-import {
-  authorizeSync,
-  deleteLeftDatabases,
-  type UserDatabases,
-} from "../api/user-databases";
+import type { ServerRequest } from "srvx";
+import { createAccountsApi, createSyncApi, isSyncRequest } from "../api/api";
+import type { Database } from "../api/database";
+import type { FindSyncedDatabase } from "../api/synced-database";
+import { authorizeSync, onAlarm } from "../api/user-databases";
 import type { Settings } from "../settings";
-import { openDatabase } from "./accounts-database";
-import { openUserDatabases } from "./user-databases";
+import { openDatabase } from "./database";
+import { openSyncedDatabase } from "./synced-database";
 
-const MINUTE_MS = 60 * 1000;
-
-type Starling = {
-  answer: AccountsApi;
-  db: Database;
-  userDatabases: UserDatabases;
-};
-
-/** Keeps everything in `dataDirectory`, which no other Starling may use at the same time. */
+/** Keeps everything in `directory`, which only one process may use at a time. */
 export function openStarling(
   settings: Settings,
-  dataDirectory: string,
-): Starling {
-  mkdirSync(dataDirectory, { recursive: true });
-  const db = openDatabase(path.join(dataDirectory, "accounts.sqlite"));
-  createTables(db);
-  const userDatabases = openUserDatabases(path.join(dataDirectory, "users"));
-
-  function deleteLeftDatabasesSoon(): void {
-    void deleteLeftDatabases(db, userDatabases).then((isDone) => {
-      if (!isDone) setTimeout(deleteLeftDatabasesSoon, MINUTE_MS).unref();
-    });
-  }
-  // Starling may have stopped before it was done.
-  deleteLeftDatabasesSoon();
+  directory: string,
+): {
+  db: Database;
+  findSyncedDatabase: FindSyncedDatabase;
+  answer: (req: Request) => Promise<Response>;
+} {
+  const usersDirectory = path.join(directory, "users");
+  mkdirSync(usersDirectory, { recursive: true });
+  const findSyncedDatabase: FindSyncedDatabase = (userId, name) =>
+    openSyncedDatabase(usersDirectory, userId, name);
+  const db = openDatabase(
+    path.join(directory, "accounts.sqlite"),
+    () => void onAlarm(db, findSyncedDatabase),
+  );
+  // Starling may have stopped before the last alarm.
+  void db.setAlarm(Date.now());
 
   const answerAccounts = createAccountsApi({
     ...settings,
     db,
-    userDatabases,
-    deleteLeftDatabasesSoon,
+    findSyncedDatabase,
+    readClientAddress: (req) => (req as ServerRequest).ip,
   });
   const answerSync = createSyncApi({
     allowedOrigins: settings.allowedOrigins,
-    userDatabases,
+    findSyncedDatabase,
     authorizeSync: async (token, name) => authorizeSync(db, token, name),
   });
   return {
-    answer: (req, clientAddress) =>
-      isSyncRequest(req) ? answerSync(req) : answerAccounts(req, clientAddress),
     db,
-    userDatabases,
+    findSyncedDatabase,
+    answer: (req) =>
+      isSyncRequest(req) ? answerSync(req) : answerAccounts(req),
   };
 }

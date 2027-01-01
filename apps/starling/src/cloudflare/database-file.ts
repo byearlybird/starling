@@ -1,5 +1,5 @@
 import type { SyncFile } from "@byearlybird/starling-db/wasm";
-import type { DatabaseDetails } from "../api/user-databases";
+import type { DatabaseDetails } from "../api/synced-database";
 
 const DETAILS_KEY = "file";
 /** Changing it would misread the files that are stored already. */

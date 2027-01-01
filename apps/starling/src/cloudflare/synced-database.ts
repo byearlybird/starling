@@ -3,27 +3,30 @@ import wasm from "@byearlybird/starling-db/starling-db_bg.wasm";
 import type { Collection } from "@starling/contract";
 import { DurableObject } from "cloudflare:workers";
 import {
-  answerOrRefuse,
   readCollections,
+  toInvalidRequest,
+  type DatabaseDetails,
   type SyncResult,
 } from "../api/synced-database";
-import type { DatabaseDetails } from "../api/user-databases";
 import { openDatabaseFile, readFileDetails } from "./database-file";
 
 initSync({ module: wasm });
 
 const IS_DELETED_KEY = "isDeleted";
 
-/** Holds one of a user's StarlingDB databases. */
+/** Holds one of a user's databases, as `SyncedDatabase` in the core describes. */
 export class SyncedDatabase extends DurableObject<Env> {
   answerSync(request: SyncRequest): SyncResult {
     const { storage } = this.ctx;
     if (storage.kv.get(IS_DELETED_KEY)) return { kind: "deleted" };
-    return answerOrRefuse(() =>
-      storage.transactionSync(() =>
+    try {
+      const reply = storage.transactionSync(() =>
         this.withOpenDatabase((open) => open.answerSync(request)),
-      ),
-    );
+      );
+      return { kind: "synced", reply };
+    } catch (error) {
+      return toInvalidRequest(error);
+    }
   }
 
   readDetails(): DatabaseDetails | null {
@@ -31,7 +34,8 @@ export class SyncedDatabase extends DurableObject<Env> {
   }
 
   readCollections(): Collection[] | null {
-    return this.readDetails() && this.withOpenDatabase(readCollections);
+    if (!this.readDetails()) return null;
+    return this.withOpenDatabase(readCollections);
   }
 
   async delete(): Promise<void> {

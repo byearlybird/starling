@@ -11,9 +11,7 @@ import {
   type Files,
 } from "@byearlybird/starling-client/worker/memory";
 import { expect, test, vi } from "vite-plus/test";
-import { host } from "#test-host";
-
-const { fetchStarling, readStored, withDatabase } = host;
+import { fetchStarling, readStored, withDatabase } from "#test-host";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
 
@@ -307,7 +305,9 @@ test.concurrent("a login change that's refused leaves no token behind", async ()
     }),
   ).rejects.toMatchObject({ code: "EMAIL_TAKEN" });
   const tokens = await withDatabase((db) =>
-    db.query("SELECT token_hash FROM tokens WHERE user_id = ?", userIdOf(page)),
+    db.sql
+      .exec("SELECT token_hash FROM tokens WHERE user_id = ?", userIdOf(page))
+      .toArray(),
   );
   expect(tokens).toHaveLength(1);
   await page.notes().sync();

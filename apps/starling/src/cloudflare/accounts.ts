@@ -1,46 +1,38 @@
 import { DurableObject } from "cloudflare:workers";
-import { createAccountsApi, type AccountsApi } from "../api/api";
-import { createTables, type Database } from "../api/database";
-import { authorizeSync, deleteLeftDatabases } from "../api/user-databases";
+import { createAccountsApi } from "../api/api";
+import { CREATE_TABLES } from "../api/database";
+import { authorizeSync, onAlarm } from "../api/user-databases";
 import { readSettings } from "../settings";
-import { toDatabase } from "./accounts-database";
-import { userDatabases } from "./user-databases";
-
-const MINUTE_MS = 60 * 1000;
+import { findSyncedDatabase } from "./objects";
 
 /**
  * Holds a Starling's users, and answers all of its API but syncs. There's only one, so nothing else
  * can change a user while a request is handled without an `await`.
  */
 export class Accounts extends DurableObject<Env> {
-  private readonly db: Database;
-  private readonly answer: AccountsApi;
+  private readonly answer: (req: Request) => Promise<Response>;
 
   constructor(state: DurableObjectState, env: Env) {
     super(state, env);
-    this.db = toDatabase(state.storage);
-    createTables(this.db);
+    state.storage.sql.exec(CREATE_TABLES);
     this.answer = createAccountsApi({
-      db: this.db,
-      userDatabases,
-      deleteLeftDatabasesSoon: () => void state.storage.setAlarm(Date.now()),
+      db: state.storage,
+      findSyncedDatabase,
+      // Cloudflare sets this header itself, so a client can't claim another address.
+      readClientAddress: (req) => req.headers.get("cf-connecting-ip"),
       ...readSettings(env),
     });
   }
 
   override fetch(req: Request): Promise<Response> {
-    // Cloudflare sets this header itself, so a client can't claim another address.
-    return this.answer(req, req.headers.get("cf-connecting-ip") ?? "unknown");
+    return this.answer(req);
   }
 
   authorizeSync(token: string, databaseName: string): string | null {
-    return authorizeSync(this.db, token, databaseName);
+    return authorizeSync(this.ctx.storage, token, databaseName);
   }
 
-  /** Deleting a user sets this off. */
-  override async alarm(): Promise<void> {
-    const isDone = await deleteLeftDatabases(this.db, userDatabases);
-    // Cloudflare would try a failed alarm only six more times.
-    if (!isDone) await this.ctx.storage.setAlarm(Date.now() + MINUTE_MS);
+  override alarm(): Promise<void> {
+    return onAlarm(this.ctx.storage, findSyncedDatabase);
   }
 }

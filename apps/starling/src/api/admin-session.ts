@@ -7,7 +7,6 @@ import {
 import type { Database } from "./database";
 
 export const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
-const SECRET_NAME = "admin_session";
 
 /**
  * Sessions are signed rather than stored: they survive restarts, and changing
@@ -23,16 +22,16 @@ export function deriveSessionKey(
   return createHmac("sha256", secret).update(adminPassword).digest();
 }
 
-export function findOrCreateSessionSecret(db: Database): string {
-  const [stored] = db.query<{ value: string }>(
-    "SELECT value FROM secrets WHERE name = ?",
-    SECRET_NAME,
-  );
+export function findOrCreateSessionSecret({ sql }: Database): string {
+  const [stored] = sql
+    .exec<{ value: string }>(
+      "SELECT value FROM secrets WHERE name = 'admin_session'",
+    )
+    .toArray();
   if (stored) return stored.value;
   const secret = randomBytes(32).toString("base64url");
-  db.query(
-    "INSERT INTO secrets (name, value) VALUES (?, ?)",
-    SECRET_NAME,
+  sql.exec(
+    "INSERT INTO secrets (name, value) VALUES ('admin_session', ?)",
     secret,
   );
   return secret;

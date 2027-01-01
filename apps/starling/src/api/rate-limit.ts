@@ -2,8 +2,8 @@
 export type RateLimiter = (clientKey: string, nowMs: number) => number;
 
 /**
- * Counts live in memory, so a restart clears them. Cloudflare restarts a Starling that nobody has
- * used for a while, but not one under a stream of attempts.
+ * Counts live in memory. A restart clears them, which Cloudflare does when nobody has used
+ * Starling for a while, but not under a stream of attempts.
  *
  * All clients share one window, so clearing it is all the cleanup needed. The
  * cost is that a client can fit two windows' worth around the moment it resets.

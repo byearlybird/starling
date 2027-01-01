@@ -1,7 +1,6 @@
 import { createSyncApi, isSyncRequest } from "../api/api";
 import { readSettings } from "../settings";
-import { findAccounts } from "./find-accounts";
-import { userDatabases } from "./user-databases";
+import { findAccounts, findSyncedDatabase } from "./objects";
 
 export { Accounts } from "./accounts";
 export { SyncedDatabase } from "./synced-database";
@@ -13,7 +12,7 @@ export default {
     const { allowedOrigins } = readSettings(env);
     return createSyncApi({
       allowedOrigins,
-      userDatabases,
+      findSyncedDatabase,
       authorizeSync: async (token, name) =>
         findAccounts().authorizeSync(token, name),
     })(req);

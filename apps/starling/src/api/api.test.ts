@@ -1,6 +1,11 @@
 import { openMemory, sync, type SyncReply } from "@byearlybird/starling-db";
 import { expect, test, vi } from "vite-plus/test";
-import { host } from "#test-host";
+import {
+  fetchStarling,
+  findSyncedDatabase,
+  readStored,
+  withDatabase,
+} from "#test-host";
 import { TEST_ENV } from "../test-env";
 import {
   createSessionToken,
@@ -10,12 +15,12 @@ import {
 } from "./admin-session";
 import { createAccountsApi, createSyncApi } from "./api";
 import type { Reset, Session, User, UserDetails } from "@starling/contract";
+import type { AllowedOrigins } from "./cors";
 import type { Database } from "./database";
-import { deleteLeftDatabases, listUserDatabases } from "./user-databases";
+import { listUserDatabases } from "./user-databases";
 import {
   createReset,
   createUser,
-  deleteUser,
   findUserByReset,
   findUserByToken,
   issueToken,
@@ -24,15 +29,14 @@ import {
   TOKEN_DURATION_MS,
 } from "./user-store";
 
-const { fetchStarling, readStored, userDatabases, withDatabase } = host;
 const adminPassword = TEST_ENV.ADMIN_PASSWORD;
 
-/** One apart from `fetchStarling`'s, with the same accounts. */
-function createOtherApi(db: Database, allowedOrigins: "*" | string[]) {
+/** Answers for the same users as `fetchStarling`, but counts attempts afresh. */
+function createOtherApi(db: Database, allowedOrigins: AllowedOrigins) {
   return createAccountsApi({
     db,
-    userDatabases,
-    deleteLeftDatabasesSoon: () => {},
+    findSyncedDatabase,
+    readClientAddress: () => null,
     adminPassword,
     allowedOrigins,
     dashboardName: "Starling",
@@ -159,7 +163,7 @@ test("a token in use outlives its first expiry, but an expired one stays expired
   ).toEqual(user);
 
   await withDatabase((db) =>
-    db.query(
+    db.sql.exec(
       "UPDATE tokens SET expires_at_ms = ? WHERE user_id = ?",
       nowMs - 1,
       user.id,
@@ -177,13 +181,11 @@ test("the auth and sync APIs can be called from any origin, or only from those l
     if (request.url.includes("/api/databases/")) {
       return createSyncApi({
         allowedOrigins,
-        userDatabases,
+        findSyncedDatabase,
         authorizeSync: async () => null,
       })(request);
     }
-    return withDatabase((db) =>
-      createOtherApi(db, allowedOrigins)(request, "203.0.113.7"),
-    );
+    return withDatabase((db) => createOtherApi(db, allowedOrigins)(request));
   };
   for (const [method, path] of [
     ["OPTIONS", "/api/auth/sign-in"],
@@ -241,20 +243,14 @@ test("a refusal says why, such as an app sending the password itself", async () 
 test("too many attempts are refused, invalid ones included, until a stated time", () =>
   withDatabase(async (db) => {
     const limited = createOtherApi(db, "*");
-    const attempt = (address: string) =>
-      limited(
-        createRequest("POST", "/api/auth/sign-in", { body: {} }),
-        address,
-      );
-    for (let i = 0; i < 20; i++) {
-      expect((await attempt("203.0.113.7")).status).toBe(400);
-    }
+    const attempt = () =>
+      limited(createRequest("POST", "/api/auth/sign-in", { body: {} }));
+    for (let i = 0; i < 20; i++) expect((await attempt()).status).toBe(400);
 
-    const refused = await attempt("203.0.113.7");
+    const refused = await attempt();
     expect(refused.status).toBe(429);
     expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(refused.headers.get("access-control-allow-origin")).toBe("*");
-    expect((await attempt("203.0.113.8")).status).toBe(400);
   }));
 
 function createSignedInUser(email: string) {
@@ -269,7 +265,7 @@ const findTokenUser = (token: string) =>
   withDatabase((db) => findUserByToken(db, token, Date.now()));
 
 const databasesOf = (userId: string) =>
-  withDatabase((db) => listUserDatabases(db, userDatabases, userId));
+  withDatabase((db) => listUserDatabases(db, findSyncedDatabase, userId));
 
 const trySignIn = (keys: Parameters<typeof startSession>[1]) =>
   withDatabase((db) => startSession(db, keys, Date.now()));
@@ -690,28 +686,9 @@ test("a sync that arrives after its user was deleted doesn't bring the data back
   await call("DELETE", `/api/admin/users/${user.id}`, { headers });
   await expectDataDeleted(user.id, "notes");
 
-  const result = await userDatabases.answerSync(user.id, "notes", {
+  const result = await findSyncedDatabase(user.id, "notes").answerSync({
     v: 3,
   });
   expect(result).toEqual({ kind: "deleted" });
   expect(await readStored(user.id, "notes")).toBe("");
-});
-
-test("a database that couldn't be deleted with its user is left for the next try", async () => {
-  const { user, token } = await createSignedInUser("retried@example.com");
-  await createDatabase(token, "notes");
-  await createDatabase(token, "work");
-  const failure = vi
-    .spyOn(userDatabases, "delete")
-    .mockRejectedValueOnce(new Error("unreachable"));
-  vi.spyOn(console, "error").mockImplementationOnce(() => {});
-  const deleteLeft = () =>
-    withDatabase((db) => deleteLeftDatabases(db, userDatabases));
-
-  await withDatabase((db) => deleteUser(db, user.id));
-  expect(await deleteLeft()).toBe(false);
-  expect(await deleteLeft()).toBe(true);
-  expect(failure).toHaveBeenCalledTimes(3);
-  expect(await readStored(user.id, "notes")).toBe("");
-  expect(await readStored(user.id, "work")).toBe("");
 });

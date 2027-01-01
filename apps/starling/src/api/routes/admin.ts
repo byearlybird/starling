@@ -67,19 +67,22 @@ export const admin = os.admin.router({
     delete: os.admin.users.delete.handler(({ input, context }) => {
       const user = requireUser(context.db, input.id);
       deleteUser(context.db, user.id);
-      context.deleteLeftDatabasesSoon();
     }),
 
     read: os.admin.users.read.handler(async ({ input, context }) => {
-      const { db, userDatabases } = context;
+      const { db, findSyncedDatabase } = context;
       const user = requireUser(db, input.id);
-      const databases = await listUserDatabases(db, userDatabases, user.id);
+      const databases = await listUserDatabases(
+        db,
+        findSyncedDatabase,
+        user.id,
+      );
       const name = input.database ?? databases[0]?.name;
       if (name === undefined) return { user, databases, openDatabase: null };
 
       const isListed = databases.some((database) => database.name === name);
       const collections = isListed
-        ? await userDatabases.readCollections(user.id, name)
+        ? await findSyncedDatabase(user.id, name).readCollections()
         : null;
       if (!collections) {
         throw new ORPCError("NOT_FOUND", { message: "No such database" });
