@@ -1,14 +1,13 @@
 import type { SyncFile } from "@byearlybird/starling-db/wasm";
-
-export type FileDetails = { sizeBytes: number; modifiedAtMs: number };
+import type { DatabaseDetails } from "../api/user-databases";
 
 const DETAILS_KEY = "file";
 /** Changing it would misread the files that are stored already. */
 const CHUNK_BYTES = 16 * 1024;
 
 /** `null` if the file was never written. */
-export function readFileDetails(kv: SyncKvStorage): FileDetails | null {
-  return kv.get<FileDetails>(DETAILS_KEY) ?? null;
+export function readFileDetails(kv: SyncKvStorage): DatabaseDetails | null {
+  return kv.get<DatabaseDetails>(DETAILS_KEY) ?? null;
 }
 
 /**
@@ -66,7 +65,7 @@ export function openDatabaseFile(kv: SyncKvStorage): SyncFile {
 
     close() {
       if (!isChanged) return;
-      const details: FileDetails = { sizeBytes, modifiedAtMs: Date.now() };
+      const details: DatabaseDetails = { sizeBytes, modifiedAtMs: Date.now() };
       kv.put(DETAILS_KEY, details);
     },
   };

@@ -19,12 +19,12 @@ vp run dev
 
 That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `vp run dev:starling` and `vp run dev:demo` run one alone. Both deploy to [Cloudflare Workers](https://developers.cloudflare.com/workers/). Here, Starling runs in Cloudflare's own runtime, and keeps its data in `apps/starling/.cloudflare/state/`, which you can delete to start afresh.
 
-`vp run test` runs the tests, with Starling's in Cloudflare's runtime. `vp run test:browser` runs those that need a browser, after `vp exec --filter @byearlybird/starling-client playwright install --only-shell chromium` once. `vp check` checks the formatting, lint and types, with types that `vp install` generates from `apps/starling/cloudflare.config.ts`.
+`vp run test` runs the tests, with those of Starling's API in both Cloudflare's runtime and Node. `vp run test:browser` runs those that need a browser, after `vp exec --filter @byearlybird/starling-client playwright install --only-shell chromium` once. `vp check` checks the formatting, lint and types, with types that `vp install` generates from `apps/starling/cloudflare.config.ts`.
 
 Run everything from the root of the repository. It's a monorepo of pnpm workspaces:
 
 - `apps/`, what you run:
-  - `apps/starling`: Starling itself, the API and the dashboard, with its settings in `.env.example`
+  - `apps/starling`: Starling itself, the API and the dashboard, with its settings in `.env.example`. `src/api` is the same wherever it runs, and `src/cloudflare` and `src/node` are its two hosts.
   - `apps/demo`: an example todo list that signs its users up and in through Starling, and syncs their todos between devices
 - `packages/`, what other projects install:
   - `packages/starling-client`: an app's side of Starling, published as `@byearlybird/starling-client`. See [its README](packages/starling-client/README.md).
@@ -65,6 +65,17 @@ CI can deploy Starling and the demo each time `main` changes, once its checks pa
 - the secret `CLOUDFLARE_API_TOKEN`: an [API token](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/#api-token) made with the **Edit Cloudflare Workers** template
 - the secret `CLOUDFLARE_ACCOUNT_ID`: your [account ID](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)
 - the variable `STARLING_URL`: Starling's address, for the demo. Without it, nothing is deployed.
+
+## Run it in Node
+
+Starling doesn't depend on Cloudflare. It also runs on any machine with Node 26 and a disk. This is a way out rather than a supported way to host it, so Cloudflare comes first.
+
+```bash
+vp run --filter @starling/starling build:node
+vp run --filter @starling/starling start:node
+```
+
+It reads the same settings, from `.env` or the environment, as well as `PORT` (3000 unless set) and `DATA_DIRECTORY` (`data` unless set), which holds everything it stores. Run one process at a time, behind a proxy that adds HTTPS. Starling then sees only the proxy's address, so all visitors share one rate limit. Nothing moves data between Cloudflare and Node yet.
 
 ## Use it from an app
 

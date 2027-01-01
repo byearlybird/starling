@@ -9,7 +9,7 @@ import {
 } from "../admin-session";
 import type { Database } from "../database";
 import { os, rateLimited, type Context } from "../orpc";
-import { findSyncedDatabase, listUserDatabases } from "../user-databases";
+import { listUserDatabases } from "../user-databases";
 import { createReset, deleteUser, findUser, listUsers } from "../user-store";
 
 const SESSION_COOKIE = "admin_session";
@@ -67,17 +67,19 @@ export const admin = os.admin.router({
     delete: os.admin.users.delete.handler(({ input, context }) => {
       const user = requireUser(context.db, input.id);
       deleteUser(context.db, user.id);
+      context.deleteLeftDatabasesSoon();
     }),
 
-    read: os.admin.users.read.handler(async ({ input, context: { db } }) => {
+    read: os.admin.users.read.handler(async ({ input, context }) => {
+      const { db, userDatabases } = context;
       const user = requireUser(db, input.id);
-      const databases = await listUserDatabases(db, user.id);
+      const databases = await listUserDatabases(db, userDatabases, user.id);
       const name = input.database ?? databases[0]?.name;
       if (name === undefined) return { user, databases, openDatabase: null };
 
       const isListed = databases.some((database) => database.name === name);
       const collections = isListed
-        ? await findSyncedDatabase(user.id, name).readCollections()
+        ? await userDatabases.readCollections(user.id, name)
         : null;
       if (!collections) {
         throw new ORPCError("NOT_FOUND", { message: "No such database" });

@@ -15,10 +15,11 @@ export const reset = os.reset.router({
     if (!isRecovered) throw invalidReset();
   }),
 
-  startOver: os.reset.startOver.handler(({ input, context: { db } }) => {
+  startOver: os.reset.startOver.handler(({ input, context }) => {
     const { secret, keys } = input;
-    const isReplaced = replaceUser(db, secret, keys, Date.now());
+    const isReplaced = replaceUser(context.db, secret, keys, Date.now());
     if (!isReplaced) throw invalidReset();
+    context.deleteLeftDatabasesSoon();
   }),
 });
 

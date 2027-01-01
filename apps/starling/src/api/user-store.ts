@@ -28,38 +28,36 @@ export function createUser(
   nowMs: number,
 ): User | null {
   const user: User = { id: randomUUID(), email, createdAtMs: nowMs };
-  const inserted = db.sql
-    .exec(
-      `INSERT INTO users (id, email, auth_key_hash, wrapped_key, recovery_wrapped_key, created_at_ms)
+  const inserted = db.query(
+    `INSERT INTO users (id, email, auth_key_hash, wrapped_key, recovery_wrapped_key, created_at_ms)
        VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING RETURNING id`,
-      user.id,
-      user.email,
-      hashSecret(authKey),
-      wrappedKey,
-      recoveryWrappedKey,
-      user.createdAtMs,
-    )
-    .toArray();
+    user.id,
+    user.email,
+    hashSecret(authKey),
+    wrappedKey,
+    recoveryWrappedKey,
+    user.createdAtMs,
+  );
   return inserted.length === 1 ? user : null;
 }
 
 export function listUsers(db: Database): User[] {
-  return db.sql
-    .exec<User>(`SELECT ${USER_COLUMNS} FROM users ORDER BY created_at_ms DESC`)
-    .toArray();
+  return db.query<User>(
+    `SELECT ${USER_COLUMNS} FROM users ORDER BY created_at_ms DESC`,
+  );
 }
 
 export function findUser(db: Database, userId: string): User | null {
-  const [user] = db.sql
-    .exec<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, userId)
-    .toArray();
+  const [user] = db.query<User>(
+    `SELECT ${USER_COLUMNS} FROM users WHERE id = ?`,
+    userId,
+  );
   return user ?? null;
 }
 
-/** Also revokes their tokens and any reset. The alarm deletes their databases, in a moment. */
+/** Also revokes their tokens and any reset. Their databases are left for `deleteLeftDatabases`. */
 export function deleteUser(db: Database, userId: string): void {
-  db.sql.exec("DELETE FROM users WHERE id = ?", userId);
-  void db.setAlarm(Date.now());
+  db.query("DELETE FROM users WHERE id = ?", userId);
 }
 
 /** Returns null if the email or key is wrong. */
@@ -88,21 +86,19 @@ export function changeCredentials(
   if (!verified) return { kind: "wrong-credentials" };
   const { user } = verified;
 
-  return db.transactionSync((): CredentialsChangeResult => {
-    const updated = db.sql
-      .exec(
-        "UPDATE OR IGNORE users SET email = ?, auth_key_hash = ?, wrapped_key = ? WHERE id = ? RETURNING id",
-        next.email,
-        hashSecret(next.authKey),
-        next.wrappedKey,
-        user.id,
-      )
-      .toArray();
+  return db.transaction((): CredentialsChangeResult => {
+    const updated = db.query(
+      "UPDATE OR IGNORE users SET email = ?, auth_key_hash = ?, wrapped_key = ? WHERE id = ? RETURNING id",
+      next.email,
+      hashSecret(next.authKey),
+      next.wrappedKey,
+      user.id,
+    );
     if (updated.length === 0) return { kind: "email-taken" };
 
-    db.sql.exec("DELETE FROM tokens WHERE user_id = ?", user.id);
+    db.query("DELETE FROM tokens WHERE user_id = ?", user.id);
     // A reset page that's already open would make keys from the old email, which never sign in.
-    db.sql.exec("DELETE FROM resets WHERE user_id = ?", user.id);
+    db.query("DELETE FROM resets WHERE user_id = ?", user.id);
     const session: Session = {
       user: { ...user, email: next.email },
       wrappedKey: next.wrappedKey,
@@ -117,14 +113,12 @@ export function findVerifiedUser(
   db: Database,
   { email, authKey }: Credentials,
 ): Pick<Session, "user" | "wrappedKey"> | null {
-  const [row] = db.sql
-    .exec<User & { wrappedKey: string }>(
-      `SELECT ${USER_COLUMNS}, wrapped_key AS wrappedKey FROM users
+  const [row] = db.query<User & { wrappedKey: string }>(
+    `SELECT ${USER_COLUMNS}, wrapped_key AS wrappedKey FROM users
        WHERE email = ? AND auth_key_hash = ?`,
-      email,
-      hashSecret(authKey),
-    )
-    .toArray();
+    email,
+    hashSecret(authKey),
+  );
   if (!row) return null;
   const { wrappedKey, ...user } = row;
   return { user, wrappedKey };
@@ -136,11 +130,11 @@ export function issueToken(
   userId: string,
   nowMs: number,
 ): Pick<Session, "token" | "expiresAtMs"> {
-  db.sql.exec("DELETE FROM tokens WHERE expires_at_ms <= ?", nowMs);
+  db.query("DELETE FROM tokens WHERE expires_at_ms <= ?", nowMs);
 
   const token = randomBytes(32).toString("base64url");
   const expiresAtMs = nowMs + TOKEN_DURATION_MS;
-  db.sql.exec(
+  db.query(
     "INSERT INTO tokens (token_hash, user_id, expires_at_ms) VALUES (?, ?, ?)",
     hashSecret(token),
     userId,
@@ -154,21 +148,19 @@ export function findUserByToken(
   token: string,
   nowMs: number,
 ): User | null {
-  const [user] = db.sql
-    .exec<User>(
-      `SELECT ${USER_COLUMNS} FROM tokens JOIN users ON users.id = tokens.user_id
+  const [user] = db.query<User>(
+    `SELECT ${USER_COLUMNS} FROM tokens JOIN users ON users.id = tokens.user_id
        WHERE tokens.token_hash = ? AND tokens.expires_at_ms > ?`,
-      hashSecret(token),
-      nowMs,
-    )
-    .toArray();
+    hashSecret(token),
+    nowMs,
+  );
   return user ?? null;
 }
 
 /** Keeps a token that's in use from expiring. An expired one stays expired. */
 export function renewToken(db: Database, token: string, nowMs: number): void {
   const expiresAtMs = nowMs + TOKEN_DURATION_MS;
-  db.sql.exec(
+  db.query(
     `UPDATE tokens SET expires_at_ms = ?
      WHERE token_hash = ? AND expires_at_ms > ? AND expires_at_ms <= ?`,
     expiresAtMs,
@@ -179,7 +171,7 @@ export function renewToken(db: Database, token: string, nowMs: number): void {
 }
 
 export function revokeToken(db: Database, token: string): void {
-  db.sql.exec("DELETE FROM tokens WHERE token_hash = ?", hashSecret(token));
+  db.query("DELETE FROM tokens WHERE token_hash = ?", hashSecret(token));
 }
 
 /** Replaces any reset the user already had. Like a token, only its hash is stored. */
@@ -190,7 +182,7 @@ export function createReset(
 ): Reset {
   const secret = randomBytes(32).toString("base64url");
   const expiresAtMs = nowMs + RESET_DURATION_MS;
-  db.sql.exec(
+  db.query(
     "REPLACE INTO resets (user_id, secret_hash, expires_at_ms) VALUES (?, ?, ?)",
     userId,
     hashSecret(secret),
@@ -211,15 +203,13 @@ export function findUserByReset(
   secret: string,
   nowMs: number,
 ): ResettingUser | null {
-  const [user] = db.sql
-    .exec<ResettingUser>(
-      `SELECT users.id, users.email, users.recovery_wrapped_key AS recoveryWrappedKey
+  const [user] = db.query<ResettingUser>(
+    `SELECT users.id, users.email, users.recovery_wrapped_key AS recoveryWrappedKey
        FROM resets JOIN users ON users.id = resets.user_id
        WHERE resets.secret_hash = ? AND resets.expires_at_ms > ?`,
-      hashSecret(secret),
-      nowMs,
-    )
-    .toArray();
+    hashSecret(secret),
+    nowMs,
+  );
   return user ?? null;
 }
 
@@ -233,15 +223,15 @@ export function recoverUser(
   const user = findUserByReset(db, secret, nowMs);
   if (!user) return false;
 
-  db.transactionSync(() => {
-    db.sql.exec("DELETE FROM resets WHERE user_id = ?", user.id);
-    db.sql.exec(
+  db.transaction(() => {
+    db.query("DELETE FROM resets WHERE user_id = ?", user.id);
+    db.query(
       "UPDATE users SET auth_key_hash = ?, wrapped_key = ? WHERE id = ?",
       hashSecret(authKey),
       wrappedKey,
       user.id,
     );
-    db.sql.exec("DELETE FROM tokens WHERE user_id = ?", user.id);
+    db.query("DELETE FROM tokens WHERE user_id = ?", user.id);
   });
   return true;
 }
@@ -260,7 +250,7 @@ export function replaceUser(
   const user = findUserByReset(db, secret, nowMs);
   if (!user) return false;
 
-  db.transactionSync(() => {
+  db.transaction(() => {
     deleteUser(db, user.id);
     createUser(db, { email: user.email, ...keys }, nowMs);
   });

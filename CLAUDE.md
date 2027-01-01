@@ -56,7 +56,7 @@ Docs that drift from the code are worse than none, so keep them few and beside t
 
 [Vite+](https://viteplus.dev/guide/) is the one toolchain: `vp` manages Node and pnpm, runs scripts, formats, lints, checks types, tests with Vitest, and builds the apps with Vite and the client with tsdown. Its settings are in the root `vite.config.ts`, and its docs in `node_modules/vite-plus/docs`.
 
-None of the apps run in Node: Starling runs on Cloudflare Workers, and the pages in browsers. So use web APIs, and `node:` modules in `apps/starling/src/api`.
+Starling runs on Cloudflare Workers, and in Node too. `apps/starling/src/api` is its core, which knows neither: it uses web APIs and the `node:` modules that both have, and gets the rest from `src/cloudflare` or `src/node`, as `Database` and `UserDatabases` describe. Its tests run on both. The pages run in browsers.
 
 - `vp install`, `vp run <script>` and `vp exec <command>`, never their `npm`, `npx`, `yarn`, `pnpm` or `bun` equivalents.
 - `vp check`, never `tsc`. `vp check --fix` also fixes what it can.

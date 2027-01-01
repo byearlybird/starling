@@ -3,10 +3,18 @@
   "version": "0.7.2",
   "private": true,
   "type": "module",
+  "imports": {
+    "#test-host": {
+      "workerd": "./src/cloudflare/test-host.ts",
+      "default": "./src/node/test-host.ts"
+    }
+  },
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
     "deploy": "cf deploy",
+    "build:node": "vp build --config vite.node.config.ts",
+    "start:node": "node --env-file-if-exists=.env dist/server/main.js",
     "types": "cf workers types"
   },
   "dependencies": {

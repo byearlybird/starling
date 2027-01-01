@@ -1,25 +1,30 @@
-import type { SyncReply } from "@byearlybird/starling-db";
 import { implement, ORPCError } from "@orpc/server";
 import { contract } from "@starling/contract";
-import { findAccounts } from "../../find-accounts";
 import { invalidToken, readBearerToken } from "../bearer-token";
-import { findSyncedDatabase } from "../user-databases";
+import type { UserDatabases } from "../user-databases";
+
+export type SyncContext = {
+  userDatabases: UserDatabases;
+  /** The accounts' `authorizeSync`, wherever the host runs them. */
+  authorizeSync: (token: string, name: string) => Promise<string | null>;
+  reqHeaders: Headers;
+};
 
 export const sync = implement(contract.sync)
-  .$context<{ reqHeaders: Headers }>()
+  .$context<SyncContext>()
   .handler(async ({ input: { params, body }, context }) => {
     const token = readBearerToken(context.reqHeaders);
-    const userId =
-      token && (await findAccounts().authorizeSync(token, params.name));
+    const userId = token && (await context.authorizeSync(token, params.name));
     if (!userId) throw invalidToken();
 
-    const result = await findSyncedDatabase(userId, params.name).answerSync(
+    const result = await context.userDatabases.answerSync(
+      userId,
+      params.name,
       body,
     );
     switch (result.kind) {
       case "synced":
-        // Crossing between objects turns its tuples into arrays, but only in the types.
-        return result.reply as SyncReply;
+        return result.reply;
       case "invalid-request":
         throw new ORPCError("BAD_REQUEST", { message: result.message });
       case "deleted":

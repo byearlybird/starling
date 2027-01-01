@@ -62,10 +62,11 @@ export const auth = os.auth.router({
 
   deleteAccount: os.auth.deleteAccount
     .use(rateLimited("signIn"))
-    .handler(({ input, context: { db } }) => {
+    .handler(({ input, context: { db, deleteLeftDatabasesSoon } }) => {
       const verified = findVerifiedUser(db, input);
       if (!verified) throw wrongCredentials();
       deleteUser(db, verified.user.id);
+      deleteLeftDatabasesSoon();
     }),
 });
 

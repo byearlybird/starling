@@ -2,8 +2,8 @@
 export type RateLimiter = (clientKey: string, nowMs: number) => number;
 
 /**
- * Counts live in memory. Cloudflare clears them when it restarts Starling, such as when nobody has
- * used it for a while, but not under a stream of attempts.
+ * Counts live in memory, so a restart clears them. Cloudflare restarts a Starling that nobody has
+ * used for a while, but not one under a stream of attempts.
  *
  * All clients share one window, so clearing it is all the cleanup needed. The
  * cost is that a client can fit two windows' worth around the moment it resets.
@@ -29,11 +29,6 @@ export function createRateLimiter({
     requestCounts.set(clientKey, requestCount + 1);
     return 0;
   };
-}
-
-/** Cloudflare sets this header itself, so a client can't claim another address. */
-export function readClientKey(headers: Headers): string {
-  return toClientKey(headers.get("cf-connecting-ip") ?? "unknown");
 }
 
 /** Groups IPv6 by /64, since one customer usually gets that whole range to pick addresses from. */

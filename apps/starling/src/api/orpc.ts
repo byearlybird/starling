@@ -2,9 +2,13 @@ import { implement, ORPCError } from "@orpc/server";
 import { contract } from "@starling/contract";
 import type { Database } from "./database";
 import type { RateLimiter } from "./rate-limit";
+import type { UserDatabases } from "./user-databases";
 
 export type Context = {
   db: Database;
+  userDatabases: UserDatabases;
+  /** Call it after deleting a user. It keeps trying until their databases are gone. */
+  deleteLeftDatabasesSoon: () => void;
   adminPassword: string;
   adminSessionKey: Buffer;
   /** Some browsers drop Secure cookies on plain HTTP, so this is off on localhost. */

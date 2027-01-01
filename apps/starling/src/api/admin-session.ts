@@ -1,8 +1,13 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
 import type { Database } from "./database";
 
 export const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
-const SECRET_KEY = "adminSessionSecret";
+const SECRET_NAME = "admin_session";
 
 /**
  * Sessions are signed rather than stored: they survive restarts, and changing
@@ -12,17 +17,24 @@ const SECRET_KEY = "adminSessionSecret";
  * The secret keeps a leaked token from being used to guess the password offline.
  */
 export function deriveSessionKey(
-  secret: Uint8Array,
+  secret: string,
   adminPassword: string,
 ): Buffer {
   return createHmac("sha256", secret).update(adminPassword).digest();
 }
 
-export function findOrCreateSessionSecret({ kv }: Database): Uint8Array {
-  const stored = kv.get<Uint8Array>(SECRET_KEY);
-  if (stored) return stored;
-  const secret = crypto.getRandomValues(new Uint8Array(32));
-  kv.put(SECRET_KEY, secret);
+export function findOrCreateSessionSecret(db: Database): string {
+  const [stored] = db.query<{ value: string }>(
+    "SELECT value FROM secrets WHERE name = ?",
+    SECRET_NAME,
+  );
+  if (stored) return stored.value;
+  const secret = randomBytes(32).toString("base64url");
+  db.query(
+    "INSERT INTO secrets (name, value) VALUES (?, ?)",
+    SECRET_NAME,
+    secret,
+  );
   return secret;
 }
 

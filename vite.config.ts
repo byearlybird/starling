@@ -64,6 +64,23 @@ export default defineConfig({
     },
     overrides: [
       {
+        // Starling's core, which has to run on any host
+        files: ["apps/starling/src/api/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: ["cloudflare:*", "**/cloudflare/**", "**/node/**"],
+                  message: "Have each host provide it instead.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
         files: ["**/*.test.ts", "**/*.test.tsx"],
         rules: {
           // Type tests call what doesn't exist, to check that the types refuse it
