@@ -12,7 +12,7 @@ bun dev                # or `bun start` in production, behind HTTPS
 
 That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone, and `bun start` runs only Starling.
 
-`bun test` runs the tests, and `bun lint` lints and type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`. See [Backups](#backups).
+`bun test` runs the tests, and `bun lint` lints and type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`. To back it up, stop the server and copy the folder.
 
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
@@ -37,7 +37,7 @@ To release a version, raise it in `apps/starling/package.json`. Merging that to 
 
 ## Deploy to Railway
 
-`.railway/railway.ts` declares Starling, the volume that holds its data, the bucket for its [backups](#backups), and the demo. Both services deploy from `main` once CI passes. Pushing doesn't apply a change to the file itself; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
+`.railway/railway.ts` declares Starling, the volume that holds its data, and the demo. Both services deploy from `main` once CI passes. Pushing doesn't apply a change to the file itself; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
 
 1. Create an empty Railway project just for Starling. Applying **deletes** anything in the project that the file doesn't declare.
 2. Run `railway login`, then `railway link`.
@@ -49,22 +49,6 @@ To release a version, raise it in `apps/starling/package.json`. Merging that to 
 To add an environment, such as `stage`, with users and data of its own, run `railway environment new stage`, then `railway environment stage` to link it, and follow steps 3 to 6. Run `railway environment production` afterwards to link production again. A custom domain is added in Railway too, not in `railway.ts`.
 
 Anyone who signs up in the demo gets a real account in this Starling.
-
-## Backups
-
-Give Starling a private S3-compatible bucket, with the `BACKUP_*` settings in `.env.example`, and it adds a `.tar.gz` of its data there every day at 04:17 UTC, and each time it starts. A backup that fails is only logged. Requests wait while it copies the data, before it compresses and uploads the copy.
-
-On Railway, `.railway/railway.ts` sets this up. The bucket deletes each backup after 30 days, **even if newer ones have failed**, so check now and then that they still arrive. They're in the same Railway account as the data, so they don't help if you lose that.
-
-Starling never deletes a backup, so set an expiry rule on any other bucket. A deleted user's data stays in the backups until they expire.
-
-To restore one, stop the server, move the old `data/` away, so that nothing of it is mixed in, and unpack the backup in its place:
-
-```bash
-mkdir data && tar -xzf starling-<time>.tar.gz -C data
-```
-
-To back up by hand instead, stop the server and copy `data/`.
 
 ## Use it from an app
 

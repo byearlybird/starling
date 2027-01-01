@@ -9,18 +9,6 @@ export type Settings = {
   allowedOrigins: AllowedOrigins;
   /** Shown in the dashboard and as the title of its pages. */
   dashboardName: string;
-  /** Null when backups are off. */
-  backup: BackupSettings | null;
-};
-
-/** An S3-compatible bucket, and a key that can write to it. */
-export type BackupSettings = {
-  bucket: string;
-  /** The service's address, without the bucket in it. */
-  endpoint: string;
-  region: string;
-  accessKeyId: string;
-  secretAccessKey: string;
 };
 
 const INVALID_ADMIN_PASSWORD =
@@ -79,17 +67,6 @@ const SettingsSchema = z.object({
       .check(z.trim(), z.minLength(1, "DASHBOARD_NAME must not be blank")),
     "Starling",
   ),
-  BACKUP_BUCKET: z.optional(z.string()),
-  BACKUP_ENDPOINT: z.optional(
-    z.url({
-      protocol: /^https?$/,
-      error:
-        "BACKUP_ENDPOINT must be a URL, such as https://<account ID>.r2.cloudflarestorage.com",
-    }),
-  ),
-  BACKUP_REGION: z._default(z.string(), "auto"),
-  BACKUP_ACCESS_KEY_ID: z.optional(z.string()),
-  BACKUP_SECRET_ACCESS_KEY: z.optional(z.string()),
 });
 
 export function readSettings(
@@ -112,25 +89,5 @@ export function readSettings(
     trustProxy: TRUST_PROXY,
     allowedOrigins: ALLOWED_ORIGINS,
     dashboardName: DASHBOARD_NAME,
-    backup: toBackupSettings(result.data),
   };
-}
-
-function toBackupSettings({
-  BACKUP_BUCKET: bucket,
-  BACKUP_ENDPOINT: endpoint,
-  BACKUP_REGION: region,
-  BACKUP_ACCESS_KEY_ID: accessKeyId,
-  BACKUP_SECRET_ACCESS_KEY: secretAccessKey,
-}: z.infer<typeof SettingsSchema>): BackupSettings | null {
-  if (bucket && endpoint && accessKeyId && secretAccessKey) {
-    return { bucket, endpoint, region, accessKeyId, secretAccessKey };
-  }
-  // Otherwise a forgotten one would turn backups off without a word.
-  if (bucket || endpoint || accessKeyId || secretAccessKey) {
-    throw new Error(
-      "To back up, set all of BACKUP_BUCKET, BACKUP_ENDPOINT, BACKUP_ACCESS_KEY_ID and BACKUP_SECRET_ACCESS_KEY",
-    );
-  }
-  return null;
 }
