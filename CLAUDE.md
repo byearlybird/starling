@@ -1,6 +1,6 @@
 # Starling
 
-A backend-as-a-service in a box, as a monorepo of Bun workspaces: Starling itself, the API and the dashboard (`apps/starling`), an example app that signs its users in through it (`apps/demo`), the API contract they share (`libs/contract`), the keys that keep passwords and data from the server (`libs/account-key`), and what apps use to sign users in, run StarlingDB in a worker, sync, encrypt fields and read it all from React (`packages/starling-client`).
+A backend-as-a-service in a box, as a monorepo of Bun workspaces: Starling itself, the API and the dashboard, to run inside a Bun server (`packages/starling-server`), a server that runs only it (`apps/starling`), an example app that runs it in its own server and signs its users in through it (`apps/demo`), the API contract they share (`libs/contract`), the keys that keep passwords and data from the server (`libs/account-key`), and what apps use to sign users in, run StarlingDB in a worker, sync, encrypt fields and read it all from React (`packages/starling-client`).
 
 Code is a liability. Before adding an abstraction, dependency, option, or test, ask whether it's worth what it costs to own. Prefer boring, obvious code that the next reader can understand without opening other files. Simplicity is the means, not the goal: a clear near-term need, or a small well-named abstraction that replaces repeated boilerplate, is worth its cost.
 
@@ -9,7 +9,7 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 - `apps/` is run, `packages/` is published, and `libs/` is internal: a package bundles what it uses of `libs/`, which isn't on npm.
 - Use exclusively ESM.
 - Run commands from the root: `bun <script>`, `bun run --filter <package> <script>`, `bun add --filter <package>`, `bunx`.
-- Before committing: `bun fmt --check`, `bun lint --max-warnings=0`, which checks types too, and `bun test` pass, and after a change to `packages/starling-client`, `bun run --filter @byearlybird/starling-client build` and `test:browser`, which needs `bunx playwright install --only-shell chromium` once.
+- Before committing: `bun fmt --check`, `bun lint --max-warnings=0`, which checks types too, and `bun test` pass, and after a change to `packages/starling-client`, `bun run --filter @byearlybird/starling-client build` and `test:browser`, which needs `bunx playwright install --only-shell chromium` once. After a change to `packages/starling-server`, `bun run --filter @byearlybird/starling-server build` and `test:built`.
 
 ## Skills
 

@@ -1,15 +1,11 @@
 import * as z from "zod/mini";
-import type { AllowedOrigins } from "./api/cors";
-import type { TrustProxy } from "./api/rate-limit";
+import type { StarlingOptions } from "@byearlybird/starling-server";
 
-export type Settings = {
-  /** Signs in to the dashboard. Changing it signs the admin out everywhere. */
-  adminPassword: string;
-  trustProxy: TrustProxy;
-  allowedOrigins: AllowedOrigins;
-  /** Shown in the dashboard and as the title of its pages. */
-  dashboardName: string;
-};
+/** Those left out of the environment are left to Starling's defaults. */
+export type Settings = Pick<
+  StarlingOptions,
+  "adminPassword" | "trustProxy" | "allowedOrigins" | "dashboardName"
+>;
 
 const INVALID_ADMIN_PASSWORD =
   "Set the environment variable ADMIN_PASSWORD to at least 12 characters";
@@ -59,13 +55,12 @@ const SettingsSchema = z.object({
   ADMIN_PASSWORD: z
     .string(INVALID_ADMIN_PASSWORD)
     .check(z.minLength(12, INVALID_ADMIN_PASSWORD)),
-  TRUST_PROXY: z._default(TrustProxySchema, null),
-  ALLOWED_ORIGINS: z._default(AllowedOriginsSchema, "*"),
-  DASHBOARD_NAME: z._default(
+  TRUST_PROXY: z.optional(TrustProxySchema),
+  ALLOWED_ORIGINS: z.optional(AllowedOriginsSchema),
+  DASHBOARD_NAME: z.optional(
     z
       .string()
       .check(z.trim(), z.minLength(1, "DASHBOARD_NAME must not be blank")),
-    "Starling",
   ),
 });
 

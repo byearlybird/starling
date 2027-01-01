@@ -37,28 +37,8 @@
       "name": "@starling/starling",
       "version": "0.7.2",
       "dependencies": {
-        "@byearlybird/router": "^0.5.1",
-        "@byearlybird/starling-db": "^0.9.0",
-        "@byearlybird/ui": "^0.13.0",
-        "@fontsource-variable/besley": "^6.0.1",
-        "@fontsource-variable/schibsted-grotesk": "^6.0.2",
-        "@orpc/client": "^1.17.4",
-        "@orpc/contract": "^1.17.4",
-        "@orpc/openapi": "^1.17.4",
-        "@orpc/openapi-client": "^1.17.4",
-        "@orpc/server": "^1.17.4",
-        "@starling/account-key": "workspace:*",
-        "@starling/contract": "workspace:*",
-        "bun-plugin-tailwind": "^0.1.2",
-        "lucide-react": "^1.97.0",
-        "nanostores": "^1.5.5",
-        "react": "^19",
-        "react-dom": "^19",
-        "tailwindcss": "^4.1.11",
+        "@byearlybird/starling-server": "workspace:*",
         "zod": "^4.6.7",
-      },
-      "devDependencies": {
-        "@byearlybird/starling-client": "workspace:*",
       },
     },
     "libs/account-key": {
@@ -99,6 +79,34 @@
         "react",
       ],
     },
+    "packages/starling-server": {
+      "name": "@byearlybird/starling-server",
+      "version": "0.1.0",
+      "dependencies": {
+        "@byearlybird/starling-db": "^0.9.0",
+        "@orpc/contract": "^1.17.4",
+        "@orpc/openapi": "^1.17.4",
+        "@orpc/server": "^1.17.4",
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@byearlybird/router": "^0.5.1",
+        "@byearlybird/starling-client": "workspace:*",
+        "@byearlybird/ui": "^0.13.0",
+        "@fontsource-variable/besley": "^6.0.1",
+        "@fontsource-variable/schibsted-grotesk": "^6.0.2",
+        "@orpc/client": "^1.17.4",
+        "@orpc/openapi-client": "^1.17.4",
+        "@starling/account-key": "workspace:*",
+        "@starling/contract": "workspace:*",
+        "bun-plugin-tailwind": "^0.1.2",
+        "lucide-react": "^1.97.0",
+        "nanostores": "^1.5.5",
+        "react": "^19",
+        "react-dom": "^19",
+        "tailwindcss": "^4.1.11",
+      },
+    },
   },
   "packages": {
     "@babel/runtime": ["@babel/runtime@7.29.20", "", {}, "sha512-Q7uQeXR2XfuvErVZpkPQR71QDIuQ7jNCDgERD8JWLWyREcNj3MGHnt8DMstJPlCnwx5SwNcDsg7ZB/5GqcW+LQ=="],
@@ -112,6 +120,8 @@
     "@byearlybird/starling-client": ["@byearlybird/starling-client@workspace:packages/starling-client"],
 
     "@byearlybird/starling-db": ["@byearlybird/starling-db@0.9.0", "", {}, "sha512-ZPkdwVg1ss3rur4bsEavKUekSr54y+8A1/iir7/zYlCewwVPiLDdwQLrjPrndVBgYe9ILWIKNj0lneKair1J5g=="],
+
+    "@byearlybird/starling-server": ["@byearlybird/starling-server@workspace:packages/starling-server"],
 
     "@byearlybird/ui": ["@byearlybird/ui@0.13.0", "", { "dependencies": { "@base-ui/react": "1.10.0", "class-variance-authority": "^0.7.1" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-eivizPbecUjr2HO+7fJC57HDItRBPCph7ajcx7WO9wtOafX24DLFaI7FaIW1PzDPrsn8T2iw4jb0FFhIdcegJg=="],
 
