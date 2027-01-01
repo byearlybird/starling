@@ -21,7 +21,8 @@ Bun.serve({
 
 The page then uses [`@byearlybird/starling-client`](https://github.com/byearlybird/starling/tree/main/packages/starling-client) without a `url`, as Starling is at its own address.
 
-- **Starling needs `/starling`,** which can't be moved. Under it are the auth API at `/auth`, sync at `/sync`, and the dashboard at `/admin`.
+- **The dashboard is at `/starling/admin`.** The auth API is beside it at `/starling/auth`, and sync at `/starling/sync`.
+- **To mount it elsewhere, pass `basePath`:** `"/backend"` for a route of `/backend/*`, or `""` for the root, with `fetch: starling.handle`. Give the client the same `basePath`.
 - **Serve it over HTTPS.** In development, without it, pass `secureCookie: false`.
 - **Behind a reverse proxy, set `trustProxy`** to the header that holds the client's address, such as `x-real-ip`. Otherwise all clients share one rate limit.
 - **Keep `dataDir` on a disk that lasts.** It holds every account and database. Only one process may use it.

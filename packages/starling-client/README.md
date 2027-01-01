@@ -39,6 +39,8 @@ await account.signUp(email, newAccount);
 await account.signIn({ email, password });
 ```
 
+If the server mounts Starling somewhere other than `/starling`, pass the same `basePath` that it gives `createStarling`.
+
 [The worker's README](src/worker/README.md) shows how to write `databases` and the worker, and what a database can do.
 
 In React, the hooks name a database the same way, and render again when its data or the user changes:
