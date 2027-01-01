@@ -20,7 +20,7 @@ export function DeleteUserDialog({ user }: { user: User }) {
     void run(async () => {
       await api.admin.users.delete({ id: user.id });
       // Loads the dashboard afresh, as this page and the list of users both still show the user.
-      window.location.assign("/admin");
+      window.location.assign("/starling/admin");
     });
   }
 

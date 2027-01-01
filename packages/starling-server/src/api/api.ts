@@ -1,7 +1,7 @@
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
-import { API_PATH, DATABASES_PATH } from "@starling/contract";
+import { BASE_PATH, SYNC_PATH } from "@starling/contract";
 import { deriveSessionKey } from "./admin-session";
 import { withCors, type AllowedOrigins } from "./cors";
 import type { HandleRequest } from "./handle-request";
@@ -65,7 +65,7 @@ export function createApi({
       resHeaders: new Headers(),
     };
     const { response } = await handler.handle(req, {
-      prefix: API_PATH,
+      prefix: BASE_PATH,
       context,
     });
     return response ?? notFound();
@@ -76,8 +76,8 @@ export function createApi({
     const { pathname } = new URL(req.url);
     // The rest, as the admin's routes, trust a cookie, so other websites mustn't call them.
     const isForApps =
-      pathname.startsWith(`${API_PATH}/auth/`) ||
-      pathname.startsWith(`${API_PATH}${DATABASES_PATH}/`);
+      pathname.startsWith(`${BASE_PATH}/auth/`) ||
+      pathname.startsWith(`${BASE_PATH}${SYNC_PATH}/`);
     return isForApps ? answerWithCors(req, server) : answer(req, server);
   };
 }

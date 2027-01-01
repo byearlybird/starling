@@ -8,7 +8,6 @@ import path from "node:path";
 
 const APP = `
 import { createStarling } from "@byearlybird/starling-server";
-import { dashboard } from "@byearlybird/starling-server/dashboard";
 
 const starling = createStarling({
   dataDir: "data",
@@ -19,8 +18,7 @@ const server = Bun.serve({
   port: 0,
   routes: {
     "/*": new Response("the app"),
-    ...dashboard,
-    "/api/*": starling.handle,
+    "/starling/*": starling.handle,
   },
 });
 console.log(server.url.href);
@@ -51,7 +49,9 @@ afterAll(async () => {
 });
 
 test("the dashboard's pages load, with every file they name", async () => {
-  const page = await fetch(new URL("/admin/users/some-id", url));
+  const resetPage = await fetch(new URL("/starling/auth/reset", url));
+  expect(resetPage.headers.get("content-type")).toStartWith("text/html");
+  const page = await fetch(new URL("/starling/admin/users/some-id", url));
   expect(page.headers.get("content-type")).toStartWith("text/html");
 
   const files = [...(await page.text()).matchAll(/(?:src|href)="([^"]+)"/g)];
@@ -65,7 +65,7 @@ test("the dashboard's pages load, with every file they name", async () => {
 });
 
 test("the API answers beside the app's own routes", async () => {
-  const api = await fetch(new URL("/api/admin/dashboard-name", url));
+  const api = await fetch(new URL("/starling/admin/api/dashboard-name", url));
   expect(await api.json()).toEqual({ name: "Acme" });
   const app = await fetch(new URL("/", url));
   expect(await app.text()).toBe("the app");

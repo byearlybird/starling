@@ -65,7 +65,7 @@ function CreateReset({ user }: { user: User }) {
 
 function ResetLink({ reset }: { reset: Reset }) {
   const { error, run } = useAction();
-  const url = `${window.location.origin}/admin/reset#${reset.secret}`;
+  const url = `${window.location.origin}/starling/auth/reset#${reset.secret}`;
   const expiresAt = new Date(reset.expiresAtMs).toLocaleTimeString([], {
     timeStyle: "short",
   });

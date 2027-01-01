@@ -10,7 +10,7 @@ cp .env.example .env   # then set ADMIN_PASSWORD
 bun dev                # or `bun start` in production, behind HTTPS
 ```
 
-That runs Starling on its own at http://localhost:3000/admin, and the demo at http://localhost:3001, a todo list with a Starling inside its own server, whose dashboard is at http://localhost:3001/admin. `bun dev:starling` and `bun dev:demo` run one alone. In production, `bun start` runs Starling and `bun start:demo` the demo.
+That runs Starling on its own at http://localhost:3000/starling/admin, and the demo at http://localhost:3001, a todo list with a Starling inside its own server, whose dashboard is at http://localhost:3001/starling/admin. `bun dev:starling` and `bun dev:demo` run one alone. In production, `bun start` runs Starling and `bun start:demo` the demo.
 
 `bun test` runs the tests, and `bun lint` lints and type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`. To back it up, stop the server and copy the folder. The demo keeps its own in `data/demo/`.
 
@@ -52,20 +52,20 @@ Send and receive JSON, with a `Content-Type: application/json` header on any bod
 
 `libs/contract` defines every route's path, input, reply and custom error codes as an [oRPC](https://orpc.dev) contract. The server implements it, and the dashboard and `@byearlybird/starling-client` are typed from it.
 
-| Request                             | Body                                                                    | Returns                                                               |
-| ----------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `POST /api/auth/sign-up`            | `{ email, authKey, wrappedKey, recoveryWrappedKey }`                    | `{ user, wrappedKey, token, expiresAtMs }`                            |
-| `POST /api/auth/sign-in`            | `{ email, authKey }`                                                    | `{ user, wrappedKey, token, expiresAtMs }`                            |
-| `GET /api/auth/user`                |                                                                         | `{ user }`                                                            |
-| `POST /api/auth/sign-out`           |                                                                         | nothing; revokes the token                                            |
-| `POST /api/auth/change-credentials` | `{ current: { email, authKey }, next: { email, authKey, wrappedKey } }` | `{ user, wrappedKey, token, expiresAtMs }`; revokes every other token |
-| `POST /api/auth/delete-account`     | `{ email, authKey }`                                                    | nothing; deletes the user and their synced data                       |
+| Request                                  | Body                                                                    | Returns                                                               |
+| ---------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `POST /starling/auth/sign-up`            | `{ email, authKey, wrappedKey, recoveryWrappedKey }`                    | `{ user, wrappedKey, token, expiresAtMs }`                            |
+| `POST /starling/auth/sign-in`            | `{ email, authKey }`                                                    | `{ user, wrappedKey, token, expiresAtMs }`                            |
+| `GET /starling/auth/user`                |                                                                         | `{ user }`                                                            |
+| `POST /starling/auth/sign-out`           |                                                                         | nothing; revokes the token                                            |
+| `POST /starling/auth/change-credentials` | `{ current: { email, authKey }, next: { email, authKey, wrappedKey } }` | `{ user, wrappedKey, token, expiresAtMs }`; revokes every other token |
+| `POST /starling/auth/delete-account`     | `{ email, authKey }`                                                    | nothing; deletes the user and their synced data                       |
 
 Sign-up allows 20 requests an hour per IP address, and sign-in 20 a minute, which changing credentials and deleting an account count towards. Past that they return 429 with a `Retry-After` header in seconds.
 
-A token lasts 30 days, and using it for a sync or `GET /api/auth/user` starts them again, at most once a day. So `expiresAtMs` is when it expires if it goes unused.
+A token lasts 30 days, and using it for a sync or `GET /starling/auth/user` starts them again, at most once a day. So `expiresAtMs` is when it expires if it goes unused.
 
-`GET /api/auth/user` and sign-out need `Authorization: Bearer <token>`. To authenticate a request in your own backend, forward its token to `GET /api/auth/user`.
+`GET /starling/auth/user` and sign-out need `Authorization: Bearer <token>`. To authenticate a request in your own backend, forward its token to `GET /starling/auth/user`.
 
 ## End-to-end encryption
 
@@ -109,14 +109,14 @@ Without the code, they can only start over: that deletes their synced data and g
 
 ## Sync API
 
-`POST /api/databases/<name>/sync` syncs one of the signed-in user's StarlingDB databases, with the same `Authorization` header. The first sync creates it. Your app picks the name: up to 64 lowercase letters, digits, `-` and `_`.
+`POST /starling/sync/<name>` syncs one of the signed-in user's StarlingDB databases, with the same `Authorization` header. The first sync creates it. Your app picks the name: up to 64 lowercase letters, digits, `-` and `_`.
 
 ```ts
 import { sync } from "@byearlybird/starling-db";
 
 await sync(db, async (request) => {
   const response = await fetch(
-    "https://starling.example.com/api/databases/notes/sync",
+    "https://starling.example.com/starling/sync/notes",
     {
       method: "POST",
       headers: {

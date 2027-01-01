@@ -8,6 +8,7 @@ import type { HandleRequest } from "./api/handle-request";
 import type { TrustProxy } from "./api/rate-limit";
 import { createUserDatabases } from "./api/user-databases";
 import { openDatabase } from "./api/database";
+import { answerDashboard, type ReadDashboardFile } from "./dashboard";
 
 export type StarlingOptions = {
   /** A directory, made if missing, that holds the accounts and every user's databases. */
@@ -25,7 +26,7 @@ export type StarlingOptions = {
 };
 
 export type Starling = {
-  /** Answers every path under `/api`. */
+  /** Answers every path under `/starling`: the API and the dashboard. Mount it at `/starling/*`. */
   handle: HandleRequest;
   /**
    * For the app's own routes: the user whose token the request carries as `Authorization: Bearer`,
@@ -38,14 +39,18 @@ export type Starling = {
 
 const MIN_ADMIN_PASSWORD_LENGTH = 12;
 
-export function createStarling({
-  dataDir,
-  adminPassword,
-  secureCookie = true,
-  trustProxy = null,
-  allowedOrigins = "*",
-  dashboardName = "Starling",
-}: StarlingOptions): Starling {
+/** `createStarling`, given where the dashboard's files come from. */
+export function createStarlingWith(
+  readDashboardFile: ReadDashboardFile,
+  {
+    dataDir,
+    adminPassword,
+    secureCookie = true,
+    trustProxy = null,
+    allowedOrigins = "*",
+    dashboardName = "Starling",
+  }: StarlingOptions,
+): Starling {
   if (adminPassword.length < MIN_ADMIN_PASSWORD_LENGTH) {
     throw new Error(
       `Starling's admin password must be at least ${MIN_ADMIN_PASSWORD_LENGTH} characters`,
@@ -53,16 +58,18 @@ export function createStarling({
   }
   mkdirSync(dataDir, { recursive: true });
   const db = openDatabase(path.join(dataDir, "sync.sqlite"));
+  const answerApi = createApi({
+    db,
+    userDatabases: createUserDatabases(path.join(dataDir, "users")),
+    adminPassword,
+    secureCookie,
+    trustProxy,
+    allowedOrigins,
+    dashboardName,
+  });
   return {
-    handle: createApi({
-      db,
-      userDatabases: createUserDatabases(path.join(dataDir, "users")),
-      adminPassword,
-      secureCookie,
-      trustProxy,
-      allowedOrigins,
-      dashboardName,
-    }),
+    handle: async (req, server) =>
+      (await answerDashboard(readDashboardFile, req)) ?? answerApi(req, server),
     authenticate: (req) => findSignedInUser(db, req.headers),
     close: () => db.close(),
   };

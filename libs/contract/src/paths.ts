@@ -1,12 +1,12 @@
 import * as z from "zod/mini";
 
-/** Every path in the contracts is under this one. */
-export const API_PATH = "/api";
+/** Where a server mounts Starling. Every path in the contracts, and the dashboard's, is under it. */
+export const BASE_PATH = "/starling";
 
-export const DATABASES_PATH = "/databases";
+export const SYNC_PATH = "/sync";
 
 export const syncPath = (database: string) =>
-  `${DATABASES_PATH}/${database}/sync` as const;
+  `${SYNC_PATH}/${database}` as const;
 
 const INVALID_DATABASE_NAME =
   "Expected a database name of 1 to 64 lowercase letters, digits, - or _";

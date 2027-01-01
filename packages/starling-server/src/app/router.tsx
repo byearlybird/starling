@@ -19,11 +19,11 @@ const sessionKnown = createGuard<Session>(({ context }) => {
 });
 
 const signedOutOnly = createGuard<Session>(({ context }) => {
-  if (context.kind === "signed-in") return redirect("/admin");
+  if (context.kind === "signed-in") return redirect("/starling/admin");
 });
 
 const signedInOnly = createGuard<Session>(({ context }) => {
-  if (context.kind === "signed-out") return redirect("/admin/sign-in");
+  if (context.kind === "signed-out") return redirect("/starling/admin/sign-in");
 });
 
 export const router = createRouter({
@@ -32,14 +32,14 @@ export const router = createRouter({
   error: ErrorPage,
 
   routes: [
-    // For users, so it needs no admin session.
-    resetPage.at("/admin/reset"),
+    // For users, so it needs no admin session, and its path doesn't say "admin".
+    resetPage.at("/starling/auth/reset"),
     sessionKnown.wrap([
-      signedOutOnly.wrap([signInPage.at("/admin/sign-in")]),
+      signedOutOnly.wrap([signInPage.at("/starling/admin/sign-in")]),
       signedInOnly.wrap([
         usersLayout.wrap([
-          usersIndexPage.at("/admin"),
-          userPage.at("/admin/users/:id"),
+          usersIndexPage.at("/starling/admin"),
+          userPage.at("/starling/admin/users/:id"),
         ]),
       ]),
     ]),

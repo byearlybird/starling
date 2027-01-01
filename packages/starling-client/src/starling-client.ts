@@ -1,5 +1,5 @@
 import {
-  API_PATH,
+  BASE_PATH,
   DatabaseNameSchema,
   syncPath,
 } from "@starling/contract/paths";
@@ -119,7 +119,7 @@ export function createStarlingClient<
   void removeOldFiles();
 
   const syncUrl = (name: string) =>
-    new URL(API_PATH + syncPath(name), url).href;
+    new URL(BASE_PATH + syncPath(name), url).href;
 
   const syncedOptions = (
     file: DeviceFile,

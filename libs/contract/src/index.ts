@@ -12,7 +12,7 @@ export type {
   Session,
   User,
 } from "./auth";
-export { API_PATH, DATABASES_PATH } from "./paths";
+export { BASE_PATH, SYNC_PATH } from "./paths";
 
 export const contract = {
   auth: authContract,

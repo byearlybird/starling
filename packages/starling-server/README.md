@@ -4,7 +4,6 @@ Runs [Starling](https://github.com/byearlybird/starling), a backend-as-a-service
 
 ```ts
 import { createStarling } from "@byearlybird/starling-server";
-import { dashboard } from "@byearlybird/starling-server/dashboard";
 import index from "./index.html";
 
 const starling = createStarling({
@@ -15,16 +14,14 @@ const starling = createStarling({
 Bun.serve({
   routes: {
     "/*": index,
-    ...dashboard, // at /admin
-    "/api/*": starling.handle,
+    "/starling/*": starling.handle,
   },
 });
 ```
 
 The page then uses [`@byearlybird/starling-client`](https://github.com/byearlybird/starling/tree/main/packages/starling-client) without a `url`, as Starling is at its own address.
 
-- **Starling needs `/api`, and the dashboard `/admin`.** Neither can be moved.
-- **The dashboard is optional.** Without it, users can't reset a forgotten password, as the page for that is part of it.
+- **Starling needs `/starling`,** which can't be moved. Under it are the auth API at `/auth`, sync at `/sync`, and the dashboard at `/admin`.
 - **Serve it over HTTPS.** In development, without it, pass `secureCookie: false`.
 - **Behind a reverse proxy, set `trustProxy`** to the header that holds the client's address, such as `x-real-ip`. Otherwise all clients share one rate limit.
 - **Keep `dataDir` on a disk that lasts.** It holds every account and database. Only one process may use it.

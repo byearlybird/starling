@@ -85,7 +85,7 @@ try {
 
 ## Call your own backend
 
-While `account.session.kind` is `signed-in`, `account.session.token` says who the user is. Send it with a request to your own backend, which passes it to Starling's `GET /api/auth/user` as `Authorization: Bearer <token>`. That answers with the `user`, or 401 if the token is no longer good. A backend that runs Starling itself calls `starling.authenticate(request)` instead. **Anyone who holds the token can sync as the user**, so send it nowhere else. Read it for each request, as it changes when they sign in again.
+While `account.session.kind` is `signed-in`, `account.session.token` says who the user is. Send it with a request to your own backend, which passes it to Starling's `GET /starling/auth/user` as `Authorization: Bearer <token>`. That answers with the `user`, or 401 if the token is no longer good. A backend that runs Starling itself calls `starling.authenticate(request)` instead. **Anyone who holds the token can sync as the user**, so send it nowhere else. Read it for each request, as it changes when they sign in again.
 
 ## Encrypt fields
 

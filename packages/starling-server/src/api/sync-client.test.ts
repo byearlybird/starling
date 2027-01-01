@@ -13,7 +13,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createStarling } from "../starling";
+import { createStarling } from "../index";
 import { openDatabase } from "./database";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
@@ -233,7 +233,7 @@ test.concurrent(
     if (session.kind !== "signed-in")
       throw new Error("Expected to be signed in");
     const askWhose = () =>
-      fetch(new URL("/api/auth/user", server.url), {
+      fetch(new URL("/starling/auth/user", server.url), {
         headers: { authorization: `Bearer ${session.token}` },
       });
     expect((await askWhose()).status).toBe(200);

@@ -5,7 +5,7 @@ export function NotFound() {
     <CenteredPage>
       <div className="flex flex-col items-center gap-6">
         <h1 className="page-title">Page not found</h1>
-        <a href="/admin" className="underline">
+        <a href="/starling/admin" className="underline">
           Go to the dashboard
         </a>
       </div>
