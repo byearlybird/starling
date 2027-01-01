@@ -137,13 +137,11 @@ test("a user token expires", () =>
   }));
 
 test("a token in use outlives its first expiry, but an expired one stays expired", async () => {
-  const user = await withDatabase((db) =>
-    createUser(db, keysFor("renew@example.com"), 0),
-  );
+  const { user } = await createSignedInUser("renew@example.com");
   const nowMs = Date.now();
   const almostExpired = nowMs - TOKEN_DURATION_MS + 60_000;
   const { token, expiresAtMs } = await withDatabase((db) =>
-    issueToken(db, user!.id, almostExpired),
+    issueToken(db, user.id, almostExpired),
   );
   const askWhose = () =>
     call("GET", "/api/auth/user", { headers: bearer(token) });
@@ -157,7 +155,7 @@ test("a token in use outlives its first expiry, but an expired one stays expired
     db.sql.exec(
       "UPDATE tokens SET expires_at_ms = ? WHERE user_id = ?",
       nowMs - 1,
-      user!.id,
+      user.id,
     ),
   );
   expect((await askWhose()).status).toBe(401);
@@ -485,20 +483,6 @@ test("an admin session ends at its expiry, if altered, or when the password chan
   expect(
     isSessionTokenValid(deriveSessionKey(secret, "a new password"), token, 0),
   ).toBe(false);
-});
-
-test("an admin stays signed in when Starling restarts", async () => {
-  const headers = await signInAsAdmin();
-  const response = await withDatabase((db) => {
-    const restarted = createAccountsApi({
-      db,
-      adminPassword,
-      allowedOrigins: "*",
-      dashboardName: "Acme",
-    });
-    return restarted(createRequest("GET", "/api/admin/session", { headers }));
-  });
-  expect(await response.json()).toEqual({ signedIn: true });
 });
 
 test("an admin's session is no good to another Starling with the same password", () => {

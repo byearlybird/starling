@@ -1,9 +1,10 @@
 import { evictDurableObject } from "cloudflare:test";
+import { env } from "cloudflare:workers";
 import { expect, test } from "vite-plus/test";
-import { accounts, withDatabase } from "./api/test-starling";
-import { createUser, findUser } from "./api/user-store";
+import { accounts, fetchStarling, withDatabase } from "./api/test-starling";
+import { createUser } from "./api/user-store";
 
-test("users outlast a restart", async () => {
+test("users, and the admin's session, outlast a restart", async () => {
   const user = await withDatabase((db) =>
     createUser(
       db,
@@ -16,7 +17,17 @@ test("users outlast a restart", async () => {
       0,
     ),
   );
-  if (!user) throw new Error("expected a new user");
+  const signIn = await fetchStarling("http://localhost/api/admin/session", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ password: env.ADMIN_PASSWORD }),
+  });
+  const cookie = signIn.headers.get("set-cookie")?.split(";")[0] ?? "";
+
   await evictDurableObject(accounts);
-  expect(await withDatabase((db) => findUser(db, user.id))).toEqual(user);
+
+  const users = await fetchStarling("http://localhost/api/admin/users", {
+    headers: { cookie },
+  });
+  expect(await users.json()).toEqual({ users: [user] });
 });
