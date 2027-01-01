@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     projects: [
       "apps/starling",
-      "packages/starling-client/vitest.browser.config.ts",
+      "packages/starling-client",
       {
         test: {
           name: "node",
