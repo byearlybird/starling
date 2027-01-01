@@ -9,6 +9,7 @@ test("only the admin password is required, and a blank setting isn't set", () =>
     trustProxy: null,
     allowedOrigins: "*",
     dashboardName: "Starling",
+    backup: null,
   };
   expect(readSettings({ ADMIN_PASSWORD })).toEqual(defaults);
   expect(
@@ -17,6 +18,7 @@ test("only the admin password is required, and a blank setting isn't set", () =>
       TRUST_PROXY: "",
       ALLOWED_ORIGINS: "",
       DASHBOARD_NAME: "",
+      BACKUP_BUCKET: "",
     }),
   ).toEqual(defaults);
 });
@@ -68,5 +70,26 @@ test("ALLOWED_ORIGINS is * or a comma-separated list", () => {
     "https://app.example.com,*",
   ]) {
     expect(() => originsFor(value)).toThrow("ALLOWED_ORIGINS");
+  }
+});
+
+test("backups need all of their settings but the region", () => {
+  const backup = {
+    BACKUP_BUCKET: "backups",
+    BACKUP_ENDPOINT: "https://storage.example.com",
+    BACKUP_ACCESS_KEY_ID: "id",
+    BACKUP_SECRET_ACCESS_KEY: "secret",
+  };
+  expect(readSettings({ ADMIN_PASSWORD, ...backup }).backup).toEqual({
+    bucket: "backups",
+    endpoint: "https://storage.example.com",
+    region: "auto",
+    accessKeyId: "id",
+    secretAccessKey: "secret",
+  });
+  for (const name of Object.keys(backup)) {
+    expect(() =>
+      readSettings({ ADMIN_PASSWORD, ...backup, [name]: "" }),
+    ).toThrow(name);
   }
 });

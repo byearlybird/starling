@@ -1,8 +1,10 @@
 import {
+  bucket,
   defineRailway,
   github,
   preserve,
   project,
+  ref,
   service,
   volume,
 } from "railway/iac";
@@ -23,6 +25,11 @@ export default defineRailway(() => {
     region: "us-east4-eqdc4a",
   });
 
+  const backups = bucket("starling-backups", {
+    region: "iad",
+    expiryRules: [{ prefix: "starling-", days: 30 }],
+  });
+
   const starling = service("starling", {
     source,
     build: {
@@ -38,6 +45,11 @@ export default defineRailway(() => {
       // Set in Railway, so the password stays out of git.
       ADMIN_PASSWORD: preserve(),
       TRUST_PROXY: "x-real-ip",
+      BACKUP_BUCKET: ref(backups, "BUCKET"),
+      BACKUP_ENDPOINT: ref(backups, "ENDPOINT"),
+      BACKUP_REGION: ref(backups, "REGION"),
+      BACKUP_ACCESS_KEY_ID: ref(backups, "ACCESS_KEY_ID"),
+      BACKUP_SECRET_ACCESS_KEY: ref(backups, "SECRET_ACCESS_KEY"),
     },
   });
 
@@ -52,5 +64,5 @@ export default defineRailway(() => {
     },
   });
 
-  return project("starling", { resources: [starling, data, demo] });
+  return project("starling", { resources: [starling, data, backups, demo] });
 });
