@@ -3,12 +3,12 @@
 Runs [Starling](https://github.com/byearlybird/starling), a backend-as-a-service in a box, inside an app's own [Bun](https://bun.com) server. Needs Bun 1.5 or later.
 
 ```ts
-import { createStarling, sqlite } from "@byearlybird/starling-server";
+import { createStarling } from "@byearlybird/starling-server";
 import { dashboard } from "@byearlybird/starling-server/dashboard";
 import index from "./index.html";
 
 const starling = createStarling({
-  store: sqlite({ path: "data" }),
+  dataDir: "data",
   adminPassword: process.env.ADMIN_PASSWORD!, // at least 12 characters
 });
 
@@ -28,5 +28,5 @@ The page then uses [`@byearlybird/starling-client`](https://github.com/byearlybi
 - **The dashboard is optional.** Without it, users can't reset a forgotten password, as the page for that is part of it.
 - **Serve it over HTTPS.** In development, without it, pass `secureCookie: false`.
 - **Behind a reverse proxy, set `trustProxy`** to the header that holds the client's address, such as `x-real-ip`. Otherwise all clients share one rate limit.
-- **Keep the `sqlite` path on a disk that lasts.** It holds every account and database. Only one process may use it.
+- **Keep `dataDir` on a disk that lasts.** It holds every account and database. Only one process may use it.
 - **If you bundle your server,** mark this package as external, as it reads the dashboard's files from its own folder.

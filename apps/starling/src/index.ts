@@ -1,4 +1,4 @@
-import { createStarling, sqlite } from "@byearlybird/starling-server";
+import { createStarling } from "@byearlybird/starling-server";
 import { dashboard } from "@byearlybird/starling-server/dashboard";
 import { serve } from "bun";
 import { readSettings } from "./settings";
@@ -10,7 +10,7 @@ const isDevelopment =
 
 const starling = createStarling({
   ...readSettings(process.env),
-  store: sqlite({ path: "data" }),
+  dataDir: "data",
   secureCookie: !isDevelopment,
 });
 
