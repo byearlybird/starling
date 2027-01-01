@@ -1,5 +1,5 @@
 import { bundleWorkers } from "@byearlybird/starling-client/bundle-workers";
-import { createStarling, sqlite } from "@byearlybird/starling-server";
+import { createStarling } from "@byearlybird/starling-server";
 import { dashboard } from "@byearlybird/starling-server/dashboard";
 import { serve } from "bun";
 import index from "./index.html";
@@ -11,7 +11,7 @@ const isDevelopment =
 
 const starling = createStarling({
   // Apart from the standalone Starling's, which `bun dev` also runs.
-  store: sqlite({ path: "data/demo" }),
+  dataDir: "data/demo",
   adminPassword: readAdminPassword(),
   secureCookie: !isDevelopment,
   // The header that Railway's proxy puts the client's address in.

@@ -10,7 +10,6 @@ import {
   isSessionTokenValid,
   SESSION_DURATION_MS,
 } from "./admin-session";
-import { sqlite } from "../sqlite";
 import { createStarling } from "../starling";
 import { openDatabase } from "./database";
 import type { Reset, Session, User, UserDetails } from "@starling/contract";
@@ -41,7 +40,7 @@ afterAll(async () => {
 /** Each server counts rate limits afresh. */
 function startServer(allowedOrigins: AllowedOrigins = "*") {
   const starling = createStarling({
-    store: sqlite({ path: dataDir }),
+    dataDir,
     adminPassword,
     secureCookie: true,
     trustProxy: null,

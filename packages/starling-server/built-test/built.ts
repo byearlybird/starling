@@ -7,11 +7,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const APP = `
-import { createStarling, sqlite } from "@byearlybird/starling-server";
+import { createStarling } from "@byearlybird/starling-server";
 import { dashboard } from "@byearlybird/starling-server/dashboard";
 
 const starling = createStarling({
-  store: sqlite({ path: "data" }),
+  dataDir: "data",
   adminPassword: "correct horse battery",
   dashboardName: "Acme",
 });
