@@ -21,6 +21,15 @@ await Bun.build({
 });
 
 await Bun.build({
+  entrypoints: ["src/cloudflare/define-starling.ts"],
+  root: "src",
+  outdir: "dist",
+  target: "browser",
+  external: [...Object.keys(manifest.dependencies), "cloudflare:*", "node:*"],
+  dts: true,
+});
+
+await Bun.build({
   entrypoints: ["src/app/index.html"],
   outdir: "dist/dashboard",
   naming: {
@@ -52,6 +61,10 @@ await Bun.write(
         "./bun-sqlite": {
           types: "./bun-sqlite.d.ts",
           default: "./bun-sqlite.js",
+        },
+        "./cloudflare": {
+          types: "./cloudflare/define-starling.d.ts",
+          default: "./cloudflare/define-starling.js",
         },
       },
     },

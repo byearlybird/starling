@@ -1,6 +1,10 @@
 # @byearlybird/starling-server
 
-Runs [Starling](https://github.com/byearlybird/starling), a backend-as-a-service in a box, inside an app's own [Bun](https://bun.com) server. Needs Bun 1.5 or later.
+Runs [Starling](https://github.com/byearlybird/starling), a backend-as-a-service in a box, inside an app's own [Bun](https://bun.com) server or [Cloudflare Worker](https://developers.cloudflare.com/workers/).
+
+## On Bun
+
+Needs Bun 1.5 or later.
 
 ```ts
 import { createStarling } from "@byearlybird/starling-server";
@@ -31,3 +35,41 @@ The page then uses [`@byearlybird/starling-client`](https://github.com/byearlybi
 - **Behind a reverse proxy, set `trustProxy`** to the header that holds the client's address, such as `x-real-ip`. Otherwise all clients share one rate limit.
 - **Keep the `sqlite` path on a disk that lasts.** It holds every account and database. Only one process may use it.
 - **If you bundle your server,** mark this package as external, as it reads the dashboard's files from its own folder.
+
+## On Cloudflare
+
+```ts
+import { defineStarling } from "@byearlybird/starling-server/cloudflare";
+
+const starling = defineStarling((env: Env) => ({
+  adminPassword: env.ADMIN_PASSWORD, // at least 12 characters
+}));
+
+export const { StarlingAccounts, StarlingDatabase } = starling;
+
+export default {
+  fetch(req: Request, env: Env) {
+    const { pathname } = new URL(req.url);
+    return pathname.startsWith("/api/")
+      ? starling.handle(req)
+      : env.ASSETS.fetch(req);
+  },
+};
+```
+
+```jsonc
+// wrangler.jsonc
+{
+  "compatibility_date": "2026-12-17", // or later
+  "compatibility_flags": ["nodejs_compat"],
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["StarlingAccounts", "StarlingDatabase"],
+    },
+  ],
+}
+```
+
+- **Keep both class names.** Starling finds its objects by them, and Cloudflare finds their data. `StarlingAccounts` holds every account, and there's a `StarlingDatabase` for each database that a user syncs.
+- **There's no dashboard yet,** so nobody can reset a forgotten password.

@@ -2,7 +2,7 @@
   "name": "@byearlybird/starling-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Starling's API and dashboard, to run inside an app's own Bun server",
+  "description": "Starling's API and dashboard, to run inside an app's own Bun server or Cloudflare Worker",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -13,7 +13,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./dashboard": "./src/dashboard.ts",
-    "./bun-sqlite": "./src/bun-sqlite.ts"
+    "./bun-sqlite": "./src/bun-sqlite.ts",
+    "./cloudflare": "./src/cloudflare/define-starling.ts"
   },
   "scripts": {
     "build": "bun build.ts",
@@ -30,6 +31,7 @@
     "@byearlybird/router": "^0.5.1",
     "@byearlybird/starling-client": "workspace:*",
     "@byearlybird/ui": "^0.13.0",
+    "@cloudflare/workers-types": "^5.20261229.1",
     "@fontsource-variable/besley": "^6.0.1",
     "@fontsource-variable/schibsted-grotesk": "^6.0.2",
     "@orpc/client": "^1.17.4",
@@ -38,6 +40,7 @@
     "@starling/contract": "workspace:*",
     "bun-plugin-tailwind": "^0.1.2",
     "lucide-react": "^1.97.0",
+    "miniflare": "^5.20261217.1",
     "nanostores": "^1.5.5",
     "react": "^19",
     "react-dom": "^19",

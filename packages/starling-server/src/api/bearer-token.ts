@@ -12,11 +12,13 @@ export function requireSignedInUser({ db, reqHeaders }: Context): User {
   const token = readBearerToken(reqHeaders);
   const nowMs = Date.now();
   const user = token && findUserByToken(db, token, nowMs);
-  if (!user) {
-    throw new ORPCError("UNAUTHORIZED", {
-      message: "Missing, expired or revoked token",
-    });
-  }
+  if (!user) throw invalidToken();
   renewToken(db, token, nowMs);
   return user;
+}
+
+export function invalidToken(): Error {
+  return new ORPCError("UNAUTHORIZED", {
+    message: "Missing, expired or revoked token",
+  });
 }
