@@ -6,6 +6,11 @@ import type { Database, UserDatabases } from "./store";
 export type Context = {
   db: Database;
   userDatabases: UserDatabases;
+  /**
+   * Who a request is from, by its headers, or `null`. All that syncing knows of accounts. It's
+   * synchronous, so that the user can't be deleted between this and the sync that follows.
+   */
+  authenticate: (headers: Headers) => { id: string } | null;
   adminPassword: string;
   adminSessionKey: Buffer;
   secureCookie: boolean;
@@ -27,6 +32,12 @@ export type RateLimitedAction = "signUp" | "signIn" | "adminSignIn";
 export const os = implement(contract)
   .$config({ initialInputValidationIndex: Infinity })
   .$context<Context>();
+
+export function invalidToken(): Error {
+  return new ORPCError("UNAUTHORIZED", {
+    message: "Missing, expired or revoked token",
+  });
+}
 
 export function rateLimited(action: RateLimitedAction) {
   return os.middleware(({ context, next }) => {

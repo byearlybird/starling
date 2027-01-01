@@ -48,16 +48,20 @@ export function createStarling({
       `Starling's admin password must be at least ${MIN_ADMIN_PASSWORD_LENGTH} characters`,
     );
   }
+  // The one place that ties syncing to Starling's own accounts.
+  const authenticate = (headers: Headers) =>
+    findSignedInUser(store.db, headers);
   return {
     handle: createApi({
       store,
+      authenticate,
       adminPassword,
       secureCookie,
       trustProxy,
       allowedOrigins,
       dashboardName,
     }),
-    authenticate: (req) => findSignedInUser(store.db, req.headers),
+    authenticate: (req) => authenticate(req.headers),
     close: () => store.close(),
   };
 }
