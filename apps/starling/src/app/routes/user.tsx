@@ -6,7 +6,7 @@ import {
   ScrollArea,
   ScrollAreaViewport,
 } from "@byearlybird/ui";
-import { CaretLeftIcon, DatabaseIcon } from "@phosphor-icons/react";
+import { ChevronLeftIcon, DatabaseIcon } from "lucide-react";
 import type { User, UserDatabase } from "@starling/contract";
 import { api } from "../client";
 import { Collections } from "../components/collections";
@@ -38,7 +38,7 @@ function UserPage({ search }: { search: { collection?: string } }) {
               href="/admin"
               className="flex h-10 items-center gap-1.5 self-start text-control md:hidden"
             >
-              <CaretLeftIcon aria-hidden="true" />
+              <ChevronLeftIcon aria-hidden="true" className="size-4" />
               Users
             </a>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
