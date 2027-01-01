@@ -11,7 +11,10 @@ export default defineConfig({
       notFoundHandling: "single-page-application",
       runWorkerFirst: ["/api/*"],
     },
-    exports: { Starling: exports.durableObject({ storage: "sqlite" }) },
+    exports: {
+      Accounts: exports.durableObject({ storage: "sqlite" }),
+      SyncedDatabase: exports.durableObject({ storage: "sqlite" }),
+    },
     // Only these are read from .env, and a deploy fails if one was never set.
     env: {
       ADMIN_PASSWORD: bindings.secret(),

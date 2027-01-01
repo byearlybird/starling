@@ -67,9 +67,10 @@ export function findUser(db: Database, userId: string): User | null {
   return user ?? null;
 }
 
-/** Also deletes their databases, and revokes their tokens and any reset. */
+/** Also revokes their tokens and any reset. The alarm deletes their databases, in a moment. */
 export function deleteUser(db: Database, userId: string): void {
   db.sql.exec("DELETE FROM users WHERE id = ?", userId);
+  void db.setAlarm(Date.now());
 }
 
 /** Returns null if the email or key is wrong. */

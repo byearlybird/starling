@@ -1,5 +1,8 @@
-/** A Durable Object's SQLite database. It turns foreign keys on, which deleting a user relies on. */
-export type Database = Pick<DurableObjectStorage, "sql" | "transactionSync">;
+/** The accounts' SQLite database. It turns foreign keys on, which deleting a user relies on. */
+export type Database = Pick<
+  DurableObjectStorage,
+  "sql" | "transactionSync" | "setAlarm"
+>;
 
 export function createTables(sql: SqlStorage): void {
   sql.exec(`
@@ -25,21 +28,11 @@ export function createTables(sql: SqlStorage): void {
       expires_at_ms INTEGER NOT NULL
     ) STRICT;
 
-    -- Each is the file of a StarlingDB database, whose bytes are in database_chunks.
+    -- Each one's data is in its own SyncedDatabase. A deleted user's stay listed until that's gone.
     CREATE TABLE IF NOT EXISTS databases (
-      id INTEGER PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL,
       name TEXT NOT NULL,
-      size_bytes INTEGER NOT NULL,
-      modified_at_ms INTEGER NOT NULL,
-      UNIQUE (user_id, name)
-    ) STRICT;
-
-    CREATE TABLE IF NOT EXISTS database_chunks (
-      database_id INTEGER NOT NULL REFERENCES databases (id) ON DELETE CASCADE,
-      position INTEGER NOT NULL,
-      bytes BLOB NOT NULL,
-      PRIMARY KEY (database_id, position)
+      PRIMARY KEY (user_id, name)
     ) STRICT, WITHOUT ROWID;
   `);
 }

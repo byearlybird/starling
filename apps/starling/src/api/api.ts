@@ -5,7 +5,7 @@ import type { AllowedOrigins } from "./cors";
 import { admin } from "./routes/admin";
 import { deriveSessionKey } from "./admin-session";
 import { auth } from "./routes/auth";
-import { API_PATH, DATABASES_PATH } from "@starling/contract";
+import { API_PATH } from "@starling/contract";
 import { withCors } from "./cors";
 import type { Database } from "./database";
 import type { Context } from "./orpc";
@@ -15,27 +15,32 @@ import { createRateLimiter, readClientKey } from "./rate-limit";
 
 const MINUTE_MS = 60 * 1000;
 
-type ApiOptions = {
+type AccountsApiOptions = {
   db: Database;
   adminPassword: string;
   allowedOrigins: AllowedOrigins;
   dashboardName: string;
 };
 
-const handler = new OpenAPIHandler(
-  { auth, sync, admin, reset },
+const accountsHandler = new OpenAPIHandler(
+  { auth, admin, reset },
   {
     plugins: [new ResponseHeadersPlugin()],
     clientInterceptors: [onError(explainError)],
   },
 );
 
-export function createApi({
+const syncHandler = new OpenAPIHandler(
+  { sync },
+  { clientInterceptors: [onError(explainError)] },
+);
+
+export function createAccountsApi({
   db,
   adminPassword,
   allowedOrigins,
   dashboardName,
-}: ApiOptions): (req: Request) => Promise<Response> {
+}: AccountsApiOptions): (req: Request) => Promise<Response> {
   let adminSessionKey: Buffer | undefined;
   const shared = {
     db,
@@ -58,7 +63,7 @@ export function createApi({
       reqHeaders: req.headers,
       resHeaders: new Headers(),
     };
-    const { response } = await handler.handle(req, {
+    const { response } = await accountsHandler.handle(req, {
       prefix: API_PATH,
       context,
     });
@@ -69,11 +74,22 @@ export function createApi({
   return (req) => {
     const { pathname } = new URL(req.url);
     // The rest, as the admin's routes, trust a cookie, so other websites mustn't call them.
-    const isForApps =
-      pathname.startsWith(`${API_PATH}/auth/`) ||
-      pathname.startsWith(`${API_PATH}${DATABASES_PATH}/`);
+    const isForApps = pathname.startsWith(`${API_PATH}/auth/`);
     return isForApps ? answerWithCors(req) : answer(req);
   };
+}
+
+/** Runs outside the accounts, which are only asked who the token's user is. */
+export function createSyncApi(
+  allowedOrigins: AllowedOrigins,
+): (req: Request) => Promise<Response> {
+  return withCors(allowedOrigins, async (req) => {
+    const { response } = await syncHandler.handle(req, {
+      prefix: API_PATH,
+      context: { reqHeaders: req.headers },
+    });
+    return response ?? notFound();
+  });
 }
 
 /** Shaped like oRPC's own errors, so every failure reads the same. */

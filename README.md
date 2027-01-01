@@ -6,7 +6,12 @@ A backend-as-a-service in a box. So far: user accounts and tokens for your app, 
 
 ```bash
 bun install
-cp apps/starling/.env.example apps/starling/.env   # then set ADMIN_PASSWORD
+cp apps/starling/.env.example apps/starling/.env
+```
+
+Set `ADMIN_PASSWORD` in that `.env`, then:
+
+```bash
 bun dev
 ```
 
@@ -31,14 +36,19 @@ Use the Workers Paid plan, as checking a password takes more CPU time than the f
 
 ```bash
 cd apps/starling
-cp .env.example .env.production.local   # then set a strong ADMIN_PASSWORD
+cp .env.example .env.production.local
+```
+
+Set a strong `ADMIN_PASSWORD` in `.env.production.local`, then:
+
+```bash
 bunx cf auth login
 bun run deploy --secrets-file .env.production.local
 ```
 
 It prints Starling's address, and the dashboard is at `/admin`. To update Starling, run `bun run deploy`, which keeps the settings.
 
-All of its data is in one [Durable Object](https://developers.cloudflare.com/durable-objects/), which holds up to 10 GB. Cloudflare can restore it to any point in the last 30 days, but deleting the Worker deletes the data and those backups with it.
+Its data is in [Durable Objects](https://developers.cloudflare.com/durable-objects/): one for all the accounts, and one for each database that a user syncs. Each holds up to 10 GB, and Cloudflare can restore each to any point in the last 30 days. Deleting the Worker deletes them all, and those backups too.
 
 The demo is a Worker too, with only files to serve. From `apps/demo`, with Starling's address:
 

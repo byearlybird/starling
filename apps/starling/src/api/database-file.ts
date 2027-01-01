@@ -1,22 +1,34 @@
 import type { SyncFile } from "@byearlybird/starling-db/wasm";
 
+type FileStorage = Pick<DurableObjectStorage, "sql" | "kv">;
+
+export type FileDetails = { sizeBytes: number; modifiedAtMs: number };
+
+const DETAILS_KEY = "file";
 /** Changing it would misread the files that are stored already. */
 const CHUNK_BYTES = 16 * 1024;
 
+export function createChunkTable(sql: SqlStorage): void {
+  sql.exec(`
+    CREATE TABLE IF NOT EXISTS chunks (
+      position INTEGER PRIMARY KEY,
+      bytes BLOB NOT NULL
+    ) STRICT;
+  `);
+}
+
+/** `null` if the file was never written. */
+export function readFileDetails({ kv }: FileStorage): FileDetails | null {
+  return kv.get<FileDetails>(DETAILS_KEY) ?? null;
+}
+
 /**
- * A StarlingDB database's file, kept as rows of `database_chunks`. Use it within one transaction, so
- * that a failure leaves no part of a write behind. `databases` has its size only once it's closed.
+ * The StarlingDB file of a Durable Object, kept as rows of `chunks`. Use it within one transaction,
+ * so that a failure leaves no part of a write behind. Its details are saved only once it's closed.
  */
-export function openDatabaseFile(
-  sql: SqlStorage,
-  databaseId: number,
-): SyncFile {
-  let sizeBytes = sql
-    .exec<{ sizeBytes: number }>(
-      "SELECT size_bytes AS sizeBytes FROM databases WHERE id = ?",
-      databaseId,
-    )
-    .one().sizeBytes;
+export function openDatabaseFile(storage: FileStorage): SyncFile {
+  const { sql, kv } = storage;
+  let sizeBytes = readFileDetails(storage)?.sizeBytes ?? 0;
   let isChanged = false;
   let lastChunk: { position: number; bytes: Uint8Array } | undefined;
 
@@ -28,8 +40,7 @@ export function openDatabaseFile(
     if (lastChunk?.position === position) return lastChunk.bytes;
     const [chunk] = sql
       .exec<{ bytes: ArrayBuffer }>(
-        "SELECT bytes FROM database_chunks WHERE database_id = ? AND position = ?",
-        databaseId,
+        "SELECT bytes FROM chunks WHERE position = ?",
         position,
       )
       .toArray();
@@ -59,8 +70,7 @@ export function openDatabaseFile(
           part.start,
         );
         sql.exec(
-          "REPLACE INTO database_chunks (database_id, position, bytes) VALUES (?, ?, ?)",
-          databaseId,
+          "REPLACE INTO chunks (position, bytes) VALUES (?, ?)",
           part.position,
           chunk,
         );
@@ -79,12 +89,8 @@ export function openDatabaseFile(
 
     close() {
       if (!isChanged) return;
-      sql.exec(
-        "UPDATE databases SET size_bytes = ?, modified_at_ms = ? WHERE id = ?",
-        sizeBytes,
-        Date.now(),
-        databaseId,
-      );
+      const details: FileDetails = { sizeBytes, modifiedAtMs: Date.now() };
+      kv.put(DETAILS_KEY, details);
     },
   };
 }

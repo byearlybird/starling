@@ -1,82 +1,61 @@
-import {
-  Db,
-  type SyncReply,
-  type SyncRequest,
-} from "@byearlybird/starling-db/wasm";
-import type { Collection, UserDatabase } from "@starling/contract";
+import type { UserDatabase } from "@starling/contract";
+import { exports } from "cloudflare:workers";
 import type { Database } from "./database";
-import { openDatabaseFile } from "./database-file";
 
-const MAX_RECORDS_PER_COLLECTION = 100;
+export function findSyncedDatabase(userId: string, name: string) {
+  return exports.SyncedDatabase.getByName(`${userId}/${name}`);
+}
 
-/** The first sync makes the database. A sync that fails changes nothing. */
-export function answerSync(
+export function addUserDatabase(
   db: Database,
   userId: string,
   name: string,
-  request: SyncRequest,
-): SyncReply {
-  return db.transactionSync(() => {
-    // The update changes nothing, but without one, RETURNING gives no row for a database that exists.
-    const { id } = db.sql
-      .exec<{ id: number }>(
-        `INSERT INTO databases (user_id, name, size_bytes, modified_at_ms) VALUES (?, ?, 0, ?)
-         ON CONFLICT (user_id, name) DO UPDATE SET name = name RETURNING id`,
-        userId,
-        name,
-        Date.now(),
-      )
-      .one();
-    return withOpenDatabase(db, id, (open) => open.answerSync(request));
-  });
-}
-
-export function listUserDatabases(
-  db: Database,
-  userId: string,
-): UserDatabase[] {
-  return db.sql
-    .exec<UserDatabase>(
-      `SELECT name, size_bytes AS sizeBytes, modified_at_ms AS modifiedAtMs
-       FROM databases WHERE user_id = ? ORDER BY name`,
-      userId,
-    )
-    .toArray();
-}
-
-/** `null` if the user has no such database. */
-export function readUserDatabase(
-  db: Database,
-  userId: string,
-  name: string,
-): Collection[] | null {
-  const [found] = db.sql
-    .exec<{ id: number }>(
-      "SELECT id FROM databases WHERE user_id = ? AND name = ?",
-      userId,
-      name,
-    )
-    .toArray();
-  if (!found) return null;
-
-  return withOpenDatabase(db, found.id, (open) =>
-    open.collections().map((collection) => ({
-      name: collection,
-      recordCount: open.count(collection),
-      records: open.query(collection, { limit: MAX_RECORDS_PER_COLLECTION }),
-    })),
+): void {
+  db.sql.exec(
+    "INSERT INTO databases (user_id, name) VALUES (?, ?) ON CONFLICT DO NOTHING",
+    userId,
+    name,
   );
 }
 
-function withOpenDatabase<Result>(
+export async function listUserDatabases(
   db: Database,
-  databaseId: number,
-  act: (open: Db) => Result,
-): Result {
-  const open = new Db(openDatabaseFile(db.sql, databaseId));
-  try {
-    return act(open);
-  } finally {
-    open.close();
-  }
+  userId: string,
+): Promise<UserDatabase[]> {
+  const names = db.sql
+    .exec<{ name: string }>(
+      "SELECT name FROM databases WHERE user_id = ? ORDER BY name",
+      userId,
+    )
+    .toArray();
+  const databases = await Promise.all(
+    names.map(async ({ name }) => {
+      const details = await findSyncedDatabase(userId, name).readDetails();
+      // None if its first sync failed, or is still on its way.
+      return details && { name, ...details };
+    }),
+  );
+  return databases.filter((database) => database !== null);
+}
+
+/** Deletes those whose user is gone. Returns false if any couldn't be, and has to be tried again. */
+export async function deleteLeftDatabases(db: Database): Promise<boolean> {
+  const left = db.sql
+    .exec<{ userId: string; name: string }>(
+      "SELECT user_id AS userId, name FROM databases WHERE user_id NOT IN (SELECT id FROM users)",
+    )
+    .toArray();
+  const results = await Promise.allSettled(
+    left.map(async ({ userId, name }) => {
+      await findSyncedDatabase(userId, name).delete();
+      db.sql.exec(
+        "DELETE FROM databases WHERE user_id = ? AND name = ?",
+        userId,
+        name,
+      );
+    }),
+  );
+  const failures = results.filter((result) => result.status === "rejected");
+  for (const { reason } of failures) console.error(reason);
+  return failures.length === 0;
 }

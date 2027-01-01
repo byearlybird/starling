@@ -17,7 +17,11 @@ export const syncContract = oc
   .input(
     z.object({
       params: z.object({ name: DatabaseNameSchema }),
-      body: z.custom<SyncRequest>(),
+      // Another content type can arrive as a file, which StarlingDB can't be given.
+      body: z.custom<SyncRequest>(
+        (body) => body?.constructor === Object,
+        "Expected a JSON body",
+      ),
     }),
   )
   .output(z.custom<SyncReply>());
