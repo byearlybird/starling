@@ -1,6 +1,6 @@
 import { Database as BunDatabase } from "bun:sqlite";
 
-/** The accounts' SQLite database. Only this file knows that it's Bun's. */
+/** Only what the queries use, so that another runtime's SQLite could stand in. */
 export type Database = Pick<BunDatabase, "query" | "transaction" | "close">;
 
 export function openDatabase(path: string): Database {

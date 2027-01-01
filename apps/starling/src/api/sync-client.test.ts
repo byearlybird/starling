@@ -32,7 +32,6 @@ const server = Bun.serve({
   port: 0,
   fetch: (req) => starling.handle(req, { remoteAddress: "10.0.0.1" }),
 });
-/** The server's own accounts, to see which tokens it keeps. */
 const db = openDatabase(path.join(dataDir, "sync.sqlite"));
 afterAll(async () => {
   await server.stop(true);

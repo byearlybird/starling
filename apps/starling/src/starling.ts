@@ -6,7 +6,7 @@ import type { HandleRequest } from "./api/handle-request";
 import type { Settings } from "./settings";
 
 export type StarlingOptions = Settings & {
-  /** Holds the accounts and every user's databases. Made if it's missing. */
+  /** Holds the accounts and every user's databases. Made if missing. */
   dataDir: string;
   /** Browsers drop Secure cookies on plain HTTP, so turn this off in development. */
   secureCookie: boolean;
@@ -15,7 +15,7 @@ export type StarlingOptions = Settings & {
 export type Starling = {
   /** Answers every path under the contract's `API_PATH`. */
   handle: HandleRequest;
-  /** Closes the accounts' database, so no request can be answered after it. */
+  /** No request can be answered after this. */
   close: () => void;
 };
 

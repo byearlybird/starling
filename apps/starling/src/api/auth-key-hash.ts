@@ -1,5 +1,4 @@
-// Another runtime has to read these hashes too, which are Argon2id in PHC format, or nobody who has
-// an account could sign in.
+// Argon2id in PHC format. Another implementation must read it too, or existing users can't sign in.
 
 export function hashAuthKey(authKey: string): Promise<string> {
   return Bun.password.hash(authKey);
