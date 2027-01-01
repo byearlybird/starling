@@ -58,6 +58,14 @@ The demo is a Worker too, with only files to serve. From `apps/demo`, with Starl
 VITE_STARLING_URL=https://starling.example.workers.dev vp run deploy
 ```
 
+### Deploy it automatically
+
+CI can deploy Starling and the demo each time `main` changes, once its checks pass. Deploy both by hand once first, then in the repository's settings on GitHub, under **Secrets and variables > Actions**, add:
+
+- the secret `CLOUDFLARE_API_TOKEN`: an [API token](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/#api-token) made with the **Edit Cloudflare Workers** template
+- the secret `CLOUDFLARE_ACCOUNT_ID`: your [account ID](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)
+- the variable `STARLING_URL`: Starling's address, for the demo. Without it, nothing is deployed.
+
 ## Use it from an app
 
 [`@byearlybird/starling-client`](packages/starling-client/README.md) signs users in, syncs their databases and encrypts their fields. It does everything below for you.

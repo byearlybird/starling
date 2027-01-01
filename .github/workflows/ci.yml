@@ -10,7 +10,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # On `main`, a run is left to finish, so a deploy never stops halfway.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -32,3 +33,22 @@ jobs:
       # Installs the version that the playwright package pins.
       - run: vp exec --filter @byearlybird/starling-client playwright install --with-deps --only-shell chromium
       - run: vp run test:browser
+
+  # Only where the README's "Deploy it automatically" is set up, so not in a fork.
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && vars.STARLING_URL != ''
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.23.3
+        with:
+          node-version: 26
+      # First, as the demo may need what's new in it.
+      - run: vp run --filter @starling/starling deploy
+      - run: vp run --filter @starling/demo deploy
+        env:
+          VITE_STARLING_URL: ${{ vars.STARLING_URL }}
