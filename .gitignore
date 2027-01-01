@@ -33,6 +33,6 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # Finder (MacOS) folder config
 .DS_Store
 
-# What Wrangler keeps of a local Starling, and where its data was before Cloudflare
+# data of a local Starling
 .wrangler
 /data

@@ -431,20 +431,11 @@ test("only the right admin password sets a session cookie", async () => {
   expect(wrong.status).toBe(401);
   expect(wrong.headers.get("set-cookie")).toBeNull();
 
-  // Not from localhost, where the cookie isn't Secure.
-  const api = createApi({
-    db,
-    adminPassword,
-    allowedOrigins: "*",
-    dashboardName,
+  const right = await call("POST", "/api/admin/session", {
+    body: { password: adminPassword },
+    // Not localhost, where the cookie isn't Secure.
+    baseUrl: new URL(`http://127.0.0.1:${server.port}`),
   });
-  const right = await api(
-    new Request("https://starling.example.com/api/admin/session", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ password: adminPassword }),
-    }),
-  );
   const cookie = right.headers.get("set-cookie");
   expect(cookie).toContain("HttpOnly");
   expect(cookie).toContain("Secure");

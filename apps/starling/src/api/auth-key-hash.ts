@@ -1,4 +1,5 @@
-import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { randomBytes, scrypt } from "node:crypto";
+import { secretsMatch } from "./admin-session";
 
 // scrypt's defaults in Node. An `authKey` is made from a password by 600,000 rounds of PBKDF2
 // already, so guessing passwords from a leaked hash costs those too.
@@ -19,10 +20,7 @@ export async function verifyAuthKey(
 ): Promise<boolean> {
   const [salt = "", hash = ""] = authKeyHash.split(".");
   const derived = await derive(authKey, Uint8Array.fromHex(salt));
-  const expected = Uint8Array.fromHex(hash);
-  return (
-    derived.length === expected.length && timingSafeEqual(derived, expected)
-  );
+  return secretsMatch(derived.toHex(), hash);
 }
 
 function derive(authKey: string, salt: Uint8Array): Promise<Uint8Array> {

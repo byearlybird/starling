@@ -36,7 +36,7 @@ export default {
     // All of its pages are this one, whose router reads the path.
     const isDashboardPage = /^\/admin(\/|$)/.test(pathname);
     if (isDashboardPage) {
-      return env.ASSETS.fetch(new Request(new URL("/dashboard.html", req.url)));
+      return env.ASSETS.fetch(new Request(new URL("/dashboard", req.url)));
     }
     return new Response("Not found", { status: 404 });
   },

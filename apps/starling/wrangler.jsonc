@@ -7,8 +7,6 @@
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
-    // Or it would redirect /dashboard.html, which the Worker serves as every page of the dashboard.
-    "html_handling": "none",
   },
   "durable_objects": {
     "bindings": [{ "name": "STARLING", "class_name": "Starling" }],

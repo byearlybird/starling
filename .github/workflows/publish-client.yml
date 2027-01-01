@@ -41,6 +41,6 @@ jobs:
           npm view "@byearlybird/starling-client@$version" version ||
             npm publish ./packages/starling-client/dist --access public
           gh release view "client-v$version" ||
-            gh release create "client-v$version" --target "$GITHUB_SHA" --generate-notes --latest=false
+            gh release create "client-v$version" --target "$GITHUB_SHA" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

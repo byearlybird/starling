@@ -17,18 +17,14 @@ export function answerSync(
   request: SyncRequest,
 ): SyncReply {
   return db.transactionSync(() => {
-    db.sql.exec(
-      `INSERT INTO databases (user_id, name, size_bytes, modified_at_ms)
-       VALUES (?, ?, 0, ?) ON CONFLICT (user_id, name) DO NOTHING`,
-      userId,
-      name,
-      Date.now(),
-    );
+    // The update changes nothing, but without one, RETURNING gives no row for a database that exists.
     const { id } = db.sql
       .exec<{ id: number }>(
-        "SELECT id FROM databases WHERE user_id = ? AND name = ?",
+        `INSERT INTO databases (user_id, name, size_bytes, modified_at_ms) VALUES (?, ?, 0, ?)
+         ON CONFLICT (user_id, name) DO UPDATE SET name = name RETURNING id`,
         userId,
         name,
+        Date.now(),
       )
       .one();
     return withOpenDatabase(db, id, (open) => open.answerSync(request));
