@@ -7,9 +7,9 @@ import {
   secretsMatch,
   SESSION_DURATION_MS,
 } from "../admin-session";
-import type { Database } from "../database";
 import { deleteAccount } from "../delete-account";
 import { os, rateLimited, type Context } from "../orpc";
+import type { Database } from "../store";
 import { createReset, findUser, listUsers } from "../user-store";
 
 const SESSION_COOKIE = "admin_session";

@@ -171,7 +171,8 @@ test("a token in use outlives its first expiry, but an expired one stays expired
   expect((await askWhose()).status).toBe(200);
   expect(findUserByToken(db, token, expiresAtMs)).toEqual(user);
 
-  db.query("UPDATE tokens SET expires_at_ms = ? WHERE user_id = ?").run(
+  db.run(
+    "UPDATE tokens SET expires_at_ms = ? WHERE user_id = ?",
     nowMs - 1,
     user!.id,
   );
@@ -557,7 +558,7 @@ test("recovering keeps the user's data, and signs them out elsewhere", async () 
 test("a password replaced while it's being checked doesn't sign in", async () => {
   const { user } = await createSignedInUser("races@example.com");
   const signIn = startSession(db, keysFor(user.email), Date.now());
-  db.query("UPDATE users SET auth_key_hash = 'new' WHERE id = ?").run(user.id);
+  db.run("UPDATE users SET auth_key_hash = 'new' WHERE id = ?", user.id);
   expect(await signIn).toBeNull();
 });
 

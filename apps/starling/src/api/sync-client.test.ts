@@ -364,9 +364,10 @@ test.concurrent(
         email: "held@example.com",
       }),
     ).rejects.toMatchObject({ code: "EMAIL_TAKEN" });
-    const tokens = db
-      .query("SELECT token_hash FROM tokens WHERE user_id = ?")
-      .all(userIdOf(page));
+    const tokens = db.all(
+      "SELECT token_hash FROM tokens WHERE user_id = ?",
+      userIdOf(page),
+    );
     expect(tokens).toHaveLength(1);
     await page.notes().sync();
   },
