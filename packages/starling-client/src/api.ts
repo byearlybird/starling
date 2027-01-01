@@ -3,7 +3,7 @@ import type { ContractRouterClient } from "@orpc/contract";
 import { ResponseValidationPlugin } from "@orpc/contract/plugins";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
 import { authContract } from "@starling/contract/auth";
-import { BASE_PATH } from "@starling/contract/paths";
+import { DEFAULT_BASE_PATH } from "@starling/contract/paths";
 import { StarlingError, UNREACHABLE } from "./starling-error";
 
 const publicContract = { auth: authContract };
@@ -15,7 +15,7 @@ export type Api = ContractRouterClient<typeof publicContract, CallContext>;
 export function createApi(url: string): Api {
   return createORPCClient(
     new OpenAPILink<CallContext>(publicContract, {
-      url: new URL(BASE_PATH, url),
+      url: new URL(DEFAULT_BASE_PATH, url),
       headers: ({ context }) => (context.token ? bearer(context.token) : {}),
       fetch: (request, init) => fetch(request, init).catch(throwUnreachable),
       interceptors: [onError(throwOwnError)],

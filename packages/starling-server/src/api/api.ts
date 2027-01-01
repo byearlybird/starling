@@ -1,10 +1,10 @@
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
-import { BASE_PATH, SYNC_PATH } from "@starling/contract";
+import { SYNC_PATH } from "@starling/contract";
 import { deriveSessionKey } from "./admin-session";
 import { withCors, type AllowedOrigins } from "./cors";
-import type { HandleRequest } from "./handle-request";
+import type { BasePath, HandleRequest } from "./handle-request";
 import type { Context } from "./orpc";
 import {
   createRateLimiter,
@@ -24,6 +24,7 @@ type ApiOptions = Pick<
 > & {
   trustProxy: TrustProxy;
   allowedOrigins: AllowedOrigins;
+  basePath: BasePath;
 };
 
 const handler = new OpenAPIHandler(
@@ -42,6 +43,7 @@ export function createApi({
   trustProxy,
   allowedOrigins,
   dashboardName,
+  basePath,
 }: ApiOptions): HandleRequest {
   const shared = {
     db,
@@ -65,7 +67,7 @@ export function createApi({
       resHeaders: new Headers(),
     };
     const { response } = await handler.handle(req, {
-      prefix: BASE_PATH,
+      prefix: basePath || undefined,
       context,
     });
     return response ?? notFound();
@@ -76,8 +78,8 @@ export function createApi({
     const { pathname } = new URL(req.url);
     // The rest, as the admin's routes, trust a cookie, so other websites mustn't call them.
     const isForApps =
-      pathname.startsWith(`${BASE_PATH}/auth/`) ||
-      pathname.startsWith(`${BASE_PATH}${SYNC_PATH}/`);
+      pathname.startsWith(`${basePath}/auth/`) ||
+      pathname.startsWith(`${basePath}${SYNC_PATH}/`);
     return isForApps ? answerWithCors(req, server) : answer(req, server);
   };
 }

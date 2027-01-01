@@ -1,3 +1,6 @@
+/** Where `handle` is mounted: empty for the root, or a path without a trailing slash. */
+export type BasePath = "" | `/${string}`;
+
 export type HandleRequest = (
   req: Request,
   server: AddressSource,

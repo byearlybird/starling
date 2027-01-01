@@ -217,6 +217,38 @@ test("the auth and sync APIs can be called from any origin, or only from those l
   }
 });
 
+test("the API and the dashboard answer under the base path, and nowhere else", async () => {
+  for (const basePath of ["/my/backend", ""] as const) {
+    const starling = createStarling({ dataDir, adminPassword, basePath });
+    const moved = Bun.serve({ port: 0, fetch: starling.handle });
+    try {
+      const get = (path: string) => fetch(new URL(path, moved.url));
+
+      const name = await get(`${basePath}/admin/api/dashboard-name`);
+      expect(await name.json()).toEqual({ name: "Starling" });
+      expect((await get("/starling/admin/api/dashboard-name")).status).toBe(
+        404,
+      );
+
+      const page = await get(`${basePath}/admin/users/some-id`);
+      expect(await page.text()).toContain(`<base href="${basePath}/admin/" />`);
+      const resetPage = await get(`${basePath}/auth/reset`);
+      expect(resetPage.headers.get("content-type")).toStartWith("text/html");
+    } finally {
+      await moved.stop(true);
+      starling.close();
+    }
+  }
+});
+
+test("a malformed base path is refused", () => {
+  for (const basePath of ["/starling/", "/a b", '/"'] as const) {
+    expect(() => createStarling({ dataDir, adminPassword, basePath })).toThrow(
+      "must be like /starling",
+    );
+  }
+});
+
 test("the admin API can't be called from another origin", async () => {
   const headers = { origin: "https://elsewhere.example" };
   for (const path of [

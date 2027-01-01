@@ -1,10 +1,10 @@
-import type { User } from "@starling/contract";
+import { DEFAULT_BASE_PATH, type User } from "@starling/contract";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { createApi } from "./api/api";
 import { findSignedInUser } from "./api/bearer-token";
 import type { AllowedOrigins } from "./api/cors";
-import type { HandleRequest } from "./api/handle-request";
+import type { BasePath, HandleRequest } from "./api/handle-request";
 import type { TrustProxy } from "./api/rate-limit";
 import { createUserDatabases } from "./api/user-databases";
 import { openDatabase } from "./api/database";
@@ -23,10 +23,15 @@ export type StarlingOptions = {
   allowedOrigins?: AllowedOrigins;
   /** Shown in the dashboard and as the title of its pages. Defaults to "Starling". */
   dashboardName?: string;
+  /**
+   * The path that `handle` is mounted at: `/backend` for a route of `/backend/*`, or `""` for the
+   * root. Defaults to `/starling`.
+   */
+  basePath?: BasePath;
 };
 
 export type Starling = {
-  /** Answers the API and the dashboard. Mount it at `/starling/*`. */
+  /** Answers the API and the dashboard, at every path under `basePath`. */
   handle: HandleRequest;
   /**
    * For the app's own routes: the user whose token the request carries as `Authorization: Bearer`,
@@ -38,6 +43,8 @@ export type Starling = {
 };
 
 const MIN_ADMIN_PASSWORD_LENGTH = 12;
+/** Only characters that need no escaping, as the dashboard's page is sent with the path in it. */
+const BASE_PATH_PATTERN = /^(\/[A-Za-z0-9_-]+)*$/;
 
 /** `createStarling`, given where the dashboard's files come from. */
 export function createStarlingWith(
@@ -49,11 +56,17 @@ export function createStarlingWith(
     trustProxy = null,
     allowedOrigins = "*",
     dashboardName = "Starling",
+    basePath = DEFAULT_BASE_PATH,
   }: StarlingOptions,
 ): Starling {
   if (adminPassword.length < MIN_ADMIN_PASSWORD_LENGTH) {
     throw new Error(
       `Starling's admin password must be at least ${MIN_ADMIN_PASSWORD_LENGTH} characters`,
+    );
+  }
+  if (!BASE_PATH_PATTERN.test(basePath)) {
+    throw new Error(
+      `Starling's basePath ${basePath} must be like /starling or /my/backend, or empty`,
     );
   }
   mkdirSync(dataDir, { recursive: true });
@@ -66,10 +79,12 @@ export function createStarlingWith(
     trustProxy,
     allowedOrigins,
     dashboardName,
+    basePath,
   });
   return {
     handle: async (req, server) =>
-      (await answerDashboard(readDashboardFile, req)) ?? answerApi(req, server),
+      (await answerDashboard(readDashboardFile, basePath, req)) ??
+      answerApi(req, server),
     authenticate: (req) => findSignedInUser(db, req.headers),
     close: () => db.close(),
   };

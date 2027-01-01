@@ -1,8 +1,11 @@
 import tailwind from "bun-plugin-tailwind";
 import path from "node:path";
-import { DASHBOARD_FILES_PATH, type ReadDashboardFile } from "./dashboard";
+import type { ReadDashboardFile } from "./dashboard";
 
-/** Into `outdir`, or into memory without one. */
+/**
+ * Into `outdir`, or into memory without one. Without a `publicPath`, the files name each other
+ * relatively, so they work under any base path.
+ */
 export function buildDashboard(outdir?: string): Promise<Bun.BuildOutput> {
   return Bun.build({
     entrypoints: [path.join(import.meta.dir, "app/index.html")],
@@ -12,7 +15,6 @@ export function buildDashboard(outdir?: string): Promise<Bun.BuildOutput> {
       chunk: "[name]-[hash].[ext]",
       asset: "[name]-[hash].[ext]",
     },
-    publicPath: DASHBOARD_FILES_PATH,
     define: { "process.env.NODE_ENV": '"production"' },
     minify: true,
     plugins: [tailwind],

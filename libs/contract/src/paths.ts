@@ -1,7 +1,7 @@
 import * as z from "zod/mini";
 
-/** Where a server mounts Starling. Every path in the contracts, and the dashboard's, is under it. */
-export const BASE_PATH = "/starling";
+/** Where a server mounts Starling unless it says otherwise. Every path in the contracts, and the dashboard's, is under its base path. */
+export const DEFAULT_BASE_PATH = "/starling";
 
 export const SYNC_PATH = "/sync";
 

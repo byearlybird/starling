@@ -13,12 +13,13 @@ const starling = createStarling({
   dataDir: "data",
   adminPassword: "correct horse battery",
   dashboardName: "Acme",
+  basePath: "/backend",
 });
 const server = Bun.serve({
   port: 0,
   routes: {
     "/*": new Response("the app"),
-    "/starling/*": starling.handle,
+    "/backend/*": starling.handle,
   },
 });
 console.log(server.url.href);
@@ -49,15 +50,20 @@ afterAll(async () => {
 });
 
 test("the dashboard's pages load, with every file they name", async () => {
-  const resetPage = await fetch(new URL("/starling/auth/reset", url));
+  const resetPage = await fetch(new URL("/backend/auth/reset", url));
   expect(resetPage.headers.get("content-type")).toStartWith("text/html");
-  const page = await fetch(new URL("/starling/admin/users/some-id", url));
+  const page = await fetch(new URL("/backend/admin/users/some-id", url));
   expect(page.headers.get("content-type")).toStartWith("text/html");
 
-  const files = [...(await page.text()).matchAll(/(?:src|href)="([^"]+)"/g)];
+  const html = await page.text();
+  // As a browser does, which is what lets a page at any depth find them.
+  const [, base = ""] = /<base href="([^"]+)"/.exec(html) ?? [];
+  const files = [
+    ...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"]+)"/g),
+  ];
   const types = await Promise.all(
     files.map(async ([, file = ""]) => {
-      const response = await fetch(new URL(file, page.url));
+      const response = await fetch(new URL(file, new URL(base, page.url)));
       return response.headers.get("content-type")?.split(";")[0];
     }),
   );
@@ -65,7 +71,7 @@ test("the dashboard's pages load, with every file they name", async () => {
 });
 
 test("the API answers beside the app's own routes", async () => {
-  const api = await fetch(new URL("/starling/admin/api/dashboard-name", url));
+  const api = await fetch(new URL("/backend/admin/api/dashboard-name", url));
   expect(await api.json()).toEqual({ name: "Acme" });
   const app = await fetch(new URL("/", url));
   expect(await app.text()).toBe("the app");
