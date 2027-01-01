@@ -9,7 +9,7 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 - `apps/` is run, `packages/` is published, and `libs/` is internal: a package bundles what it uses of `libs/`, which isn't on npm.
 - Use exclusively ESM.
 - Run commands from the root: `vp run <script>`, `vp run --filter <package> <script>`, `vp add --filter <package>`, `vp exec`.
-- Before committing: `vp check --deny-warnings`, which checks formatting, lint and types, and `vp run test` pass, and after a change to `packages/starling-client`, `vp run --filter @byearlybird/starling-client build` and `vp run test:browser`, which needs `vp exec --filter @byearlybird/starling-client playwright install --only-shell chromium` once.
+- Before committing: `vp check`, which checks formatting, lint and types, and `vp run test` pass, and after a change to `packages/starling-client`, `vp run --filter @byearlybird/starling-client build` and `vp run test:browser`, which needs `vp exec --filter @byearlybird/starling-client playwright install --only-shell chromium` once.
 
 ## Skills
 

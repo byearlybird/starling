@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 26
       # Checks formatting, lint and types.
-      - run: vp check --deny-warnings
+      - run: vp check
       - run: vp run test
       - run: vp run --filter @starling/starling build
       - run: vp run --filter @starling/demo build

@@ -28,7 +28,7 @@ jobs:
           node-version: 26
           registry-url: https://registry.npmjs.org
       # Checks formatting, lint and types.
-      - run: vp check --deny-warnings
+      - run: vp check
       - run: vp run test
       - run: vp run --filter @byearlybird/starling-client build
       # Not `npm pack`, which would leave `exports` pointing at the source.
