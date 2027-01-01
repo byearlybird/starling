@@ -1,6 +1,5 @@
 import { ORPCError } from "@orpc/server";
 import { os } from "../orpc";
-import { deleteUserDatabases } from "../user-databases";
 import { findUserByReset, recoverUser, replaceUser } from "../user-store";
 
 export const reset = os.reset.router({
@@ -17,12 +16,12 @@ export const reset = os.reset.router({
   }),
 
   startOver: os.reset.startOver.handler(
-    async ({ input, context: { db, usersDir } }) => {
+    async ({ input, context: { db, userDatabases } }) => {
       const { secret, keys } = input;
       const oldUserId = await replaceUser(db, secret, keys, Date.now());
       if (!oldUserId) throw invalidReset();
       // After their tokens are revoked, so a sync can't bring the databases back.
-      deleteUserDatabases(usersDir, oldUserId);
+      userDatabases.deleteAll(oldUserId);
     },
   ),
 });

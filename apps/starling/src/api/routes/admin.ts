@@ -10,7 +10,6 @@ import {
 import type { Database } from "../database";
 import { deleteAccount } from "../delete-account";
 import { os, rateLimited, type Context } from "../orpc";
-import { listUserDatabases, readUserDatabase } from "../user-databases";
 import { createReset, findUser, listUsers } from "../user-store";
 
 const SESSION_COOKIE = "admin_session";
@@ -66,17 +65,17 @@ export const admin = os.admin.router({
 
     delete: os.admin.users.delete.handler(({ input, context }) => {
       const user = requireUser(context.db, input.id);
-      deleteAccount(context.db, context.usersDir, user.id);
+      deleteAccount(context, user.id);
     }),
 
     read: os.admin.users.read.handler(
-      ({ input, context: { db, usersDir } }) => {
+      ({ input, context: { db, userDatabases } }) => {
         const user = requireUser(db, input.id);
-        const databases = listUserDatabases(usersDir, user.id);
+        const databases = userDatabases.list(user.id);
         const name = input.database ?? databases[0]?.name;
         if (name === undefined) return { user, databases, openDatabase: null };
 
-        const collections = readUserDatabase(usersDir, user.id, name);
+        const collections = userDatabases.read(user.id, name);
         if (!collections) {
           throw new ORPCError("NOT_FOUND", { message: "No such database" });
         }

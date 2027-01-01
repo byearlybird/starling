@@ -2,10 +2,11 @@ import { implement, ORPCError } from "@orpc/server";
 import { contract } from "@starling/contract";
 import type { Database } from "./database";
 import type { RateLimiter } from "./rate-limit";
+import type { UserDatabases } from "./store";
 
 export type Context = {
   db: Database;
-  usersDir: string;
+  userDatabases: UserDatabases;
   adminPassword: string;
   adminSessionKey: Buffer;
   secureCookie: boolean;

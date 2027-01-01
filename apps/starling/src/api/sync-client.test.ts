@@ -13,6 +13,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { sqlite } from "../sqlite";
 import { createStarling } from "../starling";
 import { openDatabase } from "./database";
 
@@ -21,7 +22,7 @@ import { openDatabase } from "./database";
 const dataDir = mkdtempSync(path.join(tmpdir(), "starling-client-"));
 const usersDir = path.join(dataDir, "users");
 const starling = createStarling({
-  dataDir,
+  store: sqlite({ path: dataDir }),
   adminPassword: "correct horse battery",
   secureCookie: true,
   trustProxy: null,
