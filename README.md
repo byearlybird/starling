@@ -25,16 +25,6 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
   - `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@starling/contract`
   - `libs/account-key`: the keys made from a user's password, imported as `@starling/account-key`
 
-## Run the Docker image
-
-```bash
-docker run -p 3000:80 -v starling:/storage -e ADMIN_PASSWORD='at least 12 characters' ghcr.io/byearlybird/starling:0.7.2
-```
-
-It's for x64, and listens on port 80. Mount a volume at `/storage`, or its users are lost with the container. Its settings are the environment variables in `.env.example`. Serve it over HTTPS, as the dashboard's sign-in needs it anywhere but on localhost. It also works with [ONCE](https://github.com/basecamp/once): pass `ADMIN_PASSWORD` to `once deploy` with `--env`.
-
-To release a version, raise it in `apps/starling/package.json`. Merging that to `main` publishes the image, then creates its tag and GitHub release. Don't push tags by hand.
-
 ## Deploy to Railway
 
 `.railway/railway.ts` declares Starling, the volume that holds its data, and the demo. Both services deploy from `main` once CI passes. Pushing doesn't apply a change to the file itself; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
