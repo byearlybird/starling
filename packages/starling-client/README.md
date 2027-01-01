@@ -101,11 +101,12 @@ export const databases = {
 };
 ```
 
-A signed-in user's private fields are encrypted as they're written and decrypted as they're read, so queries and mutators need nothing more. Four things to know:
+A signed-in user's private fields are encrypted as they're written and decrypted as they're read, so queries and mutators need nothing more. Five things to know:
 
 - A query can't filter or sort by a private field. Do that with the records it returns.
 - What's written signed out is stored as it is, on the device only. It's encrypted when it moves into an account.
-- A value that was altered, or moved from another record or field, fails the whole query.
+- A value that was altered, or moved from another record, field or database, fails the whole query.
+- Each database has its own key, made from the account key and the database's name. **Renaming a database makes its private fields unreadable.**
 - Making a field private, or no longer private, doesn't convert what's already stored, and **reading it then fails or gives ciphertext**. Decide before you have users, or copy the data into a new database.
 
 ## Versions

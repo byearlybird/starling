@@ -12,7 +12,10 @@ import type { Json } from "@byearlybird/starling-db";
 
 const BASE64URL = { alphabet: "base64url", omitPadding: true } as const;
 
-/** Where a value is stored. It's bound to its place, so the server can't pass it off as another's. */
+/**
+ * A value is bound to its place, so the server can't pass it off as another's. The database isn't
+ * part of it, as each has its own key.
+ */
 export type Place = { collection: string; id: string; field: string };
 
 /** `fieldKey` is in base64, as only plain data crosses to the worker. */

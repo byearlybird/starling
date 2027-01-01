@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
     "@orpc/client": "^1.17.4",
     "@orpc/contract": "^1.17.4",
     "@orpc/openapi-client": "^1.17.4",

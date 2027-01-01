@@ -20,7 +20,7 @@ const BASE64URL = { alphabet: "base64url", omitPadding: true } as const;
 
 export type Login = { email: string; password: string };
 
-/** 32 random bytes that encrypt all of the user's data, the same on each of their devices. */
+/** 32 random bytes that the keys to all of the user's data are made from, the same on each of their devices. */
 export type AccountKey = Uint8Array<ArrayBuffer>;
 
 type PasswordKeys = {
