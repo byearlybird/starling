@@ -1,4 +1,3 @@
-# Runs on main too, as Railway deploys Starling and the demo from it, once this passes.
 name: CI
 
 on:
