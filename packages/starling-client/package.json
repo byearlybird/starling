@@ -1,7 +1,6 @@
 {
   "name": "@byearlybird/starling-client",
   "version": "0.14.0",
-  "private": true,
   "description": "The browser side of a Starling app: accounts, end-to-end encryption, StarlingDB in a worker with sync, and React hooks",
   "license": "Apache-2.0",
   "repository": {
@@ -9,16 +8,30 @@
     "url": "git+https://github.com/byearlybird/starling.git",
     "directory": "packages/starling-client"
   },
+  "files": [
+    "dist"
+  ],
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./react": "./src/react/index.ts",
     "./worker": "./src/worker/index.ts",
-    "./worker/serve": "./src/worker/serve.ts",
     "./worker/memory": "./src/worker/memory.ts",
-    "./react": "./src/react/index.ts"
+    "./worker/serve": "./src/worker/serve.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": "./dist/index.js",
+      "./react": "./dist/react/index.js",
+      "./worker": "./dist/worker/index.js",
+      "./worker/memory": "./dist/worker/memory.js",
+      "./worker/serve": "./dist/worker/serve.js",
+      "./package.json": "./package.json"
+    }
   },
   "scripts": {
-    "build": "node build.ts"
+    "build": "vp pack"
   },
   "dependencies": {
     "@noble/ciphers": "^2.5.0",
