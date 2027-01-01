@@ -5,6 +5,7 @@ import {
 } from "@starling/contract/paths";
 import { createAccount, type Account } from "./account";
 import { parsePath, pathOf, type DeviceFile } from "./device-file";
+import { deriveFieldKey } from "./field-key";
 import {
   readOrStartCopy,
   type AccountCopy,
@@ -125,7 +126,7 @@ export function createStarlingClient<
     account: SavedAccount,
   ): Required<OpenOptions> => ({
     file: pathOf(file),
-    fieldKey: account.accountKey,
+    fieldKey: deriveFieldKey(account.accountKey, file.name),
     sync: { url: syncUrl(file.name), pollMs: POLL_MS },
   });
 

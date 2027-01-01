@@ -169,6 +169,28 @@ test.concurrent(
 );
 
 test.concurrent(
+  "Starling can't pass off one database's private fields as another's",
+  async () => {
+    const email = "swapped@example.com";
+    const page = createDevice().loadPage();
+    await signUp(page, email);
+    await page.folder("a").mutate.add("note", "met Grace");
+    await page.folder("a").sync();
+    const userDir = path.join(usersDir, userIdOf(page));
+    await Bun.write(
+      path.join(userDir, "folder-b.starling"),
+      Bun.file(path.join(userDir, "folder-a.starling")),
+    );
+
+    const other = createDevice().loadPage();
+    await other.account.signIn({ email, password });
+    await Promise.all([other.folder("a").sync(), other.folder("b").sync()]);
+    expect(await other.folder("a").query.text("note")).toBe("met Grace");
+    await expect(other.folder("b").query.text("note")).rejects.toThrow();
+  },
+);
+
+test.concurrent(
   "signing in leaves what the account has, or has deleted, as it is",
   async () => {
     const email = "keep@example.com";

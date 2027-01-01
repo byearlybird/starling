@@ -2,7 +2,7 @@
 
 A backend-as-a-service in a box. So far: user accounts and tokens for your app, a synced copy of each user's [StarlingDB](https://starlingdb.dev) databases, a key for each user to encrypt them with, and a dashboard to manage them.
 
-**Each app has a Starling of its own.** An account's one key encrypts all of its data, so a second app on the same Starling could read the first one's.
+**Each app has a Starling of its own.** An account's one key opens all of its data, so a second app on the same Starling could read the first one's.
 
 ```bash
 bun install
@@ -81,7 +81,7 @@ await account.signUp(email, newAccount);
 await account.signIn({ email, password });
 ```
 
-Either way, the device then holds the account key, 32 bytes that encrypt the user's data.
+Either way, the device then holds the account key, 32 bytes that the key of each of the user's databases is made from.
 
 Your app chooses which fields to encrypt, and they are encrypted before StarlingDB stores them. **Starling, and the admin in its dashboard, can read every field you don't.** Record IDs, field names, and when things sync are always visible.
 

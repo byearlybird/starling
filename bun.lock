@@ -60,6 +60,7 @@
       "version": "0.14.0",
       "dependencies": {
         "@noble/ciphers": "^2.5.0",
+        "@noble/hashes": "^2.5.1",
         "@orpc/client": "^1.17.4",
         "@orpc/contract": "^1.17.4",
         "@orpc/openapi-client": "^1.17.4",
@@ -143,6 +144,8 @@
     "@nanostores/router": ["@nanostores/router@2.0.1", "", { "peerDependencies": { "nanostores": "^0.9.0 || ^0.10.0 || ^0.11.0 || ^1.0.0" } }, "sha512-OgYflhN6ld/USo4wNAQyb2qMDlxWNtJjQf7cQf1BQG5XZaWOq+wn0gHnWajYKW2Ny6lKQ1ElKDSsHo4BAIZ/bw=="],
 
     "@noble/ciphers": ["@noble/ciphers@2.5.0", "", {}, "sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww=="],
+
+    "@noble/hashes": ["@noble/hashes@2.5.1", "", {}, "sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g=="],
 
     "@orpc/client": ["@orpc/client@1.17.4", "", { "dependencies": { "@orpc/shared": "1.17.4", "@orpc/standard-server": "1.17.4", "@orpc/standard-server-fetch": "1.17.4", "@orpc/standard-server-peer": "1.17.4" } }, "sha512-NHsKH2VayAGHm5WOHpKAj7qZ2SGnn0tT5FamKY2sDKWigbxkB4KsQ9mdKJjDBEnaXWzQz9KVGSO/hRE/94/Qiw=="],
 
