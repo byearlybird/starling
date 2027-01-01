@@ -78,13 +78,13 @@ test("a user signs up, signs in elsewhere, and signs out of one session", async 
     body: keysFor("Ada@Example.com"),
   });
   expect(signUp.status).toBe(201);
-  const first = (await signUp.json()) as Session;
+  const first = await signUp.json<Session>();
   expect(first.user.email).toBe("ada@example.com");
 
   const signIn = await call("POST", "/api/auth/sign-in", {
     body: keysFor("ada@example.com"),
   });
-  const second = (await signIn.json()) as Session;
+  const second = await signIn.json<Session>();
   expect(second.wrappedKey).toBe(keysFor("").wrappedKey);
 
   expect(
@@ -251,7 +251,7 @@ async function openDevice(token: string, database: string) {
           headers: bearer(token),
           body,
         });
-        return response.json() as Promise<SyncReply>;
+        return response.json<SyncReply>();
       }),
   };
 }
@@ -306,7 +306,7 @@ test("a sync request that StarlingDB can't read is refused, with the reason", as
       },
     );
     expect(response.status).toBe(400);
-    return ((await response.json()) as { message: string }).message;
+    return (await response.json<{ message: string }>()).message;
   };
 
   expect(await refusalOf("not json")).toContain("Malformed");
@@ -324,7 +324,7 @@ async function readUser(
   headers: Record<string, string>,
 ): Promise<UserDetails> {
   const response = await call("GET", `/api/admin/users/${userId}`, { headers });
-  return (await response.json()) as UserDetails;
+  return await response.json<UserDetails>();
 }
 
 test("the admin sees a user's databases, and deletes them, the user and their tokens", async () => {
@@ -345,7 +345,7 @@ test("the admin sees a user's databases, and deletes them, the user and their to
 
   const listUsers = async () => {
     const list = await call("GET", "/api/admin/users", { headers });
-    return ((await list.json()) as { users: User[] }).users;
+    return (await list.json<{ users: User[] }>()).users;
   };
   expect(await listUsers()).toContainEqual(user);
 
@@ -372,7 +372,7 @@ test("the admin reads what a user's database holds, up to 100 records a collecti
     `/api/admin/users/${user.id}?database=notes`,
     { headers },
   );
-  const { openDatabase } = (await response.json()) as UserDetails;
+  const { openDatabase } = await response.json<UserDetails>();
   const collections = openDatabase?.collections ?? [];
   expect(collections).toHaveLength(1);
   expect(collections[0]).toMatchObject({ name: "notes", recordCount: 101 });
@@ -483,7 +483,7 @@ test("recovering keeps the user's data, and signs them out elsewhere", async () 
   const created = await call("POST", `/api/admin/users/${user.id}/reset`, {
     headers,
   });
-  const { secret } = ((await created.json()) as { reset: Reset }).reset;
+  const { secret } = (await created.json<{ reset: Reset }>()).reset;
   const { recoveryWrappedKey, ...keys } = newKeys;
   const recover = () =>
     call("POST", "/api/reset/recover", { body: { secret, keys } });
@@ -502,7 +502,7 @@ test("recovering keeps the user's data, and signs them out elsewhere", async () 
   const signIn = await call("POST", "/api/auth/sign-in", {
     body: { email, authKey: keys.authKey },
   });
-  const session = (await signIn.json()) as Session;
+  const session = await signIn.json<Session>();
   expect(session.wrappedKey).toBe(keys.wrappedKey);
   const newDevice = await openDevice(session.token, "notes");
   await newDevice.sync();
@@ -537,7 +537,7 @@ test("starting over deletes the user's data, and gives them a new ID", async () 
   const signIn = await call("POST", "/api/auth/sign-in", {
     body: { email, authKey: newKeys.authKey },
   });
-  expect(((await signIn.json()) as Session).user.id).not.toBe(user.id);
+  expect((await signIn.json<Session>()).user.id).not.toBe(user.id);
 });
 
 test("a reset link expires, and stops working when another is made", async () => {
@@ -569,7 +569,7 @@ test("changing an email and password keeps the user's data, and signs them out e
     body: { current: keysFor(email), next },
   });
   expect(response.status).toBe(200);
-  const session = (await response.json()) as Session;
+  const session = await response.json<Session>();
   expect(session.user).toEqual({ ...user, email: next.email });
 
   expect(findUserByToken(db, token, Date.now())).toBeNull();

@@ -1,19 +1,10 @@
 import { initSync } from "@byearlybird/starling-db/wasm";
 import wasm from "@byearlybird/starling-db/starling-db_bg.wasm";
-import type { DurableObjectState } from "@cloudflare/workers-types";
 import { API_PATH } from "@starling/contract";
 import { DurableObject } from "cloudflare:workers";
 import { createApi } from "./api/api";
 import { createTables } from "./api/database";
 import { readSettings } from "./settings";
-
-type Fetcher = { fetch(req: Request): Promise<Response> };
-
-/** Its bindings in `wrangler.jsonc`, and the settings. */
-type Env = Record<string, unknown> & {
-  ASSETS: Fetcher;
-  STARLING: { getByName(name: string): Fetcher };
-};
 
 initSync({ module: wasm });
 
@@ -27,7 +18,7 @@ export class Starling extends DurableObject<Env> {
   constructor(state: DurableObjectState, env: Env) {
     super(state, env);
     createTables(state.storage.sql);
-    this.answer = createApi({ db: state.storage, ...readSettings(env) });
+    this.answer = createApi({ db: state.storage, ...readSettings({ ...env }) });
   }
 
   override fetch(req: Request): Promise<Response> {

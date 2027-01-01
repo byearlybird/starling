@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "wrangler dev --port 3000",
     "deploy": "wrangler deploy",
+    "types": "wrangler types --include-runtime=false",
     "test:worker": "bun test ./worker-test/worker.ts"
   },
   "dependencies": {

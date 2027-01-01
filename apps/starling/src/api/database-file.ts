@@ -1,5 +1,4 @@
 import type { SyncFile } from "@byearlybird/starling-db/wasm";
-import type { SqlStorage } from "@cloudflare/workers-types";
 
 /** Changing it would misread the files that are stored already. */
 const CHUNK_BYTES = 16 * 1024;

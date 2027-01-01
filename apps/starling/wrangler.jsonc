@@ -2,7 +2,7 @@
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "starling",
   "main": "src/worker.ts",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-12-17",
   "build": { "command": "bun build.ts", "watch_dir": "src/app" },
   "assets": {
     "directory": "dist",

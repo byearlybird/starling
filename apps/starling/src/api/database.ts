@@ -1,8 +1,3 @@
-import type {
-  DurableObjectStorage,
-  SqlStorage,
-} from "@cloudflare/workers-types";
-
 /** A Durable Object's SQLite database. It turns foreign keys on, which deleting a user relies on. */
 export type Database = Pick<DurableObjectStorage, "sql" | "transactionSync">;
 

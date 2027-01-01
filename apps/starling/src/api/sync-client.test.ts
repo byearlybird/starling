@@ -108,7 +108,7 @@ async function until(isDone: () => Promise<boolean>): Promise<void> {
 }
 
 /** All that the server holds of a user's database, as text. */
-function readStored(userId: string, name: string): string {
+function readStored(userId: string, name: string): Promise<string> {
   const chunks = db.sql
     .exec<{ bytes: ArrayBuffer }>(
       `SELECT bytes FROM database_chunks JOIN databases ON databases.id = database_id
@@ -117,9 +117,7 @@ function readStored(userId: string, name: string): string {
       name,
     )
     .toArray();
-  return Buffer.concat(
-    chunks.map((chunk) => new Uint8Array(chunk.bytes)),
-  ).toString("latin1");
+  return new Blob(chunks.map((chunk) => chunk.bytes)).text();
 }
 
 test.concurrent(
@@ -157,7 +155,7 @@ test.concurrent(
     await page.notes().mutate.add("signed-in", "met Ada");
     await page.notes().sync();
 
-    const stored = readStored(userIdOf(page), "notes");
+    const stored = await readStored(userIdOf(page), "notes");
     expect(stored).toContain("signed-out");
     expect(stored).toContain("signed-in");
     expect(stored).not.toMatch(/Grace|Ada/);

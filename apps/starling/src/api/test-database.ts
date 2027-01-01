@@ -1,4 +1,3 @@
-import type { SqlStorage } from "@cloudflare/workers-types";
 import { Database as BunDatabase, type SQLQueryBindings } from "bun:sqlite";
 import { createTables, type Database } from "./database";
 
