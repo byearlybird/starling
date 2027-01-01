@@ -12,17 +12,12 @@
   "scripts": {
     "dev": "bun run --parallel dev:starling dev:demo",
     "dev:starling": "bun run --filter @starling/starling dev",
-    "dev:demo": "PORT=3001 BUN_PUBLIC_STARLING_URL=http://localhost:3000 bun --hot apps/demo/src/index.ts",
-    "start:demo": "NODE_ENV=production bun apps/demo/src/index.ts"
-  },
-  "dependencies": {
-    "bun-plugin-tailwind": "^0.1.2"
+    "dev:demo": "bun run --filter @starling/demo dev"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "railway": "^3.26.0"
+    "@types/react-dom": "^19.3.0"
   },
   "peerDependencies": {
     "typescript": "^7.1.2"

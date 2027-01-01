@@ -10,7 +10,7 @@ cp apps/starling/.env.example apps/starling/.env   # then set ADMIN_PASSWORD
 bun dev
 ```
 
-That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone. Starling runs on [Cloudflare Workers](https://developers.cloudflare.com/workers/), here in Cloudflare's own runtime, whose CLI needs Node installed. It keeps its data in `apps/starling/.wrangler/`, which you can delete to start afresh.
+That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone. Both run on [Cloudflare Workers](https://developers.cloudflare.com/workers/), here in Cloudflare's own runtime, whose CLI needs Node installed. Starling keeps its data in `apps/starling/.wrangler/`, which you can delete to start afresh.
 
 `bun test` runs the tests, `bun run --filter @starling/starling test:worker` runs one against Cloudflare's runtime, and `bun lint` lints and type checks.
 
@@ -39,6 +39,12 @@ bunx wrangler deploy --secrets-file .env.production.local
 It prints Starling's address, and the dashboard is at `/admin`. To update Starling, run `bunx wrangler deploy`, which keeps the settings.
 
 All of its data is in one [Durable Object](https://developers.cloudflare.com/durable-objects/), which holds up to 10 GB. Cloudflare can restore it to any point in the last 30 days, but deleting the Worker deletes the data and those backups with it.
+
+The demo is a Worker too, with only files to serve. From `apps/demo`, with Starling's address:
+
+```bash
+BUN_PUBLIC_STARLING_URL=https://starling.example.workers.dev bunx wrangler deploy
+```
 
 ## Use it from an app
 
