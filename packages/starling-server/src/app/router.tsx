@@ -4,6 +4,7 @@ import {
   pending,
   redirect,
 } from "@byearlybird/router/react";
+import { BASE_PATH } from "./base-path";
 import { ErrorPage } from "./routes/error";
 import { NotFound } from "./routes/not-found";
 import { resetPage } from "./routes/reset-password";
@@ -19,27 +20,28 @@ const sessionKnown = createGuard<Session>(({ context }) => {
 });
 
 const signedOutOnly = createGuard<Session>(({ context }) => {
-  if (context.kind === "signed-in") return redirect("/starling/admin");
+  if (context.kind === "signed-in") return redirect("/admin");
 });
 
 const signedInOnly = createGuard<Session>(({ context }) => {
-  if (context.kind === "signed-out") return redirect("/starling/admin/sign-in");
+  if (context.kind === "signed-out") return redirect("/admin/sign-in");
 });
 
 export const router = createRouter({
+  base: BASE_PATH,
   context: $session,
   notFound: NotFound,
   error: ErrorPage,
 
   routes: [
     // For users, so it needs no admin session, and its path doesn't say "admin".
-    resetPage.at("/starling/auth/reset"),
+    resetPage.at("/auth/reset"),
     sessionKnown.wrap([
-      signedOutOnly.wrap([signInPage.at("/starling/admin/sign-in")]),
+      signedOutOnly.wrap([signInPage.at("/admin/sign-in")]),
       signedInOnly.wrap([
         usersLayout.wrap([
-          usersIndexPage.at("/starling/admin"),
-          userPage.at("/starling/admin/users/:id"),
+          usersIndexPage.at("/admin"),
+          userPage.at("/admin/users/:id"),
         ]),
       ]),
     ]),

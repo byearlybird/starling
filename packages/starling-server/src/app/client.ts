@@ -2,7 +2,8 @@ import { createORPCClient, onError, ORPCError } from "@orpc/client";
 import type { ContractRouterClient } from "@orpc/contract";
 import { ResponseValidationPlugin } from "@orpc/contract/plugins";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
-import { DEFAULT_BASE_PATH, contract } from "@starling/contract";
+import { contract } from "@starling/contract";
+import { BASE_PATH } from "./base-path";
 import { endRefusedSession } from "./session";
 
 /**
@@ -11,7 +12,7 @@ import { endRefusedSession } from "./session";
  */
 export const api: ContractRouterClient<typeof contract> = createORPCClient(
   new OpenAPILink(contract, {
-    url: () => new URL(DEFAULT_BASE_PATH, window.location.origin),
+    url: () => window.location.origin + BASE_PATH,
     plugins: [new ResponseValidationPlugin(contract)],
     interceptors: [
       onError((error) => {

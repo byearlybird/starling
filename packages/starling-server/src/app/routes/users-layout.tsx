@@ -121,7 +121,7 @@ function UserSearch({
             {matches.map((user) => (
               <SidebarNavItem
                 key={user.id}
-                href={router.href("/starling/admin/users/:id", {
+                href={router.href("/admin/users/:id", {
                   params: { id: user.id },
                 })}
                 active={user.id === openUserId}

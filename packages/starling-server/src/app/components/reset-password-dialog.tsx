@@ -16,6 +16,7 @@ import {
 import type { Reset, User } from "@starling/contract";
 import { useState } from "react";
 import { api } from "../client";
+import { router } from "../router";
 import { useAction } from "../use-action";
 
 export function ResetPasswordDialog({ user }: { user: User }) {
@@ -65,7 +66,7 @@ function CreateReset({ user }: { user: User }) {
 
 function ResetLink({ reset }: { reset: Reset }) {
   const { error, run } = useAction();
-  const url = `${window.location.origin}/starling/auth/reset#${reset.secret}`;
+  const url = `${window.location.origin}${router.href("/auth/reset")}#${reset.secret}`;
   const expiresAt = new Date(reset.expiresAtMs).toLocaleTimeString([], {
     timeStyle: "short",
   });

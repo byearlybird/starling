@@ -35,7 +35,7 @@ function UserPage({ search }: { search: { collection?: string } }) {
         <div className="flex h-full min-h-130 flex-col">
           <header className="flex flex-col gap-3 px-5 pt-4 pb-3 md:px-8 md:pt-7">
             <a
-              href="/starling/admin"
+              href={router.href("/admin")}
               className="flex h-10 items-center gap-1.5 self-start text-control md:hidden"
             >
               <ChevronLeftIcon aria-hidden="true" className="size-4" />
@@ -66,7 +66,7 @@ function UserPage({ search }: { search: { collection?: string } }) {
               <Collections
                 collections={openDatabase.collections}
                 hrefFor={(collection) =>
-                  router.href("/starling/admin/users/:id", {
+                  router.href("/admin/users/:id", {
                     params: { id: user.id },
                     search: { database: openDatabase.name, collection },
                   })
@@ -102,7 +102,7 @@ function DatabaseTabs({
       {databases.map((database) => (
         <NavTabsItem
           key={database.name}
-          href={router.href("/starling/admin/users/:id", {
+          href={router.href("/admin/users/:id", {
             params: { id: user.id },
             search: { database: database.name },
           })}

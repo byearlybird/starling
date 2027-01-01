@@ -11,6 +11,7 @@ import {
 } from "@byearlybird/ui";
 import type { User } from "@starling/contract";
 import { api } from "../client";
+import { router } from "../router";
 import { useAction } from "../use-action";
 
 export function DeleteUserDialog({ user }: { user: User }) {
@@ -20,7 +21,7 @@ export function DeleteUserDialog({ user }: { user: User }) {
     void run(async () => {
       await api.admin.users.delete({ id: user.id });
       // Loads the dashboard afresh, as this page and the list of users both still show the user.
-      window.location.assign("/starling/admin");
+      window.location.assign(router.href("/admin"));
     });
   }
 
