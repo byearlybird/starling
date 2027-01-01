@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { decryptField, encryptField } from "./encrypted-field";
 
 const fieldKey = new Uint8Array(32).fill(1).toBase64();

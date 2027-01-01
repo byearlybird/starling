@@ -1,4 +1,11 @@
 {
   "extends": "../../tsconfig.json",
-  "compilerOptions": { "types": ["bun", "react", "@cloudflare/workers-types"] }
+  "compilerOptions": {
+    "types": [
+      "bun",
+      "react",
+      "@cloudflare/workers-types",
+      "@cloudflare/vitest-plugin/types"
+    ]
+  }
 }

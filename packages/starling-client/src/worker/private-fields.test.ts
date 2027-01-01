@@ -1,5 +1,5 @@
 import { openMemory, type Db, type Json } from "@byearlybird/starling-db";
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { createWorkerClient } from "./client";
 import { defineDatabase } from "./database";
 import { memoryFiles, memoryWorker } from "./memory";

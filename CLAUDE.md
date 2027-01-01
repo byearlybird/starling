@@ -9,7 +9,7 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 - `apps/` is run, `packages/` is published, and `libs/` is internal: a package bundles what it uses of `libs/`, which isn't on npm.
 - Use exclusively ESM.
 - Run commands from the root: `bun <script>`, `bun run --filter <package> <script>`, `bun add --filter <package>`, `bunx`.
-- Before committing: `bun fmt --check`, `bun lint --max-warnings=0`, which checks types too, and `bun test` pass, after a change to `apps/starling`, `bun run --filter @starling/starling test:worker`, and after one to `packages/starling-client`, `bun run --filter @byearlybird/starling-client build` and `test:browser`, which needs `bunx playwright install --only-shell chromium` once.
+- Before committing: `bun fmt --check`, `bun lint --max-warnings=0`, which checks types too, and `bun run test` pass, and after a change to `packages/starling-client`, `bun run --filter @byearlybird/starling-client build` and `bun run test:browser`, which needs `bunx playwright install --only-shell chromium` once.
 
 ## Skills
 
@@ -57,7 +57,7 @@ Docs that drift from the code are worse than none, so keep them few and beside t
 Default to using Bun instead of Node.js. `apps/starling/src/api` and `worker.ts` are the exception: they run on Cloudflare Workers, so use `node:` and web APIs there, never `Bun`.
 
 - Use `bun <file>` instead of `node <file>` or `ts-node <file>`
-- Use `bun test` instead of `jest` or `vitest`
+- Use Vitest instead of `bun test`, which can't run Starling's tests: they need Cloudflare's runtime
 - Use `bun check` instead of `tsc --noEmit`
 - Use `bun build <file.html|file.ts|file.css>` instead of `webpack` or `esbuild`
 - Use `bun install` instead of `npm install` or `yarn install` or `pnpm install`
@@ -75,24 +75,12 @@ Default to using Bun instead of Node.js. `apps/starling/src/api` and `worker.ts`
 - Prefer `Bun.file` over `node:fs`'s readFile/writeFile
 - Bun.$`ls` instead of execa.
 
-### Testing
-
-Use `bun test` to run tests.
-
-```ts#index.test.ts
-import { test, expect } from "bun:test";
-
-test("hello world", () => {
-  expect(1).toBe(1);
-});
-```
-
 ### Type checking
 
 Use `bun check` to type check the project. It reads `tsconfig.json` and reports the same errors as `tsc`.
 
 - `bun check src/index.ts` checks one file and what it imports
-- `bun --check src/index.ts`, `bun test --check` and `bun build --check` type check first, and do nothing else if there is an error
+- `bun --check src/index.ts` and `bun build --check` type check first, and do nothing else if there is an error
 
 ### Frontend
 

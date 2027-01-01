@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { expect, test, vi } from "vitest";
 import {
   createStarlingClient,
   describeError,
@@ -8,14 +8,13 @@ import {
 import { memoryWorker } from "./worker/memory";
 
 let answer: () => Response;
-const server = Bun.serve({ port: 0, fetch: () => answer() });
-afterAll(() => server.stop(true));
+vi.stubGlobal("fetch", async () => answer());
 
-async function signInError(url = server.url.href): Promise<unknown> {
+async function signInError(): Promise<unknown> {
   const { account } = createStarlingClient(
     {},
     {
-      url,
+      url: "https://starling.example.com",
       storage: { getItem: () => null, setItem() {} },
       worker: () => memoryWorker({}),
       open: {},
@@ -43,7 +42,10 @@ test("gives what Starling says when it refuses", async () => {
 });
 
 test("says when Starling can't be reached", async () => {
-  expect(describeError(await signInError("http://localhost:1"))).toContain(
+  answer = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  expect(describeError(await signInError())).toContain(
     "Couldn’t reach the server",
   );
 });

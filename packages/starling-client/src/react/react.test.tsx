@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { Component, StrictMode, Suspense, act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { defineDatabase } from "../worker";

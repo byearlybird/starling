@@ -10,9 +10,9 @@ cp apps/starling/.env.example apps/starling/.env   # then set ADMIN_PASSWORD
 bun dev
 ```
 
-That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone. Both run on [Cloudflare Workers](https://developers.cloudflare.com/workers/), here in Cloudflare's own runtime, whose CLI needs Node installed. Starling keeps its data in `apps/starling/.wrangler/`, which you can delete to start afresh.
+That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone. Both run on [Cloudflare Workers](https://developers.cloudflare.com/workers/), here in Cloudflare's own runtime, whose CLI needs Node 26 installed. Starling keeps its data in `apps/starling/.wrangler/`, which you can delete to start afresh.
 
-`bun test` runs the tests, `bun run --filter @starling/starling test:worker` runs one against Cloudflare's runtime, and `bun lint` lints and type checks.
+`bun run test` runs the tests, with Starling's in Cloudflare's runtime. `bun run test:browser` runs those that need a browser, after `bunx playwright install --only-shell chromium` once. `bun lint` lints and type checks.
 
 Run everything from the root of the repository. It's a monorepo of Bun workspaces:
 
