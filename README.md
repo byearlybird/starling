@@ -4,22 +4,24 @@ A backend-as-a-service in a box. So far: user accounts and tokens for your app, 
 
 **Each app has a Starling of its own.** An account's one key encrypts all of its data, so a second app on the same Starling could read the first one's.
 
+Install [Vite+](https://viteplus.dev/guide/), which brings its own Node and pnpm, then:
+
 ```bash
-bun install
+vp install
 cp apps/starling/.env.example apps/starling/.env
 ```
 
 Set `ADMIN_PASSWORD` in that `.env`, then:
 
 ```bash
-bun dev
+vp run dev
 ```
 
-That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone. Both deploy to [Cloudflare Workers](https://developers.cloudflare.com/workers/), and need Node 26 installed here. Starling runs in Cloudflare's own runtime, and keeps its data in `apps/starling/.cloudflare/state/`, which you can delete to start afresh.
+That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `vp run dev:starling` and `vp run dev:demo` run one alone. Both deploy to [Cloudflare Workers](https://developers.cloudflare.com/workers/). Here, Starling runs in Cloudflare's own runtime, and keeps its data in `apps/starling/.cloudflare/state/`, which you can delete to start afresh.
 
-`bun run test` runs the tests, with Starling's in Cloudflare's runtime. `bun run test:browser` runs those that need a browser, after `bunx playwright install --only-shell chromium` once. `bun lint` lints and type checks, with types that `bun install` generates from `apps/starling/cloudflare.config.ts`.
+`vp run test` runs the tests, with Starling's in Cloudflare's runtime. `vp run test:browser` runs those that need a browser, after `vp exec --filter @byearlybird/starling-client playwright install --only-shell chromium` once. `vp check` checks the formatting, lint and types, with types that `vp install` generates from `apps/starling/cloudflare.config.ts`.
 
-Run everything from the root of the repository. It's a monorepo of Bun workspaces:
+Run everything from the root of the repository. It's a monorepo of pnpm workspaces:
 
 - `apps/`, what you run:
   - `apps/starling`: Starling itself, the API and the dashboard, with its settings in `.env.example`
@@ -42,18 +44,18 @@ cp .env.example .env.production.local
 Set a strong `ADMIN_PASSWORD` in `.env.production.local`, then:
 
 ```bash
-bunx cf auth login
-bun run deploy --secrets-file .env.production.local
+vp exec cf auth login
+vp run deploy --secrets-file .env.production.local
 ```
 
-It prints Starling's address, and the dashboard is at `/admin`. To update Starling, run `bun run deploy`, which keeps the settings.
+It prints Starling's address, and the dashboard is at `/admin`. To update Starling, run `vp run deploy`, which keeps the settings.
 
 Its data is in [Durable Objects](https://developers.cloudflare.com/durable-objects/): one for all the accounts, and one for each database that a user syncs. Each holds up to 10 GB, and Cloudflare can restore each to any point in the last 30 days. Deleting the Worker deletes them all, and those backups too.
 
 The demo is a Worker too, with only files to serve. From `apps/demo`, with Starling's address:
 
 ```bash
-VITE_STARLING_URL=https://starling.example.workers.dev bun run deploy
+VITE_STARLING_URL=https://starling.example.workers.dev vp run deploy
 ```
 
 ## Use it from an app

@@ -21,7 +21,7 @@ export type SyncFetch = (
  * request, which adds its `status`.
  */
 export async function syncOverHttp({
-  use,
+  use: withDatabase,
   url,
   send,
   onChange,
@@ -33,8 +33,9 @@ export async function syncOverHttp({
 }): Promise<void> {
   await sync(
     {
-      startSync: () => use((db) => db.startSync()),
-      syncStep: (syncer, reply) => use((db) => db.syncStep(syncer, reply)),
+      startSync: () => withDatabase((db) => db.startSync()),
+      syncStep: (syncer, reply) =>
+        withDatabase((db) => db.syncStep(syncer, reply)),
     },
     httpExchange(url, send),
     { onChange },

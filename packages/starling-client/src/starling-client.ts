@@ -175,7 +175,11 @@ export function createStarlingClient<
     await Promise.all(
       files.map(async (file) => {
         const db = workerClient.open(file.database, optionsOf(file, copy));
-        await db.sync().finally(() => db.close());
+        try {
+          await db.sync();
+        } finally {
+          await db.close();
+        }
       }),
     );
   }

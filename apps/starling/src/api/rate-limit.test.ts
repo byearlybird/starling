@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { createRateLimiter, toClientKey } from "./rate-limit";
 
 test("each client gets its own allowance until the window resets", () => {

@@ -1,5 +1,5 @@
 import { openMemory, type Db, type Json } from "@byearlybird/starling-db";
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { createWorkerClient } from "./client";
 import { defineDatabase } from "./database";
 import { memoryFiles, memoryWorker } from "./memory";
@@ -196,7 +196,7 @@ test.each([
   },
 );
 
-/** Never called. `bun lint` fails if one of these compiles. */
+/** Never called. `vp check` fails if one of these compiles. */
 function _typeErrors() {
   const none = { queries: {}, mutators: {} };
   // @ts-expect-error no such collection

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { decryptField, encryptField } from "./encrypted-field";
 
 const fieldKey = new Uint8Array(32).fill(1).toBase64();

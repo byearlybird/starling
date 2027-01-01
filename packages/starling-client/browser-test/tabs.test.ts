@@ -1,6 +1,6 @@
 // On real files in Chromium. Two workers of one page stand in for two tabs, as Web Locks,
 // BroadcastChannel and OPFS treat them the same.
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "vite-plus/test";
 import { createWorkerClient } from "../src/worker/client";
 import { databases } from "./databases";
 

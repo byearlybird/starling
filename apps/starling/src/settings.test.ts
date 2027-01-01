@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { readSettings, type Settings } from "./settings";
 
 const ADMIN_PASSWORD = "correct horse battery";

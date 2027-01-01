@@ -17,22 +17,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # Vite and Vitest run on it.
-      - uses: actions/setup-node@v7
+      # Installs Node, the pnpm that package.json's `packageManager` names, and the dependencies.
+      - uses: voidzero-dev/setup-vp@v1.23.3
         with:
           node-version: 26
-      # Installs the version that package.json's `packageManager` names.
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun fmt --check
-      # Checks types too.
-      - run: bun lint --max-warnings=0
-      - run: bun run test
-      - run: bun run --filter @starling/starling build
-      - run: bun run --filter @starling/demo build
+      # Checks formatting, lint and types.
+      - run: vp check --deny-warnings
+      - run: vp run test
+      - run: vp run --filter @starling/starling build
+      - run: vp run --filter @starling/demo build
         env:
           VITE_STARLING_URL: https://starling.example.com
-      - run: bun run --filter @byearlybird/starling-client build
+      - run: vp run --filter @byearlybird/starling-client build
       # Installs the version that the playwright package pins.
-      - run: bunx playwright install --with-deps --only-shell chromium
-      - run: bun run test:browser
+      - run: vp exec --filter @byearlybird/starling-client playwright install --with-deps --only-shell chromium
+      - run: vp run test:browser

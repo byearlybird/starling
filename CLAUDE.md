@@ -1,6 +1,6 @@
 # Starling
 
-A backend-as-a-service in a box, as a monorepo of Bun workspaces: Starling itself, the API and the dashboard (`apps/starling`), an example app that signs its users in through it (`apps/demo`), both of which run on Cloudflare Workers, the API contract they share (`libs/contract`), the keys that keep passwords and data from the server (`libs/account-key`), and what apps use to sign users in, run StarlingDB in a worker, sync, encrypt fields and read it all from React (`packages/starling-client`).
+A backend-as-a-service in a box, as a monorepo of pnpm workspaces: Starling itself, the API and the dashboard (`apps/starling`), an example app that signs its users in through it (`apps/demo`), both of which run on Cloudflare Workers, the API contract they share (`libs/contract`), the keys that keep passwords and data from the server (`libs/account-key`), and what apps use to sign users in, run StarlingDB in a worker, sync, encrypt fields and read it all from React (`packages/starling-client`).
 
 Code is a liability. Before adding an abstraction, dependency, option, or test, ask whether it's worth what it costs to own. Prefer boring, obvious code that the next reader can understand without opening other files. Simplicity is the means, not the goal: a clear near-term need, or a small well-named abstraction that replaces repeated boilerplate, is worth its cost.
 
@@ -8,8 +8,8 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 
 - `apps/` is run, `packages/` is published, and `libs/` is internal: a package bundles what it uses of `libs/`, which isn't on npm.
 - Use exclusively ESM.
-- Run commands from the root: `bun <script>`, `bun run --filter <package> <script>`, `bun add --filter <package>`, `bunx`.
-- Before committing: `bun fmt --check`, `bun lint --max-warnings=0`, which checks types too, and `bun run test` pass, and after a change to `packages/starling-client`, `bun run --filter @byearlybird/starling-client build` and `bun run test:browser`, which needs `bunx playwright install --only-shell chromium` once.
+- Run commands from the root: `vp run <script>`, `vp run --filter <package> <script>`, `vp add --filter <package>`, `vp exec`.
+- Before committing: `vp check --deny-warnings`, which checks formatting, lint and types, and `vp run test` pass, and after a change to `packages/starling-client`, `vp run --filter @byearlybird/starling-client build` and `vp run test:browser`, which needs `vp exec --filter @byearlybird/starling-client playwright install --only-shell chromium` once.
 
 ## Skills
 
@@ -52,12 +52,14 @@ Docs that drift from the code are worse than none, so keep them few and beside t
 - Be skeptical of rarely used settings, "make it configurable" instead of a decision, and speculative data model commitments.
 - Once a decision is made, commit to it.
 
-## Bun, Vite and Vitest
+## Vite+
 
-Bun installs packages, runs scripts, formats, lints and checks types. Vite builds the apps, and Vitest tests everything.
+[Vite+](https://viteplus.dev/guide/) is the one toolchain: `vp` manages Node and pnpm, runs scripts, formats, lints, checks types, tests with Vitest, and builds the apps with Vite and the client with tsdown. Its settings are in the root `vite.config.ts`, and its docs in `node_modules/vite-plus/docs`.
 
-None of the apps run in Bun: Starling runs on Cloudflare Workers, and the pages in browsers. So use web APIs, and `node:` modules in `apps/starling/src/api`. Only `packages/starling-client/build.ts` uses Bun's own API, as Vite doesn't make type declarations.
+None of the apps run in Node: Starling runs on Cloudflare Workers, and the pages in browsers. So use web APIs, and `node:` modules in `apps/starling/src/api`.
 
-- `bun install`, `bun run <script>` and `bunx <package>`, never their `npm`, `yarn`, `pnpm` or `npx` equivalents.
-- `bun check`, never `tsc`. `bun check src/index.ts` checks one file and what it imports.
-- `bun run test`, never `bun test`.
+- `vp install`, `vp run <script>` and `vp exec <command>`, never their `npm`, `npx`, `yarn`, `pnpm` or `bun` equivalents.
+- `vp check`, never `tsc`. `vp check --fix` also fixes what it can.
+- `vp run test`, never `vp test`, which also runs the tests that need a browser.
+- Import from `vite-plus` and `vite-plus/test`, never `vite` or `vitest`.
+- Vite+ brings its own Vite and Vitest, so their versions in `pnpm-workspace.yaml` go together. `vp migrate` updates them.

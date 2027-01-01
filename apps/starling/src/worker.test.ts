@@ -1,5 +1,5 @@
 import { evictDurableObject } from "cloudflare:test";
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { accounts, withDatabase } from "./api/test-starling";
 import { createUser, findUser } from "./api/user-store";
 
