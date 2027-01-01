@@ -25,7 +25,6 @@ jobs:
       - run: vp check
       - run: vp run test
       - run: vp run --filter @starling/starling build
-      - run: vp run --filter @starling/starling build:node
       - run: vp run --filter @starling/demo build
         env:
           VITE_STARLING_URL: https://starling.example.com

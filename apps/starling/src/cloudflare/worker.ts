@@ -1,4 +1,5 @@
-import { createSyncApi, isSyncRequest } from "../api/api";
+import { API_PATH, DATABASES_PATH } from "@starling/contract";
+import { createSyncApi } from "../api/api";
 import { readSettings } from "../settings";
 import { findAccounts, findSyncedDatabase } from "./objects";
 
@@ -7,8 +8,10 @@ export { SyncedDatabase } from "./synced-database";
 
 export default {
   fetch(req: Request, env: Env): Promise<Response> {
-    if (!isSyncRequest(req)) return findAccounts().fetch(req);
-
+    const { pathname } = new URL(req.url);
+    if (!pathname.startsWith(`${API_PATH}${DATABASES_PATH}/`)) {
+      return findAccounts().fetch(req);
+    }
     const { allowedOrigins } = readSettings(env);
     return createSyncApi({
       allowedOrigins,

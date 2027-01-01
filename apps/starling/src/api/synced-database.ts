@@ -1,12 +1,5 @@
-import type {
-  Db,
-  DbError,
-  SyncReply,
-  SyncRequest,
-} from "@byearlybird/starling-db";
+import type { SyncReply, SyncRequest } from "@byearlybird/starling-db";
 import type { Collection, UserDatabase } from "@starling/contract";
-
-const MAX_RECORDS_PER_COLLECTION = 100;
 
 /** One of a user's StarlingDB databases, wherever the host keeps it. Their first sync makes it. */
 export type SyncedDatabase = {
@@ -31,18 +24,3 @@ export type SyncResult =
   | { kind: "synced"; reply: SyncReply }
   | { kind: "invalid-request"; message: string }
   | { kind: "deleted" };
-
-/** Throws the error again if it's the server's fault. */
-export function toInvalidRequest(error: unknown): SyncResult {
-  const { code, message } = error as DbError;
-  if (code !== "invalid" && code !== "version") throw error;
-  return { kind: "invalid-request", message };
-}
-
-export function readCollections(open: Db): Collection[] {
-  return open.collections().map((collection) => ({
-    name: collection,
-    recordCount: open.count(collection),
-    records: open.query(collection, { limit: MAX_RECORDS_PER_COLLECTION }),
-  }));
-}

@@ -1,7 +1,7 @@
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
-import { API_PATH, DATABASES_PATH } from "@starling/contract";
+import { API_PATH } from "@starling/contract";
 import type { Settings } from "../settings";
 import { deriveSessionKey, findOrCreateSessionSecret } from "./admin-session";
 import { withCors } from "./cors";
@@ -85,12 +85,6 @@ export function createAccountsApi({
     const isForApps = pathname.startsWith(`${API_PATH}/auth/`);
     return isForApps ? answerWithCors(req) : answer(req);
   };
-}
-
-/** Which of the two APIs answers. Cloudflare runs them apart. */
-export function isSyncRequest(req: Request): boolean {
-  const { pathname } = new URL(req.url);
-  return pathname.startsWith(`${API_PATH}${DATABASES_PATH}/`);
 }
 
 /** Needs the accounts only to say who the token's user is. */

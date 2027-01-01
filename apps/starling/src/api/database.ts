@@ -1,6 +1,6 @@
 /**
- * The accounts' SQLite database, and an alarm. A Durable Object's storage is one as it is, and other
- * hosts imitate it. Foreign keys are on, which deleting a user relies on.
+ * The accounts' SQLite database, and an alarm. A Durable Object's storage is one as it is, and
+ * another host would imitate it. Foreign keys are on, which deleting a user relies on.
  */
 export type Database = {
   sql: {

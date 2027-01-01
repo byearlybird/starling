@@ -1,12 +1,7 @@
 import { openMemory, sync, type SyncReply } from "@byearlybird/starling-db";
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
 import { expect, test, vi } from "vite-plus/test";
-import {
-  fetchStarling,
-  findSyncedDatabase,
-  readStored,
-  withDatabase,
-} from "#test-host";
-import { TEST_ENV } from "../test-env";
 import {
   createSessionToken,
   deriveSessionKey,
@@ -15,12 +10,19 @@ import {
 } from "./admin-session";
 import { createAccountsApi, createSyncApi } from "./api";
 import type { Reset, Session, User, UserDetails } from "@starling/contract";
-import type { AllowedOrigins } from "./cors";
-import type { Database } from "./database";
+import { findSyncedDatabase } from "../cloudflare/objects";
+import { SyncedDatabase } from "../cloudflare/synced-database";
+import {
+  accounts,
+  fetchStarling,
+  readStored,
+  withDatabase,
+} from "./test-starling";
 import { listUserDatabases } from "./user-databases";
 import {
   createReset,
   createUser,
+  deleteUser,
   findUserByReset,
   findUserByToken,
   issueToken,
@@ -29,19 +31,7 @@ import {
   TOKEN_DURATION_MS,
 } from "./user-store";
 
-const adminPassword = TEST_ENV.ADMIN_PASSWORD;
-
-/** Answers for the same users as `fetchStarling`, but counts attempts afresh. */
-function createOtherApi(db: Database, allowedOrigins: AllowedOrigins) {
-  return createAccountsApi({
-    db,
-    findSyncedDatabase,
-    readClientAddress: () => null,
-    adminPassword,
-    allowedOrigins,
-    dashboardName: "Starling",
-  });
-}
+const adminPassword = env.ADMIN_PASSWORD;
 
 function createRequest(
   method: string,
@@ -185,7 +175,16 @@ test("the auth and sync APIs can be called from any origin, or only from those l
         authorizeSync: async () => null,
       })(request);
     }
-    return withDatabase((db) => createOtherApi(db, allowedOrigins)(request));
+    return withDatabase((db) =>
+      createAccountsApi({
+        db,
+        findSyncedDatabase,
+        readClientAddress: () => null,
+        adminPassword,
+        allowedOrigins,
+        dashboardName: "Starling",
+      })(request),
+    );
   };
   for (const [method, path] of [
     ["OPTIONS", "/api/auth/sign-in"],
@@ -240,18 +239,18 @@ test("a refusal says why, such as an app sending the password itself", async () 
   expect(await refusal("/api/nope", {})).toMatchObject({ code: "NOT_FOUND" });
 });
 
-test("too many attempts are refused, invalid ones included, until a stated time", () =>
-  withDatabase(async (db) => {
-    const limited = createOtherApi(db, "*");
-    const attempt = () =>
-      limited(createRequest("POST", "/api/auth/sign-in", { body: {} }));
-    for (let i = 0; i < 20; i++) expect((await attempt()).status).toBe(400);
+test("too many attempts are refused, invalid ones included, until a stated time", async () => {
+  // Its own, so that no other test runs out of attempts.
+  const limited = exports.Accounts.getByName("limited");
+  const attempt = () =>
+    limited.fetch(createRequest("POST", "/api/auth/sign-in", { body: {} }));
+  for (let i = 0; i < 20; i++) expect((await attempt()).status).toBe(400);
 
-    const refused = await attempt();
-    expect(refused.status).toBe(429);
-    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect(refused.headers.get("access-control-allow-origin")).toBe("*");
-  }));
+  const refused = await attempt();
+  expect(refused.status).toBe(429);
+  expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+  expect(refused.headers.get("access-control-allow-origin")).toBe("*");
+});
 
 function createSignedInUser(email: string) {
   return withDatabase(async (db) => {
@@ -691,4 +690,50 @@ test("a sync that arrives after its user was deleted doesn't bring the data back
   });
   expect(result).toEqual({ kind: "deleted" });
   expect(await readStored(user.id, "notes")).toBe("");
+});
+
+test("data that couldn't be deleted with its user is tried again", async () => {
+  const { user, token } = await createSignedInUser("retried@example.com");
+  await createDatabase(token, "notes");
+  await createDatabase(token, "work");
+  const failure = vi
+    .spyOn(SyncedDatabase.prototype, "delete")
+    .mockRejectedValueOnce(new Error("unreachable"));
+  vi.spyOn(console, "error").mockImplementationOnce(() => {});
+
+  await withDatabase((db) => deleteUser(db, user.id));
+  await vi.waitFor(async () => {
+    await runDurableObjectAlarm(accounts);
+    expect(await readStored(user.id, "notes")).toBe("");
+    expect(await readStored(user.id, "work")).toBe("");
+  });
+  expect(failure).toHaveBeenCalledTimes(3);
+});
+
+test("a sync that fails partway changes nothing", async () => {
+  const { user, token } = await createSignedInUser("partway@example.com");
+  const device = await openDevice(token, "notes");
+  device.add("n1", "from before");
+  await device.sync();
+  const before = await readStored(user.id, "notes");
+
+  const database = exports.SyncedDatabase.getByName(`${user.id}/notes`);
+  await runInDurableObject(database, (instance, { storage }) => {
+    vi.spyOn(storage.kv, "put").mockImplementationOnce(() => {
+      throw new Error("the disk is full");
+    });
+    expect(() =>
+      instance.answerSync({
+        v: 3,
+        changes: [
+          {
+            collection: "notes",
+            id: "n2",
+            record: '1.c9c5968f1c72\ntext "half written"',
+          },
+        ],
+      }),
+    ).toThrow("the disk is full");
+  });
+  expect(await readStored(user.id, "notes")).toBe(before);
 });

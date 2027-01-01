@@ -64,16 +64,17 @@ export default defineConfig({
     },
     overrides: [
       {
-        // Starling's core, which has to run on any host
+        // Starling's core, which shouldn't know what it runs on. Its tests do.
         files: ["apps/starling/src/api/**"],
+        excludeFiles: ["**/*.test.ts", "**/test-starling.ts"],
         rules: {
           "no-restricted-imports": [
             "error",
             {
               patterns: [
                 {
-                  group: ["cloudflare:*", "**/cloudflare/**", "**/node/**"],
-                  message: "Have each host provide it instead.",
+                  group: ["cloudflare:*", "**/cloudflare/**"],
+                  message: "Have `src/cloudflare` pass it in instead.",
                 },
               ],
             },

@@ -1,9 +1,10 @@
 import { runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
-import type { Database } from "../api/database";
-import { findAccounts, findSyncedDatabase } from "./objects";
+import { findAccounts } from "../cloudflare/objects";
+import type { Database } from "./database";
 
-export { findSyncedDatabase };
+/** The test file's own accounts, which the Worker answers from too. */
+export const accounts = findAccounts();
 
 export function fetchStarling(
   input: RequestInfo | URL,
@@ -16,7 +17,7 @@ export function fetchStarling(
 export function withDatabase<Result>(
   act: (db: Database) => Result | Promise<Result>,
 ): Promise<Result> {
-  return runInDurableObject(findAccounts(), (_, { storage }) => act(storage));
+  return runInDurableObject(accounts, (_, { storage }) => act(storage));
 }
 
 /** All that Starling holds of a user's database, as text. Empty once it's deleted. */

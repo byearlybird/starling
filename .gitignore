@@ -13,8 +13,5 @@ dist
 .wrangler
 .vitest/
 
-# The data of a Starling run in Node
-/apps/starling/data/
-
 .idea
 .DS_Store

@@ -1,20 +1,21 @@
-import { Db, initSync, type SyncRequest } from "@byearlybird/starling-db/wasm";
+import {
+  Db,
+  initSync,
+  type DbError,
+  type SyncRequest,
+} from "@byearlybird/starling-db/wasm";
 import wasm from "@byearlybird/starling-db/starling-db_bg.wasm";
 import type { Collection } from "@starling/contract";
 import { DurableObject } from "cloudflare:workers";
-import {
-  readCollections,
-  toInvalidRequest,
-  type DatabaseDetails,
-  type SyncResult,
-} from "../api/synced-database";
+import type { DatabaseDetails, SyncResult } from "../api/synced-database";
 import { openDatabaseFile, readFileDetails } from "./database-file";
 
 initSync({ module: wasm });
 
+const MAX_RECORDS_PER_COLLECTION = 100;
 const IS_DELETED_KEY = "isDeleted";
 
-/** Holds one of a user's databases, as `SyncedDatabase` in the core describes. */
+/** The core's `SyncedDatabase`, in a Durable Object of its own. */
 export class SyncedDatabase extends DurableObject<Env> {
   answerSync(request: SyncRequest): SyncResult {
     const { storage } = this.ctx;
@@ -25,7 +26,12 @@ export class SyncedDatabase extends DurableObject<Env> {
       );
       return { kind: "synced", reply };
     } catch (error) {
-      return toInvalidRequest(error);
+      const { code, message } = error as DbError;
+      // Any other code is the server's fault.
+      if (code === "invalid" || code === "version") {
+        return { kind: "invalid-request", message };
+      }
+      throw error;
     }
   }
 
@@ -35,7 +41,13 @@ export class SyncedDatabase extends DurableObject<Env> {
 
   readCollections(): Collection[] | null {
     if (!this.readDetails()) return null;
-    return this.withOpenDatabase(readCollections);
+    return this.withOpenDatabase((open) =>
+      open.collections().map((collection) => ({
+        name: collection,
+        recordCount: open.count(collection),
+        records: open.query(collection, { limit: MAX_RECORDS_PER_COLLECTION }),
+      })),
+    );
   }
 
   async delete(): Promise<void> {
