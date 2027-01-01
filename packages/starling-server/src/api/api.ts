@@ -21,7 +21,7 @@ const MINUTE_MS = 60 * 1000;
 
 type ApiOptions = Pick<
   Context,
-  "adminPassword" | "secureCookie" | "dashboardName"
+  "authenticate" | "adminPassword" | "secureCookie" | "dashboardName"
 > & {
   store: Store;
   trustProxy: TrustProxy;
@@ -38,6 +38,7 @@ const handler = new OpenAPIHandler(
 
 export function createApi({
   store,
+  authenticate,
   adminPassword,
   secureCookie,
   trustProxy,
@@ -47,6 +48,7 @@ export function createApi({
   const shared = {
     db: store.db,
     userDatabases: store.userDatabases,
+    authenticate,
     adminPassword,
     adminSessionKey: deriveSessionKey(adminPassword),
     secureCookie,

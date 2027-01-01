@@ -1,11 +1,11 @@
 import { ORPCError } from "@orpc/server";
-import { invalidToken, requireSignedInUser } from "../bearer-token";
-import { os } from "../orpc";
+import { invalidToken, os } from "../orpc";
 
 export const sync = os.sync.handler(
   async ({ input: { params, body }, context }) => {
     // No `await` between these, or the user could be deleted and the sync bring their files back.
-    const user = requireSignedInUser(context);
+    const user = context.authenticate(context.reqHeaders);
+    if (!user) throw invalidToken();
     const result = await context.userDatabases.answerSync(
       user.id,
       params.name,

@@ -1,6 +1,5 @@
-import { ORPCError } from "@orpc/server";
 import type { User } from "@starling/contract";
-import type { Context } from "./orpc";
+import { invalidToken, type Context } from "./orpc";
 import type { Database } from "./store";
 import { findUserByToken, renewToken } from "./user-store";
 
@@ -23,10 +22,4 @@ export function requireSignedInUser({ db, reqHeaders }: Context): User {
   const user = findSignedInUser(db, reqHeaders);
   if (!user) throw invalidToken();
   return user;
-}
-
-export function invalidToken(): Error {
-  return new ORPCError("UNAUTHORIZED", {
-    message: "Missing, expired or revoked token",
-  });
 }
