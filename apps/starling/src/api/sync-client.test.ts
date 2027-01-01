@@ -10,32 +10,22 @@ import {
   type Files,
 } from "@byearlybird/starling-client/worker/memory";
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { createApiRoutes } from "./api";
-import { openDatabase } from "./user-store";
+import { createApi } from "./api";
+import { openTestDatabase } from "./test-database";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
 
-const usersDir = mkdtempSync(path.join(tmpdir(), "sync-client-"));
-const db = openDatabase(":memory:");
+const db = openTestDatabase();
 const server = Bun.serve({
   port: 0,
-  routes: createApiRoutes({
+  fetch: createApi({
     db,
-    usersDir,
     adminPassword: "correct horse battery",
-    secureCookie: true,
-    trustProxy: null,
     allowedOrigins: "*",
     dashboardName: "Starling",
   }),
 });
-afterAll(async () => {
-  await server.stop(true);
-  rmSync(usersDir, { recursive: true });
-});
+afterAll(() => server.stop(true));
 
 const password = "a long enough password";
 
@@ -117,9 +107,19 @@ async function until(isDone: () => Promise<boolean>): Promise<void> {
   while (!(await isDone())) await Bun.sleep(5);
 }
 
-async function readStored(userId: string, name: string): Promise<string> {
-  const file = Bun.file(`${usersDir}/${userId}/${name}.starling`);
-  return new TextDecoder("latin1").decode(await file.bytes());
+/** All that the server holds of a user's database, as text. */
+function readStored(userId: string, name: string): string {
+  const chunks = db.sql
+    .exec<{ bytes: ArrayBuffer }>(
+      `SELECT bytes FROM database_chunks JOIN databases ON databases.id = database_id
+       WHERE user_id = ? AND name = ? ORDER BY position`,
+      userId,
+      name,
+    )
+    .toArray();
+  return Buffer.concat(
+    chunks.map((chunk) => new Uint8Array(chunk.bytes)),
+  ).toString("latin1");
 }
 
 test.concurrent(
@@ -157,7 +157,7 @@ test.concurrent(
     await page.notes().mutate.add("signed-in", "met Ada");
     await page.notes().sync();
 
-    const stored = await readStored(userIdOf(page), "notes");
+    const stored = readStored(userIdOf(page), "notes");
     expect(stored).toContain("signed-out");
     expect(stored).toContain("signed-in");
     expect(stored).not.toMatch(/Grace|Ada/);
@@ -360,9 +360,9 @@ test.concurrent(
         email: "held@example.com",
       }),
     ).rejects.toMatchObject({ code: "EMAIL_TAKEN" });
-    const tokens = db
-      .query("SELECT token_hash FROM tokens WHERE user_id = ?")
-      .all(userIdOf(page));
+    const tokens = db.sql
+      .exec("SELECT token_hash FROM tokens WHERE user_id = ?", userIdOf(page))
+      .toArray();
     expect(tokens).toHaveLength(1);
     await page.notes().sync();
   },

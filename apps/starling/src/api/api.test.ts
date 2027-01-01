@@ -1,8 +1,5 @@
 import { openMemory, sync, type SyncReply } from "@byearlybird/starling-db";
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import type { AllowedOrigins } from "./cors";
 import {
   createSessionToken,
@@ -10,15 +7,16 @@ import {
   isSessionTokenValid,
   SESSION_DURATION_MS,
 } from "./admin-session";
-import { createApiRoutes } from "./api";
+import { createApi } from "./api";
 import type { Reset, Session, User, UserDetails } from "@starling/contract";
+import { openTestDatabase } from "./test-database";
+import { listUserDatabases } from "./user-databases";
 import {
   createReset,
   createUser,
   findUserByReset,
   findUserByToken,
   issueToken,
-  openDatabase,
   RESET_DURATION_MS,
   startSession,
   TOKEN_DURATION_MS,
@@ -26,27 +24,15 @@ import {
 
 const adminPassword = "correct horse battery";
 const dashboardName = "Acme";
-const db = openDatabase(":memory:");
-const usersDir = mkdtempSync(path.join(tmpdir(), "sync-files-"));
+const db = openTestDatabase();
 const server = startServer();
-afterAll(async () => {
-  await server.stop(true);
-  rmSync(usersDir, { recursive: true });
-});
+afterAll(() => server.stop(true));
 
 /** Each server counts rate limits afresh. */
 function startServer(allowedOrigins: AllowedOrigins = "*") {
   return Bun.serve({
     port: 0,
-    routes: createApiRoutes({
-      db,
-      usersDir,
-      adminPassword,
-      secureCookie: true,
-      trustProxy: null,
-      allowedOrigins,
-      dashboardName,
-    }),
+    fetch: createApi({ db, adminPassword, allowedOrigins, dashboardName }),
   });
 }
 
@@ -160,7 +146,8 @@ test("a token in use outlives its first expiry, but an expired one stays expired
   expect((await askWhose()).status).toBe(200);
   expect(findUserByToken(db, token, expiresAtMs)).toEqual(user);
 
-  db.query("UPDATE tokens SET expires_at_ms = ? WHERE user_id = ?").run(
+  db.sql.exec(
+    "UPDATE tokens SET expires_at_ms = ? WHERE user_id = ?",
     nowMs - 1,
     user!.id,
   );
@@ -367,7 +354,7 @@ test("the admin sees a user's databases, and deletes them, the user and their to
   expect(await listUsers()).not.toContainEqual(user);
   expect(findUserByToken(db, token, Date.now())).toBeNull();
   expect((await call("GET", userPath, { headers })).status).toBe(404);
-  expect(readdirSync(usersDir)).not.toContain(user.id);
+  expect(listUserDatabases(db, user.id)).toEqual([]);
 });
 
 test("the admin reads what a user's database holds, up to 100 records a collection", async () => {
@@ -408,20 +395,9 @@ test("reading a database that isn't the user's finds nothing, and creates nothin
     const path = `/api/admin/users/${other.user.id}?database=${name}`;
     expect((await call("GET", path, { headers })).status).toBe(404);
   }
-  expect(readdirSync(path.join(usersDir, other.user.id))).toEqual([
-    "work.starling",
+  expect(listUserDatabases(db, other.user.id)).toMatchObject([
+    { name: "work" },
   ]);
-});
-
-test("an ID that isn't a user's never reaches the file system", async () => {
-  const headers = await signInAsAdmin();
-  const { token } = await createSignedInUser("bystander@example.com");
-  await createDatabase(token, "notes");
-
-  const escape = "/api/admin/users/..%2F";
-  expect((await call("GET", escape, { headers })).status).toBe(404);
-  expect((await call("DELETE", escape, { headers })).status).toBe(404);
-  expect(readdirSync(usersDir)).not.toBeEmpty();
 });
 
 test("managing users needs the admin, not a user token", async () => {
@@ -455,9 +431,20 @@ test("only the right admin password sets a session cookie", async () => {
   expect(wrong.status).toBe(401);
   expect(wrong.headers.get("set-cookie")).toBeNull();
 
-  const right = await call("POST", "/api/admin/session", {
-    body: { password: adminPassword },
+  // Not from localhost, where the cookie isn't Secure.
+  const api = createApi({
+    db,
+    adminPassword,
+    allowedOrigins: "*",
+    dashboardName,
   });
+  const right = await api(
+    new Request("https://starling.example.com/api/admin/session", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: adminPassword }),
+    }),
+  );
   const cookie = right.headers.get("set-cookie");
   expect(cookie).toContain("HttpOnly");
   expect(cookie).toContain("Secure");
@@ -531,7 +518,7 @@ test("recovering keeps the user's data, and signs them out elsewhere", async () 
 test("a password replaced while it's being checked doesn't sign in", async () => {
   const { user } = await createSignedInUser("races@example.com");
   const signIn = startSession(db, keysFor(user.email), Date.now());
-  db.query("UPDATE users SET auth_key_hash = 'new' WHERE id = ?").run(user.id);
+  db.sql.exec("UPDATE users SET auth_key_hash = 'new' WHERE id = ?", user.id);
   expect(await signIn).toBeNull();
 });
 
@@ -545,7 +532,7 @@ test("starting over deletes the user's data, and gives them a new ID", async () 
     body: { secret, keys: newKeys },
   });
 
-  expect(readdirSync(usersDir)).not.toContain(user.id);
+  expect(listUserDatabases(db, user.id)).toEqual([]);
   expect(findUserByToken(db, token, Date.now())).toBeNull();
   const signIn = await call("POST", "/api/auth/sign-in", {
     body: { email, authKey: newKeys.authKey },
@@ -637,11 +624,11 @@ test("a user deletes their account and data, but only with their password", asyn
     ).status;
 
   expect(await deleteAccount("b".repeat(43))).toBe(401);
-  expect(readdirSync(usersDir)).toContain(user.id);
+  expect(listUserDatabases(db, user.id)).toHaveLength(1);
   expect(findUserByToken(db, token, Date.now())).toEqual(user);
 
   expect(await deleteAccount(keysFor(email).authKey)).toBe(204);
-  expect(readdirSync(usersDir)).not.toContain(user.id);
+  expect(listUserDatabases(db, user.id)).toEqual([]);
   expect(findUserByToken(db, token, Date.now())).toBeNull();
   expect(await startSession(db, keysFor(email), Date.now())).toBeNull();
 });

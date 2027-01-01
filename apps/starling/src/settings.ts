@@ -1,32 +1,16 @@
 import * as z from "zod/mini";
 import type { AllowedOrigins } from "./api/cors";
-import type { TrustProxy } from "./api/rate-limit";
 
 export type Settings = {
   /** Signs in to the dashboard. Changing it signs the admin out everywhere. */
   adminPassword: string;
-  trustProxy: TrustProxy;
   allowedOrigins: AllowedOrigins;
   /** Shown in the dashboard and as the title of its pages. */
   dashboardName: string;
 };
 
 const INVALID_ADMIN_PASSWORD =
-  "Set the environment variable ADMIN_PASSWORD to at least 12 characters";
-
-const TrustProxySchema = z.pipe(
-  z.string().check(
-    // Every such header has a hyphen, so a mistake such as "yes" isn't taken for one.
-    z.regex(
-      /^(true|false|[A-Za-z\d]+(-[A-Za-z\d]+)+)$/,
-      'TRUST_PROXY must be "true", "false" or a header, such as "x-real-ip"',
-    ),
-  ),
-  z.transform((value): Settings["trustProxy"] => {
-    if (value === "false") return null;
-    return value === "true" ? "x-forwarded-for" : value;
-  }),
-);
+  "Set the secret ADMIN_PASSWORD to at least 12 characters";
 
 /** A comma-separated list. Refuses any entry that no browser would send as its `Origin`. */
 const AllowedOriginsSchema = z.pipe(
@@ -59,7 +43,6 @@ const SettingsSchema = z.object({
   ADMIN_PASSWORD: z
     .string(INVALID_ADMIN_PASSWORD)
     .check(z.minLength(12, INVALID_ADMIN_PASSWORD)),
-  TRUST_PROXY: z._default(TrustProxySchema, null),
   ALLOWED_ORIGINS: z._default(AllowedOriginsSchema, "*"),
   DASHBOARD_NAME: z._default(
     z
@@ -69,10 +52,8 @@ const SettingsSchema = z.object({
   ),
 });
 
-export function readSettings(
-  env: Record<string, string | undefined>,
-): Settings {
-  // A blank line in .env, such as `TRUST_PROXY=`, means the setting isn't set.
+export function readSettings(env: Record<string, unknown>): Settings {
+  // A blank line in .env, such as `DASHBOARD_NAME=`, means the setting isn't set.
   const filledIn = Object.fromEntries(
     Object.entries(env).filter(([, value]) => value !== ""),
   );
@@ -82,11 +63,9 @@ export function readSettings(
       result.error.issues.map((issue) => issue.message).join("\n"),
     );
   }
-  const { ADMIN_PASSWORD, TRUST_PROXY, ALLOWED_ORIGINS, DASHBOARD_NAME } =
-    result.data;
+  const { ADMIN_PASSWORD, ALLOWED_ORIGINS, DASHBOARD_NAME } = result.data;
   return {
     adminPassword: ADMIN_PASSWORD,
-    trustProxy: TRUST_PROXY,
     allowedOrigins: ALLOWED_ORIGINS,
     dashboardName: DASHBOARD_NAME,
   };

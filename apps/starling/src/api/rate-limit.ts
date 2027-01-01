@@ -1,21 +1,9 @@
-type ConnectionInfo = {
-  requestIP(req: Request): { address: string } | null;
-};
-
-/**
- * The header in which a reverse proxy says who the client is, since connections
- * then all come from the proxy.
- *
- * Null when there is no proxy: any header is then whatever the client claims,
- * and trusting it would let them dodge the limit.
- */
-export type TrustProxy = string | null;
-
 /** Returns how long to wait before trying again, or 0 if the request may go ahead. */
 export type RateLimiter = (clientKey: string, nowMs: number) => number;
 
 /**
- * Counts live in memory: a restart clears them, and each process has its own.
+ * Counts live in memory. Cloudflare clears them when it restarts Starling, such as when nobody has
+ * used it for a while, but not under a stream of attempts.
  *
  * All clients share one window, so clearing it is all the cleanup needed. The
  * cost is that a client can fit two windows' worth around the moment it resets.
@@ -43,23 +31,9 @@ export function createRateLimiter({
   };
 }
 
-export function readClientKey(
-  req: Request,
-  server: ConnectionInfo,
-  trustProxy: TrustProxy,
-): string {
-  const address =
-    readProxiedAddress(req, trustProxy) || server.requestIP(req)?.address;
-  return address ? toClientKey(address) : "unknown";
-}
-
-function readProxiedAddress(
-  req: Request,
-  trustProxy: TrustProxy,
-): string | undefined {
-  if (trustProxy === null) return undefined;
-  // A proxy may append the address it saw to a list, so only the last entry is trustworthy.
-  return req.headers.get(trustProxy)?.split(",").at(-1)?.trim();
+/** Cloudflare sets this header itself, so a client can't claim another address. */
+export function readClientKey(headers: Headers): string {
+  return toClientKey(headers.get("cf-connecting-ip") ?? "unknown");
 }
 
 /** Groups IPv6 by /64, since one customer usually gets that whole range to pick addresses from. */

@@ -1,0 +1,19 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "starling",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "build": { "command": "bun build.ts", "watch_dir": "src/app" },
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    // Or it would redirect /dashboard.html, which the Worker serves as every page of the dashboard.
+    "html_handling": "none",
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "STARLING", "class_name": "Starling" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Starling"] }],
+  "secrets": { "required": ["ADMIN_PASSWORD"] },
+  "observability": { "enabled": true },
+}
