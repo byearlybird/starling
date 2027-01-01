@@ -16,7 +16,7 @@ import type { Store } from "./store";
 
 const MINUTE_MS = 60 * 1000;
 
-type ApiOptions = Settings & Pick<Context, "secureCookie"> & { store: Store };
+type ApiOptions = Settings & { store: Store; secureCookie: boolean };
 
 const handler = new OpenAPIHandler(
   { auth, sync, admin, reset },
