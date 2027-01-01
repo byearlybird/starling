@@ -3,9 +3,11 @@ import { createStarlingHooks } from "@byearlybird/starling-client/react";
 import { databases } from "./database";
 
 const starling = createStarlingClient(databases, {
-  // `build.ts` fills this in, and checks that it's set.
-  url: process.env.BUN_PUBLIC_STARLING_URL,
-  worker: () => new Worker("/workers/database.worker.js", { type: "module" }),
+  url: import.meta.env.VITE_STARLING_URL,
+  worker: () =>
+    new Worker(new URL("./database.worker.ts", import.meta.url), {
+      type: "module",
+    }),
   // `todos` and `todos-v2` are taken: they hold titles that this client can't decrypt.
   open: { todos: () => "todos-v3" },
 });

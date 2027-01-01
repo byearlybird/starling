@@ -1,6 +1,5 @@
 import { initSync } from "@byearlybird/starling-db/wasm";
 import wasm from "@byearlybird/starling-db/starling-db_bg.wasm";
-import { API_PATH } from "@starling/contract";
 import { DurableObject } from "cloudflare:workers";
 import { createApi } from "./api/api";
 import { createTables } from "./api/database";
@@ -26,18 +25,8 @@ export class Starling extends DurableObject<Env> {
   }
 }
 
-/** Cloudflare only asks this for what isn't one of the dashboard's files. */
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
-    const { pathname } = new URL(req.url);
-    if (pathname.startsWith(`${API_PATH}/`)) {
-      return env.STARLING.getByName("starling").fetch(req);
-    }
-    // All of its pages are this one, whose router reads the path.
-    const isDashboardPage = /^\/admin(\/|$)/.test(pathname);
-    if (isDashboardPage) {
-      return env.ASSETS.fetch(new Request(new URL("/dashboard", req.url)));
-    }
-    return new Response("Not found", { status: 404 });
+  fetch(req: Request, env: Env): Promise<Response> {
+    return env.STARLING.getByName("starling").fetch(req);
   },
 };

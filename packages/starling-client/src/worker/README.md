@@ -66,21 +66,6 @@ Bundlers (Vite, webpack, Parcel) find a worker by the form
 `new Worker(new URL(..., import.meta.url))`, so that line stays in your code. Create the client when
 its module loads, and import it wherever you use it.
 
-Bun doesn't find it, so bundle the worker yourself with `bundleWorkers`, and serve its files from one
-folder:
-
-```ts
-import { bundleWorkers } from "@byearlybird/starling-client/bundle-workers";
-
-await bundleWorkers({
-  entrypoints: ["src/db.worker.ts"], // makes db.worker.js, and adds StarlingDB's WebAssembly file
-  isDevelopment: false,
-  outdir: "dist/workers", // or leave it out, and serve the `outputs` it returns
-});
-```
-
-The page then starts it with `new Worker("/workers/db.worker.js", { type: "module" })`.
-
 ## Queries and mutators
 
 - **The schema is the type argument:** `defineDatabase<{ tasks: Task }>()`. Every `tx` gets its

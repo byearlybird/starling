@@ -10,7 +10,7 @@ cp apps/starling/.env.example apps/starling/.env   # then set ADMIN_PASSWORD
 bun dev
 ```
 
-That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone. Both run on [Cloudflare Workers](https://developers.cloudflare.com/workers/), here in Cloudflare's own runtime, whose CLI needs Node 26 installed. Starling keeps its data in `apps/starling/.wrangler/`, which you can delete to start afresh.
+That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone. Both deploy to [Cloudflare Workers](https://developers.cloudflare.com/workers/), and need Node 26 installed here. Starling runs in Cloudflare's own runtime, and keeps its data in `apps/starling/.wrangler/`, which you can delete to start afresh.
 
 `bun run test` runs the tests, with Starling's in Cloudflare's runtime. `bun run test:browser` runs those that need a browser, after `bunx playwright install --only-shell chromium` once. `bun lint` lints and type checks.
 
@@ -33,17 +33,17 @@ Use the Workers Paid plan, as checking a password takes more CPU time than the f
 cd apps/starling
 cp .env.example .env.production.local   # then set a strong ADMIN_PASSWORD
 bunx wrangler login
-bunx wrangler deploy --secrets-file .env.production.local
+bun run deploy --secrets-file .env.production.local
 ```
 
-It prints Starling's address, and the dashboard is at `/admin`. To update Starling, run `bunx wrangler deploy`, which keeps the settings.
+It prints Starling's address, and the dashboard is at `/admin`. To update Starling, run `bun run deploy`, which keeps the settings.
 
 All of its data is in one [Durable Object](https://developers.cloudflare.com/durable-objects/), which holds up to 10 GB. Cloudflare can restore it to any point in the last 30 days, but deleting the Worker deletes the data and those backups with it.
 
 The demo is a Worker too, with only files to serve. From `apps/demo`, with Starling's address:
 
 ```bash
-BUN_PUBLIC_STARLING_URL=https://starling.example.workers.dev bunx wrangler deploy
+VITE_STARLING_URL=https://starling.example.workers.dev bun run deploy
 ```
 
 ## Use it from an app
