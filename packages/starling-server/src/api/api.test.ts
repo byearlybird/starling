@@ -1,6 +1,6 @@
 import { openMemory, sync, type SyncReply } from "@byearlybird/starling-db";
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AllowedOrigins } from "./cors";
@@ -13,6 +13,7 @@ import {
 import { createStarling } from "../index";
 import { openDatabase } from "./database";
 import type { Reset, Session, User, UserDetails } from "@starling/contract";
+import { listDatabases } from "./user-databases";
 import {
   createReset,
   createUser,
@@ -27,7 +28,6 @@ import {
 const adminPassword = "correct horse battery";
 const dashboardName = "Acme";
 const dataDir = mkdtempSync(path.join(tmpdir(), "starling-api-"));
-const usersDir = path.join(dataDir, "users");
 const server = startServer();
 /** The server's own accounts, to make tokens and resets of any age. */
 const db = openDatabase(path.join(dataDir, "sync.sqlite"));
@@ -327,6 +327,10 @@ async function openDevice(token: string, database: string) {
   };
 }
 
+function databaseNamesOf(userId: string): string[] {
+  return listDatabases(db, userId).map((database) => database.name);
+}
+
 /** Starling makes a database when a device first syncs it. */
 async function createDatabase(token: string, name: string) {
   const device = await openDevice(token, name);
@@ -365,8 +369,8 @@ test("a sync needs a token and a plain database name", async () => {
   }
 });
 
-test("a sync request that StarlingDB can't read is refused, with the reason", async () => {
-  const { token } = await createSignedInUser("unreadable@example.com");
+test("a sync request that StarlingDB can't read is refused, with the reason, and makes no database", async () => {
+  const { user, token } = await createSignedInUser("unreadable@example.com");
   const refusalOf = async (body: string) => {
     const response = await fetch(new URL("/starling/sync/notes", server.url), {
       method: "POST",
@@ -385,6 +389,7 @@ test("a sync request that StarlingDB can't read is refused, with the reason", as
   expect(await refusalOf(JSON.stringify({ v: 3, changes }))).toContain(
     "notes/a",
   );
+  expect(listDatabases(db, user.id)).toEqual([]);
 });
 
 async function readUser(
@@ -424,7 +429,12 @@ test("the admin sees a user's databases, and deletes them, the user and their to
   expect(await listUsers()).not.toContainEqual(user);
   expect(findUserByToken(db, token, Date.now())).toBeNull();
   expect((await call("GET", userPath, { headers })).status).toBe(404);
-  expect(readdirSync(usersDir)).not.toContain(user.id);
+  expect(listDatabases(db, user.id)).toEqual([]);
+  const { orphanCount } = db.get<{ orphanCount: number }>(
+    `SELECT count(*) AS orphanCount FROM database_chunks
+     WHERE database_id NOT IN (SELECT id FROM databases)`,
+  ) ?? { orphanCount: -1 };
+  expect(orphanCount).toBe(0);
 });
 
 test("the admin reads what a user's database holds, up to 100 records a collection", async () => {
@@ -465,9 +475,7 @@ test("reading a database that isn't the user's finds nothing, and creates nothin
     const path = `/starling/admin/api/users/${other.user.id}?database=${name}`;
     expect((await call("GET", path, { headers })).status).toBe(404);
   }
-  expect(readdirSync(path.join(usersDir, other.user.id))).toEqual([
-    "work.starling",
-  ]);
+  expect(databaseNamesOf(other.user.id)).toEqual(["work"]);
 });
 
 test("an app's own route learns who sent a request", async () => {
@@ -481,15 +489,15 @@ test("an app's own route learns who sent a request", async () => {
   expect(starling.authenticate(forged)).toBeNull();
 });
 
-test("an ID that isn't a user's never reaches the file system", async () => {
+test("an ID that isn't a user's finds nothing, and deletes nothing", async () => {
   const headers = await signInAsAdmin();
-  const { token } = await createSignedInUser("bystander@example.com");
+  const { user, token } = await createSignedInUser("bystander@example.com");
   await createDatabase(token, "notes");
 
   const escape = "/starling/admin/api/users/..%2F";
   expect((await call("GET", escape, { headers })).status).toBe(404);
   expect((await call("DELETE", escape, { headers })).status).toBe(404);
-  expect(readdirSync(usersDir)).not.toBeEmpty();
+  expect(databaseNamesOf(user.id)).toEqual(["notes"]);
 });
 
 test("managing users needs the admin, not a user token", async () => {
@@ -639,7 +647,7 @@ test("starting over deletes the user's data, and gives them a new ID", async () 
     body: { secret, keys: newKeys },
   });
 
-  expect(readdirSync(usersDir)).not.toContain(user.id);
+  expect(listDatabases(db, user.id)).toEqual([]);
   expect(findUserByToken(db, token, Date.now())).toBeNull();
   const signIn = await call("POST", "/starling/auth/sign-in", {
     body: { email, authKey: newKeys.authKey },
@@ -731,11 +739,11 @@ test("a user deletes their account and data, but only with their password", asyn
     ).status;
 
   expect(await deleteAccount("b".repeat(43))).toBe(401);
-  expect(readdirSync(usersDir)).toContain(user.id);
+  expect(databaseNamesOf(user.id)).toEqual(["notes"]);
   expect(findUserByToken(db, token, Date.now())).toEqual(user);
 
   expect(await deleteAccount(keysFor(email).authKey)).toBe(204);
-  expect(readdirSync(usersDir)).not.toContain(user.id);
+  expect(listDatabases(db, user.id)).toEqual([]);
   expect(findUserByToken(db, token, Date.now())).toBeNull();
   expect(await startSession(db, keysFor(email), Date.now())).toBeNull();
 });

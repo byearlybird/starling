@@ -1,10 +1,10 @@
 import { ORPCError } from "@orpc/server";
 import { readBearerToken, requireSignedInUser } from "../bearer-token";
-import { deleteAccount } from "../delete-account";
 import { os, rateLimited } from "../orpc";
 import {
   changeCredentials,
   createUser,
+  deleteUser,
   issueToken,
   revokeToken,
   startSession,
@@ -62,9 +62,9 @@ export const auth = os.auth.router({
 
   deleteAccount: os.auth.deleteAccount
     .use(rateLimited("signIn"))
-    .handler(async ({ input, context: { db, userDatabases } }) => {
+    .handler(async ({ input, context: { db } }) => {
       const isDeleted = await withVerifiedUser(db, input, ({ user }) => {
-        deleteAccount({ db, userDatabases }, user.id);
+        deleteUser(db, user.id);
         return true;
       });
       if (!isDeleted) throw wrongCredentials();

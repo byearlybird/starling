@@ -23,7 +23,7 @@
       "dependencies": {
         "@byearlybird/router": "^0.6.0",
         "@byearlybird/starling-client": "workspace:*",
-        "@byearlybird/starling-db": "^0.9.0",
+        "@byearlybird/starling-db": "^0.10.0",
         "@byearlybird/starling-server": "workspace:*",
         "@byearlybird/ui": "^0.13.0",
         "@fontsource-variable/besley": "^6.0.1",
@@ -50,7 +50,7 @@
       "name": "@starling/contract",
       "version": "0.1.0",
       "dependencies": {
-        "@byearlybird/starling-db": "^0.9.0",
+        "@byearlybird/starling-db": "^0.10.0",
         "@orpc/contract": "^1.17.4",
         "zod": "^4.6.7",
       },
@@ -74,7 +74,7 @@
         "react-dom": "^19",
       },
       "peerDependencies": {
-        "@byearlybird/starling-db": "^0.9.0",
+        "@byearlybird/starling-db": "^0.10.0",
         "react": "^19",
       },
       "optionalPeers": [
@@ -85,7 +85,7 @@
       "name": "@byearlybird/starling-server",
       "version": "0.1.0",
       "dependencies": {
-        "@byearlybird/starling-db": "^0.9.0",
+        "@byearlybird/starling-db": "^0.10.0",
         "@orpc/contract": "^1.17.4",
         "@orpc/openapi": "^1.17.4",
         "@orpc/server": "^1.17.4",
@@ -121,7 +121,7 @@
 
     "@byearlybird/starling-client": ["@byearlybird/starling-client@workspace:packages/starling-client"],
 
-    "@byearlybird/starling-db": ["@byearlybird/starling-db@0.9.0", "", {}, "sha512-ZPkdwVg1ss3rur4bsEavKUekSr54y+8A1/iir7/zYlCewwVPiLDdwQLrjPrndVBgYe9ILWIKNj0lneKair1J5g=="],
+    "@byearlybird/starling-db": ["@byearlybird/starling-db@0.10.0", "", {}, "sha512-4i97lkQqePMLCoZPtengxTs2O1YSqXh5jx7fVjd5rx34YVJEx2PlOMF1sF5JtIz1hSFxJGbhaxqFeVceHaI1gQ=="],
 
     "@byearlybird/starling-server": ["@byearlybird/starling-server@workspace:packages/starling-server"],
 

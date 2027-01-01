@@ -62,7 +62,7 @@ export function findUser(db: Database, userId: string): User | null {
   return db.get<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, userId);
 }
 
-/** Also revokes the user's tokens and any reset. */
+/** Also revokes the user's tokens and any reset, and deletes their databases. */
 export function deleteUser(db: Database, userId: string): void {
   db.run("DELETE FROM users WHERE id = ?", userId);
 }
@@ -275,26 +275,26 @@ export async function recoverUser(
 }
 
 /**
- * Replaces the user with a new one with the same email, and returns the old one's ID. The new ID
- * keeps what the old key encrypted, on their devices too, out of the new databases. Returns null if
- * the reset is invalid.
+ * Replaces the user with a new one with the same email, which deletes the old one's databases. The
+ * new ID keeps what the old key encrypted, on their devices too, out of the new databases. Returns
+ * false if the reset is invalid.
  */
 export async function replaceUser(
   db: Database,
   secret: string,
   keys: AccountKeys,
   nowMs: number,
-): Promise<string | null> {
+): Promise<boolean> {
   // Before the slow hash, so that guesses are cheap to refuse.
   const user = findUserByReset(db, secret, nowMs);
-  if (!user) return null;
+  if (!user) return false;
   const authKeyHash = await hashAuthKey(keys.authKey);
 
   return db.transaction(() => {
-    if (!consumeReset(db, secret, nowMs)) return null;
+    if (!consumeReset(db, secret, nowMs)) return false;
     deleteUser(db, user.id);
     insertUser(db, { email: user.email, ...keys }, authKeyHash, nowMs);
-    return user.id;
+    return true;
   });
 }
 

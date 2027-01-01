@@ -10,7 +10,6 @@ import { findSignedInUser } from "./api/bearer-token";
 import type { AllowedOrigins } from "./api/cors";
 import type { HandleRequest } from "./api/handle-request";
 import type { TrustProxy } from "./api/rate-limit";
-import { createUserDatabases } from "./api/user-databases";
 import { openDatabase } from "./api/database";
 import { answerDashboard, type ReadDashboardFile } from "./dashboard";
 
@@ -77,7 +76,6 @@ export function createStarlingWith(
   const db = openDatabase(path.join(dataDir, "sync.sqlite"));
   const answerApi = createApi({
     db,
-    userDatabases: createUserDatabases(path.join(dataDir, "users")),
     adminPassword,
     secureCookie,
     trustProxy,
