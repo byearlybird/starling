@@ -1,20 +1,22 @@
 import { ORPCError } from "@orpc/server";
-import type { DbError } from "@byearlybird/starling-db";
 import { requireSignedInUser } from "../bearer-token";
 import { os } from "../orpc";
 
-/** Synchronous, so the user can't be deleted between the check and a sync that would bring their files back. */
-export const sync = os.sync.handler(({ input, context }) => {
-  const user = requireSignedInUser(context);
+export const sync = os.sync.handler(async ({ input, context }) => {
   const { params, body } = input;
-  try {
-    return context.userDatabases.answerSync(user.id, params.name, body);
-  } catch (error) {
-    const { code, message } = error as DbError;
-    // Any other code is the server's fault.
-    if (code === "invalid" || code === "version") {
-      throw new ORPCError("BAD_REQUEST", { message });
-    }
-    throw error;
+  // Nothing may come between these two, or the user could be deleted and the sync bring their files back.
+  const user = requireSignedInUser(context);
+  const result = await context.userDatabases.answerSync(
+    user.id,
+    params.name,
+    body,
+  );
+  switch (result.kind) {
+    case "synced":
+      return result.reply;
+    case "invalid-request":
+      throw new ORPCError("BAD_REQUEST", { message: result.message });
+    default:
+      return result satisfies never;
   }
 });

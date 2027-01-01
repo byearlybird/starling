@@ -1,12 +1,11 @@
 import type { SyncReply, SyncRequest } from "@byearlybird/starling-db";
 import type { Collection, UserDatabase } from "@starling/contract";
 
-/**
- * Synchronous, as what the API checks, such as that a user still exists, must hold until it has
- * acted on it.
- */
 export type Store = {
-  /** Has the tables that `openDatabase` makes. */
+  /**
+   * Has the tables of `CREATE_TABLES`. Synchronous, as what the API checks, such as that a user still
+   * exists, must hold until it has acted on it.
+   */
   db: Database;
   userDatabases: UserDatabases;
   close: () => void;
@@ -25,17 +24,31 @@ export type Database = {
   transaction: <Result>(act: () => Result) => Result;
 };
 
+/** Databases kept in the same process answer at once, and those kept elsewhere later. */
+type MaybePromise<Value> = Value | Promise<Value>;
+
+export type SyncResult =
+  | { kind: "synced"; reply: SyncReply }
+  | { kind: "invalid-request"; message: string };
+
 /**
  * IDs and names may become paths, so only pass the ID of a user who exists, and to `answerSync` a
  * name that the sync contract accepts.
  */
 export type UserDatabases = {
-  /** The first sync makes the database. */
-  answerSync: (userId: string, name: string, request: SyncRequest) => SyncReply;
+  /**
+   * The first sync makes the database. Called as soon as the user is known to exist, so a store that
+   * answers later must see to it that a sync can't bring back what `deleteAll` has deleted.
+   */
+  answerSync: (
+    userId: string,
+    name: string,
+    request: SyncRequest,
+  ) => MaybePromise<SyncResult>;
   /** Sorted by name. */
-  list: (userId: string) => UserDatabase[];
+  list: (userId: string) => MaybePromise<UserDatabase[]>;
   /** `null` if the user has no such database, whatever the name. */
-  read: (userId: string, name: string) => Collection[] | null;
-  /** Does nothing if the user has none. */
+  read: (userId: string, name: string) => MaybePromise<Collection[] | null>;
+  /** Does nothing if the user has none. Synchronous, so the user can be deleted at the same moment. */
   deleteAll: (userId: string) => void;
 };

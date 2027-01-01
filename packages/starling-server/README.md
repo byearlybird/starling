@@ -3,8 +3,9 @@
 Runs [Starling](https://github.com/byearlybird/starling), a backend-as-a-service in a box, inside an app's own [Bun](https://bun.com) server. Needs Bun 1.5 or later.
 
 ```ts
-import { createStarling, sqlite } from "@byearlybird/starling-server";
+import { createStarling } from "@byearlybird/starling-server";
 import { dashboard } from "@byearlybird/starling-server/dashboard";
+import { sqlite } from "@byearlybird/starling-server/sqlite";
 import index from "./index.html";
 
 const starling = createStarling({

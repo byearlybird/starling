@@ -12,7 +12,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./dashboard": "./src/dashboard.ts"
+    "./dashboard": "./src/dashboard.ts",
+    "./sqlite": "./src/sqlite.ts"
   },
   "scripts": {
     "build": "bun build.ts",

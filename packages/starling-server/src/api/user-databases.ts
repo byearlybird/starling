@@ -1,4 +1,6 @@
+import type { DbError } from "@byearlybird/starling-db";
 import { open } from "@byearlybird/starling-db/node";
+import type { UserDatabase } from "@starling/contract";
 import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import type { UserDatabases } from "./store";
@@ -15,7 +17,7 @@ export function createUserDatabases(usersDir: string): UserDatabases {
   const pathFor = (userId: string, name: string) =>
     path.join(userDirFor(userId), name + EXTENSION);
 
-  const list: UserDatabases["list"] = (userId) => {
+  const list = (userId: string): UserDatabase[] => {
     const userDir = userDirFor(userId);
     // A user who has never synced has no directory.
     if (!statSync(userDir, { throwIfNoEntry: false })) return [];
@@ -36,7 +38,14 @@ export function createUserDatabases(usersDir: string): UserDatabases {
       mkdirSync(userDirFor(userId), { recursive: true });
       const db = open(pathFor(userId, name));
       try {
-        return db.answerSync(request);
+        return { kind: "synced", reply: db.answerSync(request) };
+      } catch (error) {
+        const { code, message } = error as DbError;
+        // Any other code is the server's fault.
+        if (code === "invalid" || code === "version") {
+          return { kind: "invalid-request", message };
+        }
+        throw error;
       } finally {
         db.close();
       }
