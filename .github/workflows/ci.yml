@@ -26,6 +26,7 @@ jobs:
       - run: bun lint --max-warnings=0
       # Stretching passwords is slow by design, and takes some tests past the default 5 s on two cores.
       - run: bun test --parallel --timeout=30000
+      - run: bun run --filter @starling/starling test:worker
       - run: bun run --filter @byearlybird/starling-client build
       # Installs the version that the playwright package pins.
       - run: bunx playwright install --with-deps --only-shell chromium

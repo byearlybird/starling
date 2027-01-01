@@ -40,8 +40,7 @@ jobs:
           # Skips what's already there, so a run that failed partway can be rerun.
           npm view "@byearlybird/starling-client@$version" version ||
             npm publish ./packages/starling-client/dist --access public
-          # Starling's own releases are the repository's latest.
           gh release view "client-v$version" ||
-            gh release create "client-v$version" --target "$GITHUB_SHA" --generate-notes --latest=false
+            gh release create "client-v$version" --target "$GITHUB_SHA" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

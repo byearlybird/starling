@@ -1,5 +1,3 @@
-import type { BunRequest, Server } from "bun";
-import type { Database } from "bun:sqlite";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
@@ -9,23 +7,17 @@ import { deriveSessionKey } from "./admin-session";
 import { auth } from "./routes/auth";
 import { API_PATH, DATABASES_PATH } from "@starling/contract";
 import { withCors } from "./cors";
+import type { Database } from "./database";
 import type { Context } from "./orpc";
 import { reset } from "./routes/reset";
 import { sync } from "./routes/sync";
-import {
-  createRateLimiter,
-  readClientKey,
-  type TrustProxy,
-} from "./rate-limit";
+import { createRateLimiter, readClientKey } from "./rate-limit";
 
 const MINUTE_MS = 60 * 1000;
 
 type ApiOptions = {
   db: Database;
-  usersDir: string;
   adminPassword: string;
-  secureCookie: boolean;
-  trustProxy: TrustProxy;
   allowedOrigins: AllowedOrigins;
   dashboardName: string;
 };
@@ -38,21 +30,18 @@ const handler = new OpenAPIHandler(
   },
 );
 
-export function createApiRoutes({
+export function createApi({
   db,
-  usersDir,
   adminPassword,
-  secureCookie,
-  trustProxy,
   allowedOrigins,
   dashboardName,
-}: ApiOptions) {
+}: ApiOptions): (req: Request) => Promise<Response> {
+  let adminSessionKey: Buffer | undefined;
   const shared = {
     db,
-    usersDir,
     adminPassword,
-    adminSessionKey: deriveSessionKey(adminPassword),
-    secureCookie,
+    readAdminSessionKey: () =>
+      (adminSessionKey ??= deriveSessionKey(adminPassword)),
     dashboardName,
     rateLimiters: {
       signUp: createRateLimiter({ maxRequests: 20, windowMs: 60 * MINUTE_MS }),
@@ -61,16 +50,13 @@ export function createApiRoutes({
     },
   };
 
-  async function serveApi(
-    req: BunRequest,
-    server: Server<unknown>,
-  ): Promise<Response> {
+  async function answer(req: Request): Promise<Response> {
     const context: Context = {
       ...shared,
-      clientKey: readClientKey(req, server, trustProxy),
+      secureCookie: new URL(req.url).hostname !== "localhost",
+      clientKey: readClientKey(req.headers),
       reqHeaders: req.headers,
       resHeaders: new Headers(),
-      cookies: req.cookies,
     };
     const { response } = await handler.handle(req, {
       prefix: API_PATH,
@@ -78,12 +64,15 @@ export function createApiRoutes({
     });
     return response ?? notFound();
   }
+  const answerWithCors = withCors(allowedOrigins, answer);
 
-  return {
-    // Without CORS, as the admin's routes trust a cookie.
-    [`${API_PATH}/*`]: serveApi,
-    [`${API_PATH}/auth/*`]: withCors(allowedOrigins, serveApi),
-    [`${API_PATH}${DATABASES_PATH}/*`]: withCors(allowedOrigins, serveApi),
+  return (req) => {
+    const { pathname } = new URL(req.url);
+    // The rest, as the admin's routes, trust a cookie, so other websites mustn't call them.
+    const isForApps =
+      pathname.startsWith(`${API_PATH}/auth/`) ||
+      pathname.startsWith(`${API_PATH}${DATABASES_PATH}/`);
+    return isForApps ? answerWithCors(req) : answer(req);
   };
 }
 

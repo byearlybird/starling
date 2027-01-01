@@ -1,6 +1,6 @@
 # Starling
 
-A backend-as-a-service in a box, as a monorepo of Bun workspaces: Starling itself, the API and the dashboard (`apps/starling`), an example app that signs its users in through it (`apps/demo`), the API contract they share (`libs/contract`), the keys that keep passwords and data from the server (`libs/account-key`), and what apps use to sign users in, run StarlingDB in a worker, sync, encrypt fields and read it all from React (`packages/starling-client`).
+A backend-as-a-service in a box, as a monorepo of Bun workspaces: Starling itself, the API and the dashboard, which run on Cloudflare Workers (`apps/starling`), an example app that signs its users in through it (`apps/demo`), the API contract they share (`libs/contract`), the keys that keep passwords and data from the server (`libs/account-key`), and what apps use to sign users in, run StarlingDB in a worker, sync, encrypt fields and read it all from React (`packages/starling-client`).
 
 Code is a liability. Before adding an abstraction, dependency, option, or test, ask whether it's worth what it costs to own. Prefer boring, obvious code that the next reader can understand without opening other files. Simplicity is the means, not the goal: a clear near-term need, or a small well-named abstraction that replaces repeated boilerplate, is worth its cost.
 
@@ -9,7 +9,7 @@ Code is a liability. Before adding an abstraction, dependency, option, or test, 
 - `apps/` is run, `packages/` is published, and `libs/` is internal: a package bundles what it uses of `libs/`, which isn't on npm.
 - Use exclusively ESM.
 - Run commands from the root: `bun <script>`, `bun run --filter <package> <script>`, `bun add --filter <package>`, `bunx`.
-- Before committing: `bun fmt --check`, `bun lint --max-warnings=0`, which checks types too, and `bun test` pass, and after a change to `packages/starling-client`, `bun run --filter @byearlybird/starling-client build` and `test:browser`, which needs `bunx playwright install --only-shell chromium` once.
+- Before committing: `bun fmt --check`, `bun lint --max-warnings=0`, which checks types too, and `bun test` pass, after a change to `apps/starling`, `bun run --filter @starling/starling test:worker`, and after one to `packages/starling-client`, `bun run --filter @byearlybird/starling-client build` and `test:browser`, which needs `bunx playwright install --only-shell chromium` once.
 
 ## Skills
 
@@ -54,7 +54,7 @@ Docs that drift from the code are worse than none, so keep them few and beside t
 
 ## Bun
 
-Default to using Bun instead of Node.js.
+Default to using Bun instead of Node.js. `apps/starling/src/api` and `worker.ts` are the exception: they run on Cloudflare Workers, so use `node:` and web APIs there, never `Bun`.
 
 - Use `bun <file>` instead of `node <file>` or `ts-node <file>`
 - Use `bun test` instead of `jest` or `vitest`

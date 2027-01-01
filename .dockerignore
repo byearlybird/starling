@@ -1,7 +1,0 @@
-# Secrets and users, which must never be in an image.
-**/.env*
-data
-
-.git
-**/node_modules
-**/dist

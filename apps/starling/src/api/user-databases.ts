@@ -1,77 +1,82 @@
-import type { SyncReply, SyncRequest } from "@byearlybird/starling-db";
-import { open } from "@byearlybird/starling-db/node";
-import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
-import path from "node:path";
+import {
+  Db,
+  type SyncReply,
+  type SyncRequest,
+} from "@byearlybird/starling-db/wasm";
 import type { Collection, UserDatabase } from "@starling/contract";
+import type { Database } from "./database";
+import { openDatabaseFile } from "./database-file";
 
-// Each user has a directory, named by their ID, with a file for each of their databases. IDs and
-// names become paths here, so only pass the ID of a user who exists, and a name that
-// the sync contract accepts.
-
-const EXTENSION = ".starling";
 const MAX_RECORDS_PER_COLLECTION = 100;
 
-/** The first sync makes the file. It's open only while answering, so there's nothing to close when the server stops. */
+/** The first sync makes the database. A sync that fails changes nothing. */
 export function answerSync(
-  usersDir: string,
+  db: Database,
   userId: string,
   name: string,
   request: SyncRequest,
 ): SyncReply {
-  mkdirSync(path.join(usersDir, userId), { recursive: true });
-  const db = open(databasePath(usersDir, userId, name));
-  try {
-    return db.answerSync(request);
-  } finally {
-    db.close();
-  }
+  return db.transactionSync(() => {
+    // The update changes nothing, but without one, RETURNING gives no row for a database that exists.
+    const { id } = db.sql
+      .exec<{ id: number }>(
+        `INSERT INTO databases (user_id, name, size_bytes, modified_at_ms) VALUES (?, ?, 0, ?)
+         ON CONFLICT (user_id, name) DO UPDATE SET name = name RETURNING id`,
+        userId,
+        name,
+        Date.now(),
+      )
+      .one();
+    return withOpenDatabase(db, id, (open) => open.answerSync(request));
+  });
 }
 
 export function listUserDatabases(
-  usersDir: string,
+  db: Database,
   userId: string,
 ): UserDatabase[] {
-  const userDir = path.join(usersDir, userId);
-  // A user who has never synced has no directory.
-  if (!statSync(userDir, { throwIfNoEntry: false })) return [];
-  return readdirSync(userDir)
-    .filter((fileName) => fileName.endsWith(EXTENSION))
-    .map((fileName) => path.basename(fileName, EXTENSION))
-    .sort()
-    .map((name) => {
-      const { size, mtimeMs } = statSync(databasePath(usersDir, userId, name));
-      return { name, sizeBytes: size, modifiedAtMs: mtimeMs };
-    });
+  return db.sql
+    .exec<UserDatabase>(
+      `SELECT name, size_bytes AS sizeBytes, modified_at_ms AS modifiedAtMs
+       FROM databases WHERE user_id = ? ORDER BY name`,
+      userId,
+    )
+    .toArray();
 }
 
 /** `null` if the user has no such database. */
 export function readUserDatabase(
-  usersDir: string,
+  db: Database,
   userId: string,
   name: string,
 ): Collection[] | null {
-  // Opening a missing one would create it, and any other name could lead out of the directory.
-  const isListed = listUserDatabases(usersDir, userId).some(
-    (database) => database.name === name,
-  );
-  if (!isListed) return null;
+  const [found] = db.sql
+    .exec<{ id: number }>(
+      "SELECT id FROM databases WHERE user_id = ? AND name = ?",
+      userId,
+      name,
+    )
+    .toArray();
+  if (!found) return null;
 
-  const db = open(databasePath(usersDir, userId, name));
-  try {
-    return db.collections().map((collection) => ({
+  return withOpenDatabase(db, found.id, (open) =>
+    open.collections().map((collection) => ({
       name: collection,
-      recordCount: db.count(collection),
-      records: db.query(collection, { limit: MAX_RECORDS_PER_COLLECTION }),
-    }));
+      recordCount: open.count(collection),
+      records: open.query(collection, { limit: MAX_RECORDS_PER_COLLECTION }),
+    })),
+  );
+}
+
+function withOpenDatabase<Result>(
+  db: Database,
+  databaseId: number,
+  act: (open: Db) => Result,
+): Result {
+  const open = new Db(openDatabaseFile(db.sql, databaseId));
+  try {
+    return act(open);
   } finally {
-    db.close();
+    open.close();
   }
-}
-
-export function deleteUserDatabases(usersDir: string, userId: string): void {
-  rmSync(path.join(usersDir, userId), { recursive: true, force: true });
-}
-
-function databasePath(usersDir: string, userId: string, name: string): string {
-  return path.join(usersDir, userId, name + EXTENSION);
 }

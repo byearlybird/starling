@@ -6,7 +6,6 @@ const ADMIN_PASSWORD = "correct horse battery";
 test("only the admin password is required, and a blank setting isn't set", () => {
   const defaults: Settings = {
     adminPassword: ADMIN_PASSWORD,
-    trustProxy: null,
     allowedOrigins: "*",
     dashboardName: "Starling",
   };
@@ -14,7 +13,6 @@ test("only the admin password is required, and a blank setting isn't set", () =>
   expect(
     readSettings({
       ADMIN_PASSWORD,
-      TRUST_PROXY: "",
       ALLOWED_ORIGINS: "",
       DASHBOARD_NAME: "",
     }),
@@ -25,20 +23,11 @@ test("every invalid setting is reported at once, without the password", () => {
   const parse = () =>
     readSettings({
       ADMIN_PASSWORD: "hunter2",
-      TRUST_PROXY: "yes",
       ALLOWED_ORIGINS: "example.com",
     });
-  expect(parse).toThrow(/ADMIN_PASSWORD.*\n.*TRUST_PROXY.*\n.*ALLOWED_ORIGINS/);
+  expect(parse).toThrow(/ADMIN_PASSWORD.*\n.*ALLOWED_ORIGINS/);
   expect(parse).not.toThrow("hunter2");
   expect(() => readSettings({ ADMIN_PASSWORD: "" })).toThrow("ADMIN_PASSWORD");
-});
-
-test("TRUST_PROXY names the header to trust", () => {
-  const trustProxyFor = (value: string) =>
-    readSettings({ ADMIN_PASSWORD, TRUST_PROXY: value }).trustProxy;
-  expect(trustProxyFor("false")).toBe(null);
-  expect(trustProxyFor("true")).toBe("x-forwarded-for");
-  expect(trustProxyFor("Fly-Client-IP")).toBe("Fly-Client-IP");
 });
 
 test("ALLOWED_ORIGINS is * or a comma-separated list", () => {

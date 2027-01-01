@@ -6,18 +6,18 @@ A backend-as-a-service in a box. So far: user accounts and tokens for your app, 
 
 ```bash
 bun install
-cp .env.example .env   # then set ADMIN_PASSWORD
-bun dev                # or `bun start` in production, behind HTTPS
+cp apps/starling/.env.example apps/starling/.env   # then set ADMIN_PASSWORD
+bun dev
 ```
 
-That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone, and `bun start` runs only Starling.
+That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone. Starling runs on [Cloudflare Workers](https://developers.cloudflare.com/workers/), here in Cloudflare's own runtime, whose CLI needs Node installed. It keeps its data in `apps/starling/.wrangler/`, which you can delete to start afresh.
 
-`bun test` runs the tests, and `bun lint` lints and type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`. To back it up, stop the server and copy the folder.
+`bun test` runs the tests, `bun run --filter @starling/starling test:worker` runs one against Cloudflare's runtime, and `bun lint` lints and type checks.
 
-Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
+Run everything from the root of the repository. It's a monorepo of Bun workspaces:
 
 - `apps/`, what you run:
-  - `apps/starling`: Starling itself, the API and the dashboard, with its settings from the environment
+  - `apps/starling`: Starling itself, the API and the dashboard, with its settings in `.env.example`
   - `apps/demo`: an example todo list that signs its users up and in through Starling, and syncs their todos between devices
 - `packages/`, what other projects install:
   - `packages/starling-client`: an app's side of Starling, published as `@byearlybird/starling-client`. See [its README](packages/starling-client/README.md).
@@ -25,30 +25,20 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
   - `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@starling/contract`
   - `libs/account-key`: the keys made from a user's password, imported as `@starling/account-key`
 
-## Run the Docker image
+## Run it on your Cloudflare account
+
+Use the Workers Paid plan, as checking a password takes more CPU time than the free one allows a request.
 
 ```bash
-docker run -p 3000:80 -v starling:/storage -e ADMIN_PASSWORD='at least 12 characters' ghcr.io/byearlybird/starling:0.7.2
+cd apps/starling
+cp .env.example .env.production.local   # then set a strong ADMIN_PASSWORD
+bunx wrangler login
+bunx wrangler deploy --secrets-file .env.production.local
 ```
 
-It's for x64, and listens on port 80. Mount a volume at `/storage`, or its users are lost with the container. Its settings are the environment variables in `.env.example`. Serve it over HTTPS, as the dashboard's sign-in needs it anywhere but on localhost. It also works with [ONCE](https://github.com/basecamp/once): pass `ADMIN_PASSWORD` to `once deploy` with `--env`.
+It prints Starling's address, and the dashboard is at `/admin`. To update Starling, run `bunx wrangler deploy`, which keeps the settings.
 
-To release a version, raise it in `apps/starling/package.json`. Merging that to `main` publishes the image, then creates its tag and GitHub release. Don't push tags by hand.
-
-## Deploy to Railway
-
-`.railway/railway.ts` declares Starling, the volume that holds its data, and the demo. Both services deploy from `main` once CI passes. Pushing doesn't apply a change to the file itself; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
-
-1. Create an empty Railway project just for Starling. Applying **deletes** anything in the project that the file doesn't declare.
-2. Run `railway login`, then `railway link`.
-3. Run `railway config plan` to preview, then `railway config apply`.
-4. Set `ADMIN_PASSWORD` on the `starling` service in Railway. It won't start without one.
-5. Generate a domain for `starling` in its networking settings, then one for `demo`.
-6. Redeploy `demo`, which finds Starling by its domain and won't start without one.
-
-To add an environment, such as `stage`, with users and data of its own, run `railway environment new stage`, then `railway environment stage` to link it, and follow steps 3 to 6. Run `railway environment production` afterwards to link production again. A custom domain is added in Railway too, not in `railway.ts`.
-
-Anyone who signs up in the demo gets a real account in this Starling.
+All of its data is in one [Durable Object](https://developers.cloudflare.com/durable-objects/), which holds up to 10 GB. Cloudflare can restore it to any point in the last 30 days, but deleting the Worker deletes the data and those backups with it.
 
 ## Use it from an app
 
