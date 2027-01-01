@@ -1,34 +1,21 @@
-import type { Database } from "./database";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
-import { admin } from "./routes/admin";
-import { deriveSessionKey } from "./admin-session";
-import { auth } from "./routes/auth";
 import { API_PATH, DATABASES_PATH } from "@starling/contract";
 import type { Settings } from "../settings";
+import { deriveSessionKey } from "./admin-session";
 import { withCors } from "./cors";
+import type { HandleRequest } from "./handle-request";
 import type { Context } from "./orpc";
+import { createRateLimiter, readClientKey } from "./rate-limit";
+import { admin } from "./routes/admin";
+import { auth } from "./routes/auth";
 import { reset } from "./routes/reset";
 import { sync } from "./routes/sync";
-import {
-  createRateLimiter,
-  readClientKey,
-  type Connection,
-} from "./rate-limit";
 
 const MINUTE_MS = 60 * 1000;
 
-type ApiOptions = Settings & {
-  db: Database;
-  usersDir: string;
-  secureCookie: boolean;
-};
-
-export type HandleRequest = (
-  req: Request,
-  connection: Connection,
-) => Promise<Response>;
+type ApiOptions = Settings & Pick<Context, "db" | "usersDir" | "secureCookie">;
 
 const handler = new OpenAPIHandler(
   { auth, sync, admin, reset },

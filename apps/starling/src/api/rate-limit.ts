@@ -1,7 +1,4 @@
-export type Connection = {
-  /** The IP address at its other end, which is the proxy's if there is one. */
-  remoteAddress: string | undefined;
-};
+import type { Connection } from "./handle-request";
 
 /**
  * The header in which a reverse proxy says who the client is, since connections

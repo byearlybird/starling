@@ -1,4 +1,4 @@
-import type { HandleRequest } from "./api";
+import type { HandleRequest } from "./handle-request";
 
 /** The websites whose pages may call the auth and sync APIs: any, or these origins, such as `https://app.example.com`. */
 export type AllowedOrigins = "*" | string[];

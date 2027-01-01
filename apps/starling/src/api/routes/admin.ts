@@ -1,4 +1,3 @@
-import type { Database } from "../database";
 import { ORPCError } from "@orpc/server";
 import { deleteCookie, getCookie, setCookie } from "@orpc/server/helpers";
 import type { User } from "@starling/contract";
@@ -8,6 +7,7 @@ import {
   secretsMatch,
   SESSION_DURATION_MS,
 } from "../admin-session";
+import type { Database } from "../database";
 import { deleteAccount } from "../delete-account";
 import { os, rateLimited, type Context } from "../orpc";
 import { listUserDatabases, readUserDatabase } from "../user-databases";

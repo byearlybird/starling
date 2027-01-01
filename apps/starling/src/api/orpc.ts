@@ -1,6 +1,6 @@
-import type { Database } from "./database";
 import { implement, ORPCError } from "@orpc/server";
 import { contract } from "@starling/contract";
+import type { Database } from "./database";
 import type { RateLimiter } from "./rate-limit";
 
 export type Context = {

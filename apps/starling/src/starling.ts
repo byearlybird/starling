@@ -1,7 +1,8 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { createApi, type HandleRequest } from "./api/api";
+import { createApi } from "./api/api";
 import { openDatabase } from "./api/database";
+import type { HandleRequest } from "./api/handle-request";
 import type { Settings } from "./settings";
 
 export type StarlingOptions = Settings & {
