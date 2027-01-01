@@ -25,15 +25,12 @@ export default defineRailway(() => {
 
   const starling = service("starling", {
     source,
-    build: {
-      builder: "DOCKERFILE",
-      dockerfilePath: "apps/starling/Dockerfile",
-    },
-    // The Dockerfile's CMD. Left out, Railway would keep the last start command it had.
-    start: "bun --config=/app/bunfig.toml /app/apps/starling/src/index.ts",
+    // Left out, Railway would keep the last builder it had.
+    build: { builder: "RAILPACK" },
+    start: "bun run start",
     healthcheck: "/up",
-    // The image runs in /storage and keeps its data in ./data.
-    volumeMounts: { "/storage/data": data },
+    // It runs in /app, and keeps its data in ./data.
+    volumeMounts: { "/app/data": data },
     env: {
       // Set in Railway, so the password stays out of git.
       ADMIN_PASSWORD: preserve(),

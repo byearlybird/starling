@@ -22,7 +22,7 @@ const server = serve({
     "/admin/*": dashboard,
     [`${API_PATH}/*`]: (req, server) =>
       starling.handle(req, { remoteAddress: server.requestIP(req)?.address }),
-    // The health check that ONCE and Railway ask for.
+    // The health check that Railway asks for.
     "/up": new Response("OK"),
   },
   development: isDevelopment && { hmr: true, console: true },
