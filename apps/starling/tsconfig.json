@@ -1,12 +1,7 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "types": [
-      "node",
-      "react",
-      "vite/client",
-      "@cloudflare/workers-types",
-      "@cloudflare/vitest-plugin/types"
-    ]
-  }
+    "types": ["node", "react", "vite/client", "@cloudflare/vitest-plugin/types"]
+  },
+  "include": [".", ".cloudflare/types"]
 }
