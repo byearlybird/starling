@@ -31,7 +31,7 @@ const starling = createStarling({
 });
 const server = Bun.serve({
   port: 0,
-  fetch: (req) => starling.handle(req, { remoteAddress: "10.0.0.1" }),
+  fetch: starling.handle,
 });
 const db = openDatabase(path.join(dataDir, "sync.sqlite"));
 afterAll(async () => {

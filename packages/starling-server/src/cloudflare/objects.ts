@@ -1,3 +1,4 @@
+import type { Collection, User } from "@starling/contract";
 import { exports } from "cloudflare:workers";
 import type { StarlingDatabase } from "./starling-database";
 
@@ -14,7 +15,14 @@ type Namespace<Methods> = { getByName: (name: string) => Remote<Methods> };
 
 /** What the app's Worker exports, by the names it has to give them. */
 const objects = exports as {
-  StarlingAccounts: Namespace<{ fetch: (req: Request) => Promise<Response> }>;
+  StarlingAccounts: Namespace<{
+    fetch: (req: Request) => Promise<Response>;
+    authenticate: (authorization: string | null) => User | null;
+    readDatabase: (
+      userId: string,
+      name: string,
+    ) => Promise<Collection[] | null>;
+  }>;
   StarlingDatabase: Namespace<StarlingDatabase>;
 };
 

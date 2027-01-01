@@ -21,8 +21,7 @@ Bun.serve({
   routes: {
     "/*": index,
     ...dashboard, // at /admin
-    "/api/*": (req, server) =>
-      starling.handle(req, { remoteAddress: server.requestIP(req)?.address }),
+    "/api/*": starling.handle,
   },
 });
 ```
@@ -73,3 +72,17 @@ export default {
 
 - **Keep both class names.** Starling finds its objects by them, and Cloudflare finds their data. `StarlingAccounts` holds every account, and there's a `StarlingDatabase` for each database that a user syncs.
 - **There's no dashboard yet,** so nobody can reset a forgotten password.
+
+## In your own routes
+
+The app sends the user's token as `Authorization: Bearer <token>`, and a route reads who they are and what they've synced:
+
+```ts
+const user = await starling.authenticate(req); // null without a good token
+if (!user) return new Response(null, { status: 401 });
+
+const collections = await starling.readDatabase(user.id, "notes"); // null if they have none
+```
+
+- **A private field is still encrypted,** as only the user's devices hold its key.
+- **A route can't write to a database.** Only a device can, by syncing.

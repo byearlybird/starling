@@ -50,9 +50,10 @@ function startServer(allowedOrigins: AllowedOrigins = "*") {
   });
   const server = Bun.serve({
     port: 0,
-    fetch: (req) => starling.handle(req, { remoteAddress: "10.0.0.1" }),
+    fetch: starling.handle,
   });
   return {
+    starling,
     url: server.url,
     stop: async () => {
       await server.stop(true);
@@ -429,6 +430,27 @@ test("reading a database that isn't the user's finds nothing, and creates nothin
   expect(readdirSync(path.join(usersDir, other.user.id))).toEqual([
     "work.starling",
   ]);
+});
+
+test("an app's own route learns who sent a request, and reads their database", async () => {
+  const { starling, url } = server;
+  const { user, token } = await createSignedInUser("backend@example.com");
+  const device = await openDevice(token, "notes");
+  device.add("n1", "a note");
+  await device.sync();
+
+  const request = new Request(url, { headers: bearer(token) });
+  expect(starling.authenticate(request)).toEqual(user);
+  expect(starling.authenticate(new Request(url))).toBeNull();
+  const forged = new Request(url, { headers: bearer("not-a-token") });
+  expect(starling.authenticate(forged)).toBeNull();
+
+  const collections = await starling.readDatabase(user.id, "notes");
+  expect(collections?.[0]?.records).toEqual([
+    { id: "n1", values: { text: "a note" } },
+  ]);
+  expect(await starling.readDatabase(user.id, "work")).toBeNull();
+  expect(await starling.readDatabase("../", "notes")).toBeNull();
 });
 
 test("an ID that isn't a user's never reaches the file system", async () => {
