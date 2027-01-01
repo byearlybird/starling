@@ -1,26 +1,21 @@
 // Makes `dist/`, the package that's published. In this repository the client runs from source, and
 // imports `@starling/account-key` and `@starling/contract`, which aren't on npm. So the package holds
 // both.
-import { $ } from "bun";
-import manifest from "./package.json";
+import { cp, writeFile } from "node:fs/promises";
+import { build } from "vite-plus/pack";
+import manifest from "./package.json" with { type: "json" };
 
-await $`rm -rf dist`;
+const entries = Object.values(manifest.exports);
 
-await Bun.build({
-  entrypoints: Object.values(manifest.exports),
-  root: "src",
-  outdir: "dist",
-  target: "browser",
-  external: [
-    ...Object.keys(manifest.dependencies),
-    ...Object.keys(manifest.peerDependencies),
-  ],
-  splitting: true,
+await build({
+  entry: entries,
+  platform: "browser",
   dts: true,
 });
 
-await $`cp README.md ../../LICENSE dist`;
-await Bun.write(
+await cp("README.md", "dist/README.md");
+await cp("../../LICENSE", "dist/LICENSE");
+await writeFile(
   "dist/package.json",
   JSON.stringify(
     {
@@ -39,5 +34,3 @@ await Bun.write(
     2,
   ),
 );
-
-console.log("Built dist");

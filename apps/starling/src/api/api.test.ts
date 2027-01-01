@@ -1,7 +1,7 @@
 import { openMemory, sync, type SyncReply } from "@byearlybird/starling-db";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "vite-plus/test";
 import {
   createSessionToken,
   deriveSessionKey,
@@ -533,7 +533,7 @@ test("recovering keeps the user's data, and signs them out elsewhere", async () 
   const statuses = (await Promise.all([recover(), recover()])).map(
     (response) => response.status,
   );
-  expect(statuses.sort()).toEqual([204, 404]);
+  expect(statuses.toSorted((a, b) => a - b)).toEqual([204, 404]);
 
   expect(
     (await call("GET", "/api/auth/user", { headers: bearer(token) })).status,

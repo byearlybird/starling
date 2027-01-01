@@ -10,7 +10,7 @@ import {
   memoryWorker,
   type Files,
 } from "@byearlybird/starling-client/worker/memory";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "vite-plus/test";
 import { fetchStarling, readStored, withDatabase } from "./test-starling";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
@@ -94,297 +94,260 @@ function userIdOf({ account }: Page): string {
   return account.session.user.id;
 }
 
-test.concurrent(
-  "what a device made signed out moves into the account, and reaches the user's other device",
-  async () => {
-    const email = "join@example.com";
-    const device = createDevice();
-    const earlier = device.loadPage();
-    await earlier.notes().mutate.add("in-notes", "met Grace");
-    await earlier.folder("a").mutate.add("in-folder", "met Grace");
+test.concurrent("what a device made signed out moves into the account, and reaches the user's other device", async () => {
+  const email = "join@example.com";
+  const device = createDevice();
+  const earlier = device.loadPage();
+  await earlier.notes().mutate.add("in-notes", "met Grace");
+  await earlier.folder("a").mutate.add("in-folder", "met Grace");
 
-    // This page never opens the databases, so it finds them by their files.
-    const page = device.loadPage();
-    await signUp(page, email);
-    expect(page.account.session).toMatchObject({
-      kind: "signed-in",
-      user: { email },
+  // This page never opens the databases, so it finds them by their files.
+  const page = device.loadPage();
+  await signUp(page, email);
+  expect(page.account.session).toMatchObject({
+    kind: "signed-in",
+    user: { email },
+  });
+  expect(await page.folder("a").query.text("in-folder")).toBe("met Grace");
+
+  const other = createDevice().loadPage();
+  await other.account.signIn({ email, password });
+  await Promise.all([other.notes().sync(), other.folder("a").sync()]);
+  expect(await other.notes().query.text("in-notes")).toBe("met Grace");
+  expect(await other.folder("a").query.text("in-folder")).toBe("met Grace");
+});
+
+test.concurrent("Starling holds private fields only as ciphertext, written signed out or in", async () => {
+  const page = createDevice().loadPage();
+  await page.notes().mutate.add("signed-out", "met Grace");
+  await signUp(page, "private@example.com");
+  await page.notes().mutate.add("signed-in", "met Ada");
+  await page.notes().sync();
+
+  const stored = await readStored(userIdOf(page), "notes");
+  expect(stored).toContain("signed-out");
+  expect(stored).toContain("signed-in");
+  expect(stored).not.toMatch(/Grace|Ada/);
+});
+
+test.concurrent("signing in leaves what the account has, or has deleted, as it is", async () => {
+  const email = "keep@example.com";
+  const first = createDevice().loadPage();
+  await signUp(first, email);
+  await first.notes().mutate.add("same", "from the account");
+  await first.notes().mutate.add("deleted");
+  await first.notes().mutate.remove("deleted");
+  await first.notes().sync();
+
+  const second = createDevice().loadPage();
+  await second.notes().mutate.add("same", "made signed out");
+  await second.notes().mutate.add("deleted");
+  await second.notes().mutate.add("new");
+  await second.account.signIn({ email, password });
+  expect((await second.notes().query.ids()).sort()).toEqual(["new", "same"]);
+  expect(await second.notes().query.text("same")).toBe("from the account");
+});
+
+test.concurrent("a reload stays signed in, with no word from the server", async () => {
+  const device = createDevice();
+  const page = device.loadPage();
+  await signUp(page, "reload@example.com");
+
+  const reloaded = device.loadPage();
+  expect(reloaded.account.session).toEqual(page.account.session);
+});
+
+test.concurrent("signing out ends the token and deletes the device's copy, and leaves the synced one", async () => {
+  const email = "sign-out@example.com";
+  const device = createDevice();
+  const page = device.loadPage();
+  await signUp(page, email);
+  const { session } = page.account;
+  if (session.kind !== "signed-in") throw new Error("Expected to be signed in");
+  const askWhose = () =>
+    fetch(`${STARLING_URL}/api/auth/user`, {
+      headers: { authorization: `Bearer ${session.token}` },
     });
-    expect(await page.folder("a").query.text("in-folder")).toBe("met Grace");
+  expect((await askWhose()).status).toBe(200);
+  await page.notes().mutate.add("synced");
+  await page.folder("a").mutate.add("synced");
+  const reloaded = device.loadPage();
+  expect(await reloaded.account.hasUnsyncedChanges()).toBe(false);
 
-    const other = createDevice().loadPage();
-    await other.account.signIn({ email, password });
-    await Promise.all([other.notes().sync(), other.folder("a").sync()]);
-    expect(await other.notes().query.text("in-notes")).toBe("met Grace");
-    expect(await other.folder("a").query.text("in-folder")).toBe("met Grace");
-  },
-);
+  await page.account.signOut();
+  expect((await askWhose()).status).toBe(401);
+  expect(page.account.session).toEqual({ kind: "signed-out" });
+  expect(await device.listFiles()).toEqual([]);
+  expect(await page.notes().query.ids()).toEqual([]);
+  expect(device.loadPage().account.session).toEqual({ kind: "signed-out" });
 
-test.concurrent(
-  "Starling holds private fields only as ciphertext, written signed out or in",
-  async () => {
-    const page = createDevice().loadPage();
-    await page.notes().mutate.add("signed-out", "met Grace");
-    await signUp(page, "private@example.com");
-    await page.notes().mutate.add("signed-in", "met Ada");
-    await page.notes().sync();
+  await page.account.signIn({ email, password });
+  await page.folder("a").sync();
+  expect(await page.folder("a").query.ids()).toEqual(["synced"]);
+});
 
-    const stored = await readStored(userIdOf(page), "notes");
-    expect(stored).toContain("signed-out");
-    expect(stored).toContain("signed-in");
-    expect(stored).not.toMatch(/Grace|Ada/);
-  },
-);
+test.concurrent("a file that signing out couldn't delete goes when the app next loads", async () => {
+  const device = createDevice();
+  const page = device.loadPage();
+  await signUp(page, "left@example.com");
+  await page.notes().mutate.add("note");
+  const files = await device.listFiles();
 
-test.concurrent(
-  "signing in leaves what the account has, or has deleted, as it is",
-  async () => {
-    const email = "keep@example.com";
-    const first = createDevice().loadPage();
-    await signUp(first, email);
-    await first.notes().mutate.add("same", "from the account");
-    await first.notes().mutate.add("deleted");
-    await first.notes().mutate.remove("deleted");
-    await first.notes().sync();
+  device.refuseRemoves();
+  await page.account.signOut();
+  expect(await device.listFiles()).toEqual(files);
 
-    const second = createDevice().loadPage();
-    await second.notes().mutate.add("same", "made signed out");
-    await second.notes().mutate.add("deleted");
-    await second.notes().mutate.add("new");
-    await second.account.signIn({ email, password });
-    expect((await second.notes().query.ids()).sort()).toEqual(["new", "same"]);
-    expect(await second.notes().query.text("same")).toBe("from the account");
-  },
-);
+  device.allowRemoves();
+  device.loadPage();
+  await vi.waitFor(async () => expect(await device.listFiles()).toEqual([]), {
+    timeout: 10_000,
+  });
+});
 
-test.concurrent(
-  "a reload stays signed in, with no word from the server",
-  async () => {
-    const device = createDevice();
-    const page = device.loadPage();
-    await signUp(page, "reload@example.com");
+test.concurrent("a tab that loads during a sign-in leaves the files being filled", async () => {
+  const device = createDevice();
+  const page = device.loadPage();
+  await page.notes().mutate.add("note");
+  await page.folder("a").mutate.add("in-folder");
+  const paused = Promise.withResolvers<void>();
+  const resumed = Promise.withResolvers<void>();
+  device.beforeNewFile(async (name) => {
+    if (!name.includes("folder-a")) return;
+    paused.resolve();
+    await resumed.promise;
+  });
 
-    const reloaded = device.loadPage();
-    expect(reloaded.account.session).toEqual(page.account.session);
-  },
-);
+  const signingUp = signUp(page, "second-tab@example.com");
+  await paused.promise;
+  // Time for `notes` to be filled.
+  await sleep(200);
+  const files = await device.listFiles();
+  expect(files).toHaveLength(3);
+  device.loadPage();
+  await sleep(50); // Time for that page to look for old files.
+  expect(await device.listFiles()).toEqual(files);
 
-test.concurrent(
-  "signing out ends the token and deletes the device's copy, and leaves the synced one",
-  async () => {
-    const email = "sign-out@example.com";
-    const device = createDevice();
-    const page = device.loadPage();
-    await signUp(page, email);
-    const { session } = page.account;
-    if (session.kind !== "signed-in")
-      throw new Error("Expected to be signed in");
-    const askWhose = () =>
-      fetch(`${STARLING_URL}/api/auth/user`, {
-        headers: { authorization: `Bearer ${session.token}` },
-      });
-    expect((await askWhose()).status).toBe(200);
-    await page.notes().mutate.add("synced");
-    await page.folder("a").mutate.add("synced");
-    const reloaded = device.loadPage();
-    expect(await reloaded.account.hasUnsyncedChanges()).toBe(false);
+  resumed.resolve();
+  await signingUp;
+  expect(await page.notes().query.ids()).toEqual(["note"]);
+});
 
-    await page.account.signOut();
-    expect((await askWhose()).status).toBe(401);
-    expect(page.account.session).toEqual({ kind: "signed-out" });
-    expect(await device.listFiles()).toEqual([]);
-    expect(await page.notes().query.ids()).toEqual([]);
-    expect(device.loadPage().account.session).toEqual({ kind: "signed-out" });
+test.concurrent("if what was made signed out can't be moved, the user stays signed out and keeps it", async () => {
+  const email = "refused@example.com";
+  await signUp(createDevice().loadPage(), email);
+  const device = createDevice();
+  const page = device.loadPage();
+  await page.notes().mutate.add("note");
+  await page.folder("a").mutate.add("in-folder");
+  const files = await device.listFiles();
 
-    await page.account.signIn({ email, password });
-    await page.folder("a").sync();
-    expect(await page.folder("a").query.ids()).toEqual(["synced"]);
-  },
-);
+  let isFull = true;
+  device.beforeNewFile(async (name) => {
+    // `notes` is still moved, and has to go.
+    if (isFull && name.includes("folder-a"))
+      throw new Error("the disk is full");
+  });
+  await expect(page.account.signIn({ email, password })).rejects.toThrow(
+    "the disk is full",
+  );
+  expect(page.account.session).toEqual({ kind: "signed-out" });
+  expect(await page.notes().query.ids()).toEqual(["note"]);
+  expect(await device.listFiles()).toEqual(files);
 
-test.concurrent(
-  "a file that signing out couldn't delete goes when the app next loads",
-  async () => {
-    const device = createDevice();
-    const page = device.loadPage();
-    await signUp(page, "left@example.com");
-    await page.notes().mutate.add("note");
-    const files = await device.listFiles();
+  isFull = false;
+  await page.account.signIn({ email, password });
+  expect(await page.notes().query.ids()).toEqual(["note"]);
+  expect(await page.folder("a").query.ids()).toEqual(["in-folder"]);
+});
 
-    device.refuseRemoves();
-    await page.account.signOut();
-    expect(await device.listFiles()).toEqual(files);
+test.concurrent("a login changed elsewhere ends the session, which keeps its data until they sign in again", async () => {
+  const email = "change@example.com";
+  const next = {
+    email: "changed@example.com",
+    password: "another long password",
+  };
+  const device = createDevice();
+  const page = device.loadPage();
+  await signUp(page, email);
+  const notes = page.notes();
 
-    device.allowRemoves();
-    device.loadPage();
-    await vi.waitFor(async () => expect(await device.listFiles()).toEqual([]), {
-      timeout: 10_000,
-    });
-  },
-);
+  const elsewhere = createDevice().loadPage();
+  await elsewhere.account.signIn({ email, password });
+  await elsewhere.account.changeLogin({ currentPassword: password, ...next });
+  await elsewhere.notes().sync();
+  expect(elsewhere.account.session).toMatchObject({
+    kind: "signed-in",
+    user: { email: next.email },
+  });
 
-test.concurrent(
-  "a tab that loads during a sign-in leaves the files being filled",
-  async () => {
-    const device = createDevice();
-    const page = device.loadPage();
-    await page.notes().mutate.add("note");
-    await page.folder("a").mutate.add("in-folder");
-    const paused = Promise.withResolvers<void>();
-    const resumed = Promise.withResolvers<void>();
-    device.beforeNewFile(async (name) => {
-      if (!name.includes("folder-a")) return;
-      paused.resolve();
-      await resumed.promise;
-    });
+  await notes.mutate.add("unsynced");
+  expect(await page.account.hasUnsyncedChanges()).toBe(true);
+  expect(page.account.session).toMatchObject({ kind: "ended" });
+  expect(device.loadPage().account.session).toMatchObject({ kind: "ended" });
 
-    const signingUp = signUp(page, "second-tab@example.com");
-    await paused.promise;
-    // Time for `notes` to be filled.
-    await sleep(200);
-    const files = await device.listFiles();
-    expect(files).toHaveLength(3);
-    device.loadPage();
-    await sleep(50); // Time for that page to look for old files.
-    expect(await device.listFiles()).toEqual(files);
+  // The file that was open all along syncs again.
+  await page.account.signIn(next);
+  await notes.sync();
+  expect(page.account.session.kind).toBe("signed-in");
+  await elsewhere.notes().sync();
+  expect(await elsewhere.notes().query.ids()).toEqual(["unsynced"]);
+});
 
-    resumed.resolve();
-    await signingUp;
-    expect(await page.notes().query.ids()).toEqual(["note"]);
-  },
-);
+test.concurrent("a login change that's refused leaves no token behind", async () => {
+  await signUp(createDevice().loadPage(), "held@example.com");
+  const page = createDevice().loadPage();
+  await signUp(page, "keeps-login@example.com");
 
-test.concurrent(
-  "if what was made signed out can't be moved, the user stays signed out and keeps it",
-  async () => {
-    const email = "refused@example.com";
-    await signUp(createDevice().loadPage(), email);
-    const device = createDevice();
-    const page = device.loadPage();
-    await page.notes().mutate.add("note");
-    await page.folder("a").mutate.add("in-folder");
-    const files = await device.listFiles();
+  await expect(
+    page.account.changeLogin({
+      currentPassword: password,
+      email: "held@example.com",
+    }),
+  ).rejects.toMatchObject({ code: "EMAIL_TAKEN" });
+  const tokens = await withDatabase((db) =>
+    db.sql
+      .exec("SELECT token_hash FROM tokens WHERE user_id = ?", userIdOf(page))
+      .toArray(),
+  );
+  expect(tokens).toHaveLength(1);
+  await page.notes().sync();
+});
 
-    let isFull = true;
-    device.beforeNewFile(async (name) => {
-      // `notes` is still moved, and has to go.
-      if (isFull && name.includes("folder-a"))
-        throw new Error("the disk is full");
-    });
-    await expect(page.account.signIn({ email, password })).rejects.toThrow(
-      "the disk is full",
-    );
-    expect(page.account.session).toEqual({ kind: "signed-out" });
-    expect(await page.notes().query.ids()).toEqual(["note"]);
-    expect(await device.listFiles()).toEqual(files);
+test.concurrent("nobody else can sign in over data that's still on the device", async () => {
+  await signUp(createDevice().loadPage(), "grace@example.com");
+  const page = createDevice().loadPage();
+  await signUp(page, "ada@example.com");
+  await page.notes().mutate.add("ada's");
+  const { session } = page.account;
 
-    isFull = false;
-    await page.account.signIn({ email, password });
-    expect(await page.notes().query.ids()).toEqual(["note"]);
-    expect(await page.folder("a").query.ids()).toEqual(["in-folder"]);
-  },
-);
+  await expect(
+    page.account.signIn({ email: "grace@example.com", password }),
+  ).rejects.toThrow(OtherAccountError);
+  await expect(signUp(page, "new@example.com")).rejects.toThrow(
+    OtherAccountError,
+  );
+  expect(page.account.session).toEqual(session);
+  expect(await page.notes().query.ids()).toEqual(["ada's"]);
+});
 
-test.concurrent(
-  "a login changed elsewhere ends the session, which keeps its data until they sign in again",
-  async () => {
-    const email = "change@example.com";
-    const next = {
-      email: "changed@example.com",
-      password: "another long password",
-    };
-    const device = createDevice();
-    const page = device.loadPage();
-    await signUp(page, email);
-    const notes = page.notes();
+test.concurrent("deleting the account needs the password, and deletes the device's copy", async () => {
+  const email = "delete@example.com";
+  const page = createDevice().loadPage();
+  await signUp(page, email);
+  await page.notes().mutate.add("note");
 
-    const elsewhere = createDevice().loadPage();
-    await elsewhere.account.signIn({ email, password });
-    await elsewhere.account.changeLogin({ currentPassword: password, ...next });
-    await elsewhere.notes().sync();
-    expect(elsewhere.account.session).toMatchObject({
-      kind: "signed-in",
-      user: { email: next.email },
-    });
+  await expect(
+    page.account.deleteAccount("the wrong password"),
+  ).rejects.toThrow("Wrong email or password");
+  expect(await page.notes().query.ids()).toEqual(["note"]);
 
-    await notes.mutate.add("unsynced");
-    expect(await page.account.hasUnsyncedChanges()).toBe(true);
-    expect(page.account.session).toMatchObject({ kind: "ended" });
-    expect(device.loadPage().account.session).toMatchObject({ kind: "ended" });
-
-    // The file that was open all along syncs again.
-    await page.account.signIn(next);
-    await notes.sync();
-    expect(page.account.session.kind).toBe("signed-in");
-    await elsewhere.notes().sync();
-    expect(await elsewhere.notes().query.ids()).toEqual(["unsynced"]);
-  },
-);
-
-test.concurrent(
-  "a login change that's refused leaves no token behind",
-  async () => {
-    await signUp(createDevice().loadPage(), "held@example.com");
-    const page = createDevice().loadPage();
-    await signUp(page, "keeps-login@example.com");
-
-    await expect(
-      page.account.changeLogin({
-        currentPassword: password,
-        email: "held@example.com",
-      }),
-    ).rejects.toMatchObject({ code: "EMAIL_TAKEN" });
-    const tokens = await withDatabase((db) =>
-      db.sql
-        .exec("SELECT token_hash FROM tokens WHERE user_id = ?", userIdOf(page))
-        .toArray(),
-    );
-    expect(tokens).toHaveLength(1);
-    await page.notes().sync();
-  },
-);
-
-test.concurrent(
-  "nobody else can sign in over data that's still on the device",
-  async () => {
-    await signUp(createDevice().loadPage(), "grace@example.com");
-    const page = createDevice().loadPage();
-    await signUp(page, "ada@example.com");
-    await page.notes().mutate.add("ada's");
-    const { session } = page.account;
-
-    await expect(
-      page.account.signIn({ email: "grace@example.com", password }),
-    ).rejects.toThrow(OtherAccountError);
-    await expect(signUp(page, "new@example.com")).rejects.toThrow(
-      OtherAccountError,
-    );
-    expect(page.account.session).toEqual(session);
-    expect(await page.notes().query.ids()).toEqual(["ada's"]);
-  },
-);
-
-test.concurrent(
-  "deleting the account needs the password, and deletes the device's copy",
-  async () => {
-    const email = "delete@example.com";
-    const page = createDevice().loadPage();
-    await signUp(page, email);
-    await page.notes().mutate.add("note");
-
-    await expect(
-      page.account.deleteAccount("the wrong password"),
-    ).rejects.toThrow("Wrong email or password");
-    expect(await page.notes().query.ids()).toEqual(["note"]);
-
-    await page.account.deleteAccount(password);
-    expect(page.account.session).toEqual({ kind: "signed-out" });
-    expect(await page.notes().query.ids()).toEqual([]);
-    await expect(page.account.signIn({ email, password })).rejects.toThrow(
-      "Wrong email or password",
-    );
-  },
-);
+  await page.account.deleteAccount(password);
+  expect(page.account.session).toEqual({ kind: "signed-out" });
+  expect(await page.notes().query.ids()).toEqual([]);
+  await expect(page.account.signIn({ email, password })).rejects.toThrow(
+    "Wrong email or password",
+  );
+});
 
 // Not concurrent, as it replaces `fetch` for every test.
 test("offline, the session lasts until the user signs out", async () => {

@@ -3,14 +3,14 @@
   "configurations": [
     {
       "name": "starling",
-      "runtimeExecutable": "bun",
-      "runtimeArgs": ["dev:starling"],
+      "runtimeExecutable": "vp",
+      "runtimeArgs": ["run", "dev:starling"],
       "port": 3000
     },
     {
       "name": "demo",
-      "runtimeExecutable": "bun",
-      "runtimeArgs": ["dev:demo"],
+      "runtimeExecutable": "vp",
+      "runtimeArgs": ["run", "dev:demo"],
       "port": 3001
     }
   ]

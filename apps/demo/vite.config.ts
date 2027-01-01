@@ -1,6 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv } from "vite-plus";
 
 export default defineConfig(({ mode }) => {
   checkStarlingUrl(loadEnv(mode, import.meta.dirname).VITE_STARLING_URL);

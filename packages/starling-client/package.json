@@ -18,7 +18,7 @@
     "./react": "./src/react/index.ts"
   },
   "scripts": {
-    "build": "bun build.ts"
+    "build": "node build.ts"
   },
   "dependencies": {
     "@noble/ciphers": "^2.5.0",
@@ -27,17 +27,19 @@
     "@orpc/openapi-client": "^1.17.4",
     "zod": "^4.6.7"
   },
-  "peerDependencies": {
-    "@byearlybird/starling-db": "^0.9.0",
-    "react": "^19"
-  },
   "devDependencies": {
     "@starling/account-key": "workspace:*",
     "@starling/contract": "workspace:*",
-    "@vitest/browser-playwright": "^5.1.2",
+    "@vitest/browser-playwright": "catalog:",
     "happy-dom": "^21.0.4",
     "playwright": "1.66.1",
-    "react-dom": "^19"
+    "react-dom": "^19",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@byearlybird/starling-db": "^0.9.0",
+    "react": "^19"
   },
   "peerDependenciesMeta": {
     "react": {

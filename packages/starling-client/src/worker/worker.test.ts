@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "vite-plus/test";
 import { openMemory, type Db, type Tx } from "@byearlybird/starling-db";
 import { createWorkerClient } from "./client";
 import { defineDatabase } from "./database";
@@ -421,7 +421,7 @@ test("an error in a worker that has loaded leaves it working", async () => {
   expect(await db.query.count()).toBe(0);
 });
 
-// Type checks only, for `bun lint`. They never run.
+// Type checks only, for `vp check`. They never run.
 async function typesOnly() {
   const { starling } = setup();
   const db = starling.open("tasks", { file: "types" });
