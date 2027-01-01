@@ -1,21 +1,37 @@
 import {
   createHash,
   createHmac,
-  scryptSync,
+  randomBytes,
   timingSafeEqual,
 } from "node:crypto";
+import type { Database } from "./database";
 
 export const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+const SECRET_KEY = "adminSessionSecret";
 
 /**
  * Sessions are signed rather than stored: they survive restarts, and changing
  * the admin password revokes all of them. The cost is that signing out only
  * clears the browser's cookie; it can't revoke a copied token.
  *
- * scrypt makes it expensive to guess the password offline from a leaked token.
+ * The secret keeps a leaked token from being used to guess the password offline.
  */
-export function deriveSessionKey(adminPassword: string): Buffer {
-  return scryptSync(adminPassword, "sync:session", 32);
+export function deriveSessionKey(
+  secret: Uint8Array,
+  adminPassword: string,
+): Buffer {
+  return createHmac("sha256", secret).update(adminPassword).digest();
+}
+
+/** Random, and made when Starling first runs. */
+export function findOrCreateSessionSecret({
+  kv,
+}: Pick<Database, "kv">): Uint8Array {
+  const stored = kv.get<Uint8Array>(SECRET_KEY);
+  if (stored) return stored;
+  const secret = new Uint8Array(randomBytes(32));
+  kv.put(SECRET_KEY, secret);
+  return secret;
 }
 
 export function createSessionToken(key: Buffer, nowMs: number): string {

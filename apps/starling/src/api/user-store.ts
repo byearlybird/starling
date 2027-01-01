@@ -9,7 +9,6 @@ import type {
   Session,
   User,
 } from "@starling/contract";
-import { hashAuthKey, verifyAuthKey } from "./auth-key-hash";
 import type { Database } from "./database";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -23,19 +22,9 @@ const USER_COLUMNS =
   "users.id, users.email, users.created_at_ms AS createdAtMs";
 
 /** Returns null if the email is taken. */
-export async function createUser(
+export function createUser(
   db: Database,
-  credentials: NewCredentials,
-  nowMs: number,
-): Promise<User | null> {
-  const authKeyHash = await hashAuthKey(credentials.authKey);
-  return insertUser(db, credentials, authKeyHash, nowMs);
-}
-
-function insertUser(
-  db: Database,
-  { email, wrappedKey, recoveryWrappedKey }: Omit<NewCredentials, "authKey">,
-  authKeyHash: string,
+  { email, authKey, wrappedKey, recoveryWrappedKey }: NewCredentials,
   nowMs: number,
 ): User | null {
   const user: User = { id: randomUUID(), email, createdAtMs: nowMs };
@@ -45,7 +34,7 @@ function insertUser(
        VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING RETURNING id`,
       user.id,
       user.email,
-      authKeyHash,
+      hashSecret(authKey),
       wrappedKey,
       recoveryWrappedKey,
       user.createdAtMs,
@@ -74,16 +63,14 @@ export function deleteUser(db: Database, userId: string): void {
 }
 
 /** Returns null if the email or key is wrong. */
-export async function startSession(
+export function startSession(
   db: Database,
   credentials: Credentials,
   nowMs: number,
-): Promise<Session | null> {
-  return withVerifiedUser(db, credentials, ({ user, wrappedKey }) => ({
-    user,
-    wrappedKey,
-    ...issueToken(db, user.id, nowMs),
-  }));
+): Session | null {
+  const verified = findVerifiedUser(db, credentials);
+  if (!verified) return null;
+  return { ...verified, ...issueToken(db, verified.user.id, nowMs) };
 }
 
 type CredentialsChangeResult =
@@ -92,76 +79,55 @@ type CredentialsChangeResult =
   | { kind: "email-taken" };
 
 /** Also revokes the user's other tokens and any reset. */
-export async function changeCredentials(
+export function changeCredentials(
   db: Database,
   { current, next }: CredentialsChange,
   nowMs: number,
-): Promise<CredentialsChangeResult> {
-  // Before the check, as nothing slow can come between it and the change.
-  const authKeyHash = await hashAuthKey(next.authKey);
+): CredentialsChangeResult {
+  const verified = findVerifiedUser(db, current);
+  if (!verified) return { kind: "wrong-credentials" };
+  const { user } = verified;
 
-  const result = await withVerifiedUser(db, current, ({ user }) =>
-    db.transactionSync((): CredentialsChangeResult => {
-      const updated = db.sql
-        .exec(
-          "UPDATE OR IGNORE users SET email = ?, auth_key_hash = ?, wrapped_key = ? WHERE id = ? RETURNING id",
-          next.email,
-          authKeyHash,
-          next.wrappedKey,
-          user.id,
-        )
-        .toArray();
-      if (updated.length === 0) return { kind: "email-taken" };
+  return db.transactionSync((): CredentialsChangeResult => {
+    const updated = db.sql
+      .exec(
+        "UPDATE OR IGNORE users SET email = ?, auth_key_hash = ?, wrapped_key = ? WHERE id = ? RETURNING id",
+        next.email,
+        hashSecret(next.authKey),
+        next.wrappedKey,
+        user.id,
+      )
+      .toArray();
+    if (updated.length === 0) return { kind: "email-taken" };
 
-      db.sql.exec("DELETE FROM tokens WHERE user_id = ?", user.id);
-      // A reset page that's already open would make keys from the old email, which never sign in.
-      db.sql.exec("DELETE FROM resets WHERE user_id = ?", user.id);
-      const session: Session = {
-        user: { ...user, email: next.email },
-        wrappedKey: next.wrappedKey,
-        ...issueToken(db, user.id, nowMs),
-      };
-      return { kind: "changed", session };
-    }),
-  );
-  return result ?? { kind: "wrong-credentials" };
+    db.sql.exec("DELETE FROM tokens WHERE user_id = ?", user.id);
+    // A reset page that's already open would make keys from the old email, which never sign in.
+    db.sql.exec("DELETE FROM resets WHERE user_id = ?", user.id);
+    const session: Session = {
+      user: { ...user, email: next.email },
+      wrappedKey: next.wrappedKey,
+      ...issueToken(db, user.id, nowMs),
+    };
+    return { kind: "changed", session };
+  });
 }
 
-/**
- * Returns what `act` does, or null if the email or key is wrong. `act` is synchronous, so nothing
- * can change the user between the check and what it does.
- */
-export async function withVerifiedUser<Result>(
+/** Returns null if the email or key is wrong. */
+export function findVerifiedUser(
   db: Database,
   { email, authKey }: Credentials,
-  act: (verified: Pick<Session, "user" | "wrappedKey">) => Result,
-): Promise<Result | null> {
+): Pick<Session, "user" | "wrappedKey"> | null {
   const [row] = db.sql
-    .exec<User & { authKeyHash: string; wrappedKey: string }>(
-      `SELECT ${USER_COLUMNS}, auth_key_hash AS authKeyHash, wrapped_key AS wrappedKey FROM users WHERE email = ?`,
+    .exec<User & { wrappedKey: string }>(
+      `SELECT ${USER_COLUMNS}, wrapped_key AS wrappedKey FROM users
+       WHERE email = ? AND auth_key_hash = ?`,
       email,
+      hashSecret(authKey),
     )
     .toArray();
-  if (!row) {
-    // Take as long as a wrong password would, so timing doesn't reveal which emails exist.
-    await hashAuthKey(authKey);
-    return null;
-  }
-
-  const { authKeyHash, wrappedKey, ...user } = row;
-  const isRightKey = await verifyAuthKey(authKey, authKeyHash);
-  if (!isRightKey) return null;
-
-  // The slow check above leaves time for the password to be replaced or the user deleted. The old
-  // password mustn't pass then.
-  const unchanged = db.sql
-    .exec(
-      "SELECT id FROM users WHERE id = ? AND auth_key_hash = ?",
-      user.id,
-      authKeyHash,
-    )
-    .toArray();
-  return unchanged.length === 1 ? act({ user, wrappedKey }) : null;
+  if (!row) return null;
+  const { wrappedKey, ...user } = row;
+  return { user, wrappedKey };
 }
 
 /** Only the hash is stored, so a leaked database doesn't leak usable tokens. */
@@ -176,7 +142,7 @@ export function issueToken(
   const expiresAtMs = nowMs + TOKEN_DURATION_MS;
   db.sql.exec(
     "INSERT INTO tokens (token_hash, user_id, expires_at_ms) VALUES (?, ?, ?)",
-    hashToken(token),
+    hashSecret(token),
     userId,
     expiresAtMs,
   );
@@ -192,7 +158,7 @@ export function findUserByToken(
     .exec<User>(
       `SELECT ${USER_COLUMNS} FROM tokens JOIN users ON users.id = tokens.user_id
        WHERE tokens.token_hash = ? AND tokens.expires_at_ms > ?`,
-      hashToken(token),
+      hashSecret(token),
       nowMs,
     )
     .toArray();
@@ -206,14 +172,14 @@ export function renewToken(db: Database, token: string, nowMs: number): void {
     `UPDATE tokens SET expires_at_ms = ?
      WHERE token_hash = ? AND expires_at_ms > ? AND expires_at_ms <= ?`,
     expiresAtMs,
-    hashToken(token),
+    hashSecret(token),
     nowMs,
     expiresAtMs - RENEWAL_INTERVAL_MS,
   );
 }
 
 export function revokeToken(db: Database, token: string): void {
-  db.sql.exec("DELETE FROM tokens WHERE token_hash = ?", hashToken(token));
+  db.sql.exec("DELETE FROM tokens WHERE token_hash = ?", hashSecret(token));
 }
 
 /** Replaces any reset the user already had. Like a token, only its hash is stored. */
@@ -227,7 +193,7 @@ export function createReset(
   db.sql.exec(
     "REPLACE INTO resets (user_id, secret_hash, expires_at_ms) VALUES (?, ?, ?)",
     userId,
-    hashToken(secret),
+    hashSecret(secret),
     expiresAtMs,
   );
   return { secret, expiresAtMs };
@@ -250,48 +216,34 @@ export function findUserByReset(
       `SELECT users.id, users.email, users.recovery_wrapped_key AS recoveryWrappedKey
        FROM resets JOIN users ON users.id = resets.user_id
        WHERE resets.secret_hash = ? AND resets.expires_at_ms > ?`,
-      hashToken(secret),
+      hashSecret(secret),
       nowMs,
     )
     .toArray();
   return user ?? null;
 }
 
-/** Returns false if the reset is invalid, such as when another request has just used it. */
-function consumeReset(db: Database, secret: string, nowMs: number): boolean {
-  const deleted = db.sql
-    .exec(
-      "DELETE FROM resets WHERE secret_hash = ? AND expires_at_ms > ? RETURNING user_id",
-      hashToken(secret),
-      nowMs,
-    )
-    .toArray();
-  return deleted.length === 1;
-}
-
 /** Sets a new password and signs the user out everywhere. Returns false if the reset is invalid. */
-export async function recoverUser(
+export function recoverUser(
   db: Database,
   secret: string,
   { authKey, wrappedKey }: PasswordKeys,
   nowMs: number,
-): Promise<boolean> {
-  // Before the slow hash, so that guesses are cheap to refuse.
+): boolean {
   const user = findUserByReset(db, secret, nowMs);
   if (!user) return false;
-  const authKeyHash = await hashAuthKey(authKey);
 
-  return db.transactionSync(() => {
-    if (!consumeReset(db, secret, nowMs)) return false;
+  db.transactionSync(() => {
+    db.sql.exec("DELETE FROM resets WHERE user_id = ?", user.id);
     db.sql.exec(
       "UPDATE users SET auth_key_hash = ?, wrapped_key = ? WHERE id = ?",
-      authKeyHash,
+      hashSecret(authKey),
       wrappedKey,
       user.id,
     );
     db.sql.exec("DELETE FROM tokens WHERE user_id = ?", user.id);
-    return true;
   });
+  return true;
 }
 
 /**
@@ -299,25 +251,27 @@ export async function recoverUser(
  * encrypted, which their devices still hold, out of the new databases. Returns false if the reset is
  * invalid.
  */
-export async function replaceUser(
+export function replaceUser(
   db: Database,
   secret: string,
   keys: AccountKeys,
   nowMs: number,
-): Promise<boolean> {
-  // Before the slow hash, so that guesses are cheap to refuse.
+): boolean {
   const user = findUserByReset(db, secret, nowMs);
   if (!user) return false;
-  const authKeyHash = await hashAuthKey(keys.authKey);
 
-  return db.transactionSync(() => {
-    if (!consumeReset(db, secret, nowMs)) return false;
+  db.transactionSync(() => {
     deleteUser(db, user.id);
-    insertUser(db, { email: user.email, ...keys }, authKeyHash, nowMs);
-    return true;
+    createUser(db, { email: user.email, ...keys }, nowMs);
   });
+  return true;
 }
 
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
+/**
+ * For tokens, reset secrets and `authKey`s. The first two are random. An `authKey` is made from a
+ * password by 600,000 rounds of PBKDF2, and a slower hash here wouldn't protect that password any
+ * better: whoever has the database can try their guesses on `wrapped_key` instead.
+ */
+function hashSecret(secret: string): string {
+  return createHash("sha256").update(secret).digest("hex");
 }

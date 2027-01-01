@@ -9,15 +9,15 @@ export const reset = os.reset.router({
     return { email: user.email, recoveryWrappedKey: user.recoveryWrappedKey };
   }),
 
-  recover: os.reset.recover.handler(async ({ input, context: { db } }) => {
+  recover: os.reset.recover.handler(({ input, context: { db } }) => {
     const { secret, keys } = input;
-    const isRecovered = await recoverUser(db, secret, keys, Date.now());
+    const isRecovered = recoverUser(db, secret, keys, Date.now());
     if (!isRecovered) throw invalidReset();
   }),
 
-  startOver: os.reset.startOver.handler(async ({ input, context: { db } }) => {
+  startOver: os.reset.startOver.handler(({ input, context: { db } }) => {
     const { secret, keys } = input;
-    const isReplaced = await replaceUser(db, secret, keys, Date.now());
+    const isReplaced = replaceUser(db, secret, keys, Date.now());
     if (!isReplaced) throw invalidReset();
   }),
 });

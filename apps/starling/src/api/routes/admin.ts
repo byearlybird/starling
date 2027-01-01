@@ -39,10 +39,7 @@ export const admin = os.admin.router({
         if (!secretsMatch(input.password, context.adminPassword)) {
           throw new ORPCError("UNAUTHORIZED", { message: "Wrong password" });
         }
-        const token = createSessionToken(
-          context.readAdminSessionKey(),
-          Date.now(),
-        );
+        const token = createSessionToken(context.adminSessionKey, Date.now());
         setCookie(context.resHeaders, SESSION_COOKIE, token, {
           httpOnly: true,
           secure: context.secureCookie,
@@ -96,10 +93,10 @@ function requireUser(db: Database, userId: string): User {
   return user;
 }
 
-function isAdmin({ reqHeaders, readAdminSessionKey }: Context): boolean {
+function isAdmin({ reqHeaders, adminSessionKey }: Context): boolean {
   const token = getCookie(reqHeaders, SESSION_COOKIE);
   return (
     token !== undefined &&
-    isSessionTokenValid(readAdminSessionKey(), token, Date.now())
+    isSessionTokenValid(adminSessionKey, token, Date.now())
   );
 }
