@@ -1,4 +1,4 @@
-import type { Database } from "bun:sqlite";
+import type { Database } from "./database";
 import { implement, ORPCError } from "@orpc/server";
 import { contract } from "@starling/contract";
 import type { RateLimiter } from "./rate-limit";

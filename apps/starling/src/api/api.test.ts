@@ -11,6 +11,7 @@ import {
   SESSION_DURATION_MS,
 } from "./admin-session";
 import { createStarling } from "../starling";
+import { openDatabase } from "./database";
 import type { Reset, Session, User, UserDetails } from "@starling/contract";
 import {
   createReset,
@@ -18,7 +19,6 @@ import {
   findUserByReset,
   findUserByToken,
   issueToken,
-  openDatabase,
   RESET_DURATION_MS,
   startSession,
   TOKEN_DURATION_MS,

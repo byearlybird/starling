@@ -14,7 +14,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createStarling } from "../starling";
-import { openDatabase } from "./user-store";
+import { openDatabase } from "./database";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
 

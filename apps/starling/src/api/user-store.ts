@@ -1,4 +1,3 @@
-import { Database } from "bun:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type {
   AccountKeys,
@@ -10,6 +9,8 @@ import type {
   Session,
   User,
 } from "@starling/contract";
+import { hashAuthKey, isAuthKeyForHash } from "./auth-key-hash";
+import type { Database } from "./database";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Counts from the token's last use, give or take `RENEWAL_INTERVAL_MS`. */
@@ -21,46 +22,13 @@ export const RESET_DURATION_MS = 60 * 60 * 1000;
 const USER_COLUMNS =
   "users.id, users.email, users.created_at_ms AS createdAtMs";
 
-export function openDatabase(path: string): Database {
-  const db = new Database(path, { create: true, strict: true });
-  db.run("PRAGMA journal_mode = WAL");
-  // Off by default in SQLite. Deleting a user relies on it to revoke their tokens.
-  db.run("PRAGMA foreign_keys = ON");
-  db.run(`
-    CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY,
-      email TEXT NOT NULL UNIQUE,
-      auth_key_hash TEXT NOT NULL,
-      wrapped_key TEXT NOT NULL,
-      recovery_wrapped_key TEXT NOT NULL,
-      created_at_ms INTEGER NOT NULL
-    ) STRICT
-  `);
-  db.run(`
-    CREATE TABLE IF NOT EXISTS tokens (
-      token_hash TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-      expires_at_ms INTEGER NOT NULL
-    ) STRICT
-  `);
-  db.run(`
-    CREATE TABLE IF NOT EXISTS resets (
-      user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
-      secret_hash TEXT NOT NULL UNIQUE,
-      expires_at_ms INTEGER NOT NULL
-    ) STRICT
-  `);
-  db.run("CREATE INDEX IF NOT EXISTS tokens_user_id ON tokens (user_id)");
-  return db;
-}
-
 /** Returns null if the email is taken. */
 export async function createUser(
   db: Database,
   credentials: NewCredentials,
   nowMs: number,
 ): Promise<User | null> {
-  const authKeyHash = await Bun.password.hash(credentials.authKey);
+  const authKeyHash = await hashAuthKey(credentials.authKey);
   return insertUser(db, credentials, authKeyHash, nowMs);
 }
 
@@ -131,7 +99,7 @@ export async function changeCredentials(
   nowMs: number,
 ): Promise<CredentialsChangeResult> {
   // Before the check, as nothing slow can come between it and the change.
-  const authKeyHash = await Bun.password.hash(next.authKey);
+  const authKeyHash = await hashAuthKey(next.authKey);
 
   const result = await withVerifiedUser(db, current, ({ user }) =>
     db.transaction((): CredentialsChangeResult => {
@@ -172,12 +140,12 @@ export async function withVerifiedUser<Result>(
     .get(email);
   if (!row) {
     // Take as long as a wrong password would, so timing doesn't reveal which emails exist.
-    await Bun.password.hash(authKey);
+    await hashAuthKey(authKey);
     return null;
   }
 
   const { authKeyHash, wrappedKey, ...user } = row;
-  const isRightKey = await Bun.password.verify(authKey, authKeyHash);
+  const isRightKey = await isAuthKeyForHash(authKey, authKeyHash);
   if (!isRightKey) return null;
 
   // The slow check above leaves time for the password to be replaced or the user deleted. The old
@@ -288,7 +256,7 @@ export async function recoverUser(
   // Before the slow hash, so that guesses are cheap to refuse.
   const user = findUserByReset(db, secret, nowMs);
   if (!user) return false;
-  const authKeyHash = await Bun.password.hash(authKey);
+  const authKeyHash = await hashAuthKey(authKey);
 
   return db.transaction(() => {
     if (!consumeReset(db, secret, nowMs)) return false;
@@ -314,7 +282,7 @@ export async function replaceUser(
   // Before the slow hash, so that guesses are cheap to refuse.
   const user = findUserByReset(db, secret, nowMs);
   if (!user) return null;
-  const authKeyHash = await Bun.password.hash(keys.authKey);
+  const authKeyHash = await hashAuthKey(keys.authKey);
 
   return db.transaction(() => {
     if (!consumeReset(db, secret, nowMs)) return null;
