@@ -122,6 +122,14 @@ test("accounts and databases outlast a restart, and the admin sees them", async 
   });
 });
 
+test("the Worker's own route learns who sent a request", async () => {
+  const { user, token } = await signUp("backend@example.com");
+
+  const me = await call("GET", "/me", { headers: bearer(token) });
+  expect(await me.json()).toEqual(user);
+  expect((await call("GET", "/me")).status).toBe(401);
+});
+
 test("a taken email is refused, and a changed login replaces the old one", async () => {
   await signUp("taken@example.com");
   await signUp("old@example.com");

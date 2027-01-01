@@ -21,8 +21,7 @@ const server = Bun.serve({
   routes: {
     "/*": new Response("the app"),
     ...dashboard,
-    "/api/*": (req, server) =>
-      starling.handle(req, { remoteAddress: server.requestIP(req)?.address }),
+    "/api/*": starling.handle,
   },
 });
 console.log(server.url.href);

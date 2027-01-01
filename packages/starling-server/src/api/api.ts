@@ -58,10 +58,10 @@ export function createApi({
     },
   };
 
-  const answer: HandleRequest = async (req, connection) => {
+  const answer: HandleRequest = async (req, server) => {
     const context: Context = {
       ...shared,
-      clientKey: readClientKey(req, connection, trustProxy),
+      clientKey: readClientKey(req, server, trustProxy),
       reqHeaders: req.headers,
       resHeaders: new Headers(),
     };
@@ -73,15 +73,13 @@ export function createApi({
   };
   const answerWithCors = withCors(allowedOrigins, answer);
 
-  return (req, connection) => {
+  return (req, server) => {
     const { pathname } = new URL(req.url);
     // The rest, as the admin's routes, trust a cookie, so other websites mustn't call them.
     const isForApps =
       pathname.startsWith(`${API_PATH}/auth/`) ||
       pathname.startsWith(`${API_PATH}${DATABASES_PATH}/`);
-    return isForApps
-      ? answerWithCors(req, connection)
-      : answer(req, connection);
+    return isForApps ? answerWithCors(req, server) : answer(req, server);
   };
 }
 

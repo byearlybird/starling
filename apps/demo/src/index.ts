@@ -27,8 +27,7 @@ const server = serve({
   routes: {
     "/*": index,
     ...dashboard,
-    "/api/*": (req, server) =>
-      starling.handle(req, { remoteAddress: server.requestIP(req)?.address }),
+    "/api/*": starling.handle,
     "/workers/:name": async ({ params }) => {
       // Bundled again in development, so reloading the page picks up a change.
       const files = isDevelopment ? await bundleWorker() : workerFiles;
