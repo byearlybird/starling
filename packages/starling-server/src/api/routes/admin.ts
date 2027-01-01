@@ -7,10 +7,10 @@ import {
   secretsMatch,
   SESSION_DURATION_MS,
 } from "../admin-session";
-import { deleteAccount } from "../delete-account";
 import { os, rateLimited, type Context } from "../orpc";
 import type { Database } from "../store";
-import { createReset, findUser, listUsers } from "../user-store";
+import { listDatabases, readCollections } from "../user-databases";
+import { createReset, deleteUser, findUser, listUsers } from "../user-store";
 
 const SESSION_COOKIE = "admin_session";
 
@@ -65,23 +65,21 @@ export const admin = os.admin.router({
 
     delete: os.admin.users.delete.handler(({ input, context }) => {
       const user = requireUser(context.db, input.id);
-      deleteAccount(context, user.id);
+      deleteUser(context.db, user.id);
     }),
 
-    read: os.admin.users.read.handler(
-      ({ input, context: { db, userDatabases } }) => {
-        const user = requireUser(db, input.id);
-        const databases = userDatabases.list(user.id);
-        const name = input.database ?? databases[0]?.name;
-        if (name === undefined) return { user, databases, openDatabase: null };
+    read: os.admin.users.read.handler(({ input, context: { db } }) => {
+      const user = requireUser(db, input.id);
+      const databases = listDatabases(db, user.id);
+      const name = input.database ?? databases[0]?.name;
+      if (name === undefined) return { user, databases, openDatabase: null };
 
-        const collections = userDatabases.read(user.id, name);
-        if (!collections) {
-          throw new ORPCError("NOT_FOUND", { message: "No such database" });
-        }
-        return { user, databases, openDatabase: { name, collections } };
-      },
-    ),
+      const collections = readCollections(db, user.id, name, Date.now());
+      if (!collections) {
+        throw new ORPCError("NOT_FOUND", { message: "No such database" });
+      }
+      return { user, databases, openDatabase: { name, collections } };
+    }),
   }),
 });
 

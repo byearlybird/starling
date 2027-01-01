@@ -19,7 +19,6 @@ import { openDatabase } from "./database";
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
 
 const dataDir = mkdtempSync(path.join(tmpdir(), "starling-client-"));
-const usersDir = path.join(dataDir, "users");
 const starling = createStarling({
   dataDir,
   adminPassword: "correct horse battery",
@@ -120,9 +119,38 @@ async function until(isDone: () => Promise<boolean>): Promise<void> {
   while (!(await isDone())) await Bun.sleep(5);
 }
 
-async function readStored(userId: string, name: string): Promise<string> {
-  const file = Bun.file(`${usersDir}/${userId}/${name}.starling`);
-  return new TextDecoder("latin1").decode(await file.bytes());
+function readStored(userId: string, name: string): string {
+  const chunks = db.all<{ bytes: Uint8Array }>(
+    `SELECT bytes FROM database_chunks JOIN databases ON databases.id = database_id
+     WHERE user_id = ? AND name = ? ORDER BY position`,
+    userId,
+    name,
+  );
+  const decoder = new TextDecoder("latin1");
+  return chunks.map(({ bytes }) => decoder.decode(bytes)).join("");
+}
+
+/** As someone with the server's disk could. */
+function copyStored(userId: string, fromName: string, toName: string): void {
+  db.run(
+    `INSERT INTO databases (user_id, name, size_bytes, modified_at_ms)
+     SELECT user_id, ?, size_bytes, modified_at_ms FROM databases
+     WHERE user_id = ? AND name = ?`,
+    toName,
+    userId,
+    fromName,
+  );
+  db.run(
+    `INSERT INTO database_chunks (database_id, position, bytes)
+     SELECT copy.id, position, bytes
+     FROM database_chunks
+     JOIN databases AS original ON original.id = database_id
+     JOIN databases AS copy ON copy.user_id = original.user_id AND copy.name = ?
+     WHERE original.user_id = ? AND original.name = ?`,
+    toName,
+    userId,
+    fromName,
+  );
 }
 
 test.concurrent(
@@ -160,7 +188,7 @@ test.concurrent(
     await page.notes().mutate.add("signed-in", "met Ada");
     await page.notes().sync();
 
-    const stored = await readStored(userIdOf(page), "notes");
+    const stored = readStored(userIdOf(page), "notes");
     expect(stored).toContain("signed-out");
     expect(stored).toContain("signed-in");
     expect(stored).not.toMatch(/Grace|Ada/);
@@ -175,11 +203,7 @@ test.concurrent(
     await signUp(page, email);
     await page.folder("a").mutate.add("note", "met Grace");
     await page.folder("a").sync();
-    const userDir = path.join(usersDir, userIdOf(page));
-    await Bun.write(
-      path.join(userDir, "folder-b.starling"),
-      Bun.file(path.join(userDir, "folder-a.starling")),
-    );
+    copyStored(userIdOf(page), "folder-a", "folder-b");
 
     const other = createDevice().loadPage();
     await other.account.signIn({ email, password });

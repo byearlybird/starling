@@ -6,7 +6,6 @@ import { findSignedInUser } from "./api/bearer-token";
 import type { AllowedOrigins } from "./api/cors";
 import type { HandleRequest } from "./api/handle-request";
 import type { TrustProxy } from "./api/rate-limit";
-import { createUserDatabases } from "./api/user-databases";
 import { openDatabase } from "./api/database";
 
 export type StarlingOptions = {
@@ -56,7 +55,6 @@ export function createStarling({
   return {
     handle: createApi({
       db,
-      userDatabases: createUserDatabases(path.join(dataDir, "users")),
       adminPassword,
       secureCookie,
       trustProxy,
