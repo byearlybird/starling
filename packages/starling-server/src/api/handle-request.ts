@@ -1,9 +1,10 @@
 export type HandleRequest = (
   req: Request,
-  connection: Connection,
+  server: AddressSource,
 ) => Promise<Response>;
 
-export type Connection = {
-  /** The IP address at its other end, which is the proxy's if there is one. */
-  remoteAddress: string | undefined;
+/** Bun's server is one, so `handle` can be a route of `Bun.serve` as it is. */
+export type AddressSource = {
+  /** The IP address the request came from, which is the proxy's if there is one. */
+  requestIP: (req: Request) => { address: string } | null;
 };

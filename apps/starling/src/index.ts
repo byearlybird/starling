@@ -18,8 +18,7 @@ const server = serve({
   port: process.env.PORT || 3000,
   routes: {
     ...dashboard,
-    "/api/*": (req, server) =>
-      starling.handle(req, { remoteAddress: server.requestIP(req)?.address }),
+    "/api/*": starling.handle,
     // The health check that Railway asks for.
     "/up": new Response("OK"),
   },

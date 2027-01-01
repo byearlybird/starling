@@ -8,11 +8,11 @@ export function withCors(
   allowedOrigins: AllowedOrigins,
   handle: HandleRequest,
 ): HandleRequest {
-  return async (req, connection) => {
+  return async (req, server) => {
     const response =
       req.method === "OPTIONS"
         ? new Response(null, { status: 204 })
-        : await handle(req, connection);
+        : await handle(req, server);
     const { headers } = response;
     headers.set("access-control-allow-methods", "GET, POST");
     headers.set("access-control-allow-headers", "Authorization, Content-Type");

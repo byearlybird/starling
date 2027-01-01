@@ -1,6 +1,7 @@
 export type { AllowedOrigins } from "./api/cors";
-export type { Connection, HandleRequest } from "./api/handle-request";
+export type { AddressSource, HandleRequest } from "./api/handle-request";
 export type { TrustProxy } from "./api/rate-limit";
+export type { User } from "@starling/contract";
 export {
   createStarling,
   type Starling,

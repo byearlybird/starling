@@ -1,6 +1,8 @@
+import type { User } from "@starling/contract";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { createApi } from "./api/api";
+import { findSignedInUser } from "./api/bearer-token";
 import type { AllowedOrigins } from "./api/cors";
 import type { HandleRequest } from "./api/handle-request";
 import type { TrustProxy } from "./api/rate-limit";
@@ -25,6 +27,11 @@ export type StarlingOptions = {
 export type Starling = {
   /** Answers every path under `/api`. */
   handle: HandleRequest;
+  /**
+   * For the app's own routes: the user whose token the request carries as `Authorization: Bearer`,
+   * or `null` if it carries none that's good. Counts as a use of the token, which keeps it alive.
+   */
+  authenticate: (req: Request) => User | null;
   /** Closes the accounts' database, so no request can be answered after this. */
   close: () => void;
 };
@@ -56,6 +63,7 @@ export function createStarling({
       allowedOrigins,
       dashboardName,
     }),
+    authenticate: (req) => findSignedInUser(db, req.headers),
     close: () => db.close(),
   };
 }
