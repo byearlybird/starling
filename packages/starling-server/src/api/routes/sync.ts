@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { requireSignedInUser } from "../bearer-token";
+import { invalidToken, requireSignedInUser } from "../bearer-token";
 import { os } from "../orpc";
 
 export const sync = os.sync.handler(
@@ -11,9 +11,15 @@ export const sync = os.sync.handler(
       params.name,
       body,
     );
-    if (result.kind === "invalid-request") {
-      throw new ORPCError("BAD_REQUEST", { message: result.message });
+    switch (result.kind) {
+      case "synced":
+        return result.reply;
+      case "invalid-request":
+        throw new ORPCError("BAD_REQUEST", { message: result.message });
+      case "deleted":
+        throw invalidToken();
+      default:
+        return result satisfies never;
     }
-    return result.reply;
   },
 );

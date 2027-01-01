@@ -25,7 +25,9 @@ export type Database = {
 
 export type SyncResult =
   | { kind: "synced"; reply: SyncReply }
-  | { kind: "invalid-request"; message: string };
+  | { kind: "invalid-request"; message: string }
+  /** The user was deleted while the sync was under way. */
+  | { kind: "deleted" };
 
 /**
  * IDs and names may become paths, so only pass the ID of a user who exists, and to `answerSync` a
@@ -45,6 +47,6 @@ export type UserDatabases = {
   list: (userId: string) => Promise<UserDatabase[]>;
   /** `null` if the user has no such database, whatever the name. */
   read: (userId: string, name: string) => Promise<Collection[] | null>;
-  /** Synchronous, so the user can be deleted in the same moment. */
+  /** Called in the same moment as the user is deleted, so it's synchronous. */
   deleteAll: (userId: string) => void;
 };
