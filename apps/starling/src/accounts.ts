@@ -19,7 +19,7 @@ export class Accounts extends DurableObject<Env> {
     createTables(state.storage.sql);
     this.answer = createAccountsApi({
       db: state.storage,
-      ...readSettings({ ...env }),
+      ...readSettings(env),
     });
   }
 

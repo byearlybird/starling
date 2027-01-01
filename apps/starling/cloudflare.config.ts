@@ -9,6 +9,7 @@ export default defineConfig({
     // The dashboard is every page that isn't a file or the API.
     assets: {
       notFoundHandling: "single-page-application",
+      // Not the contract's `API_PATH`, as importing it here stops `vp dev` from starting.
       runWorkerFirst: ["/api/*"],
     },
     exports: {

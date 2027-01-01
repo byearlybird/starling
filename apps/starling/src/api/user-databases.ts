@@ -1,8 +1,12 @@
 import type { UserDatabase } from "@starling/contract";
 import { exports } from "cloudflare:workers";
+import type { SyncedDatabase } from "../synced-database";
 import type { Database } from "./database";
 
-export function findSyncedDatabase(userId: string, name: string) {
+export function findSyncedDatabase(
+  userId: string,
+  name: string,
+): DurableObjectStub<SyncedDatabase> {
   return exports.SyncedDatabase.getByName(`${userId}/${name}`);
 }
 

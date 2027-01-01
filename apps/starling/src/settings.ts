@@ -52,7 +52,7 @@ const SettingsSchema = z.object({
   ),
 });
 
-export function readSettings(env: Record<string, unknown>): Settings {
+export function readSettings(env: object): Settings {
   // A blank line in .env, such as `DASHBOARD_NAME=`, means the setting isn't set.
   const filledIn = Object.fromEntries(
     Object.entries(env).filter(([, value]) => value !== ""),

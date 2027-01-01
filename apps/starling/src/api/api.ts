@@ -1,26 +1,21 @@
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
-import type { AllowedOrigins } from "./cors";
-import { admin } from "./routes/admin";
-import { deriveSessionKey, findOrCreateSessionSecret } from "./admin-session";
-import { auth } from "./routes/auth";
 import { API_PATH } from "@starling/contract";
-import { withCors } from "./cors";
+import type { Settings } from "../settings";
+import { deriveSessionKey, findOrCreateSessionSecret } from "./admin-session";
+import { withCors, type AllowedOrigins } from "./cors";
 import type { Database } from "./database";
 import type { Context } from "./orpc";
+import { createRateLimiter, readClientKey } from "./rate-limit";
+import { admin } from "./routes/admin";
+import { auth } from "./routes/auth";
 import { reset } from "./routes/reset";
 import { sync } from "./routes/sync";
-import { createRateLimiter, readClientKey } from "./rate-limit";
 
 const MINUTE_MS = 60 * 1000;
 
-type AccountsApiOptions = {
-  db: Database;
-  adminPassword: string;
-  allowedOrigins: AllowedOrigins;
-  dashboardName: string;
-};
+type AccountsApiOptions = Settings & { db: Database };
 
 const accountsHandler = new OpenAPIHandler(
   { auth, admin, reset },
