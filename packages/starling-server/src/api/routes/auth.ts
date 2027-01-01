@@ -8,14 +8,14 @@ import {
   issueToken,
   revokeToken,
   startSession,
-  withVerifiedUser,
+  verifyCredentials,
 } from "../user-store";
 
 export const auth = os.auth.router({
   signUp: os.auth.signUp
     .use(rateLimited("signUp"))
-    .handler(async ({ input, context: { db }, errors }) => {
-      const user = await createUser(db, input, Date.now());
+    .handler(({ input, context: { db }, errors }) => {
+      const user = createUser(db, input, Date.now());
       if (!user) throw errors.EMAIL_TAKEN();
       const { wrappedKey } = input;
       return { user, wrappedKey, ...issueToken(db, user.id, Date.now()) };
@@ -23,8 +23,8 @@ export const auth = os.auth.router({
 
   signIn: os.auth.signIn
     .use(rateLimited("signIn"))
-    .handler(async ({ input, context: { db } }) => {
-      const session = await startSession(db, input, Date.now());
+    .handler(({ input, context: { db } }) => {
+      const session = startSession(db, input, Date.now());
       if (!session) throw wrongCredentials();
       return session;
     }),
@@ -46,8 +46,8 @@ export const auth = os.auth.router({
   // Both share sign-in's limit, so they give no more guesses at a password.
   changeCredentials: os.auth.changeCredentials
     .use(rateLimited("signIn"))
-    .handler(async ({ input, context: { db }, errors }) => {
-      const result = await changeCredentials(db, input, Date.now());
+    .handler(({ input, context: { db }, errors }) => {
+      const result = changeCredentials(db, input, Date.now());
       switch (result.kind) {
         case "changed":
           return result.session;
@@ -62,12 +62,10 @@ export const auth = os.auth.router({
 
   deleteAccount: os.auth.deleteAccount
     .use(rateLimited("signIn"))
-    .handler(async ({ input, context: { db, userDatabases } }) => {
-      const isDeleted = await withVerifiedUser(db, input, ({ user }) => {
-        deleteAccount({ db, userDatabases }, user.id);
-        return true;
-      });
-      if (!isDeleted) throw wrongCredentials();
+    .handler(({ input, context: { db, userDatabases } }) => {
+      const verified = verifyCredentials(db, input);
+      if (!verified) throw wrongCredentials();
+      deleteAccount({ db, userDatabases }, verified.user.id);
     }),
 });
 
