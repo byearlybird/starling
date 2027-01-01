@@ -13,28 +13,31 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createApiRoutes } from "./api";
-import { openDatabase } from "./user-store";
+import { createStarling } from "../starling";
+import { openDatabase } from "./database";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
 
-const usersDir = mkdtempSync(path.join(tmpdir(), "sync-client-"));
-const db = openDatabase(":memory:");
+const dataDir = mkdtempSync(path.join(tmpdir(), "starling-client-"));
+const usersDir = path.join(dataDir, "users");
+const starling = createStarling({
+  dataDir,
+  adminPassword: "correct horse battery",
+  secureCookie: true,
+  trustProxy: null,
+  allowedOrigins: "*",
+  dashboardName: "Starling",
+});
 const server = Bun.serve({
   port: 0,
-  routes: createApiRoutes({
-    db,
-    usersDir,
-    adminPassword: "correct horse battery",
-    secureCookie: true,
-    trustProxy: null,
-    allowedOrigins: "*",
-    dashboardName: "Starling",
-  }),
+  fetch: (req) => starling.handle(req, { remoteAddress: "10.0.0.1" }),
 });
+const db = openDatabase(path.join(dataDir, "sync.sqlite"));
 afterAll(async () => {
   await server.stop(true);
-  rmSync(usersDir, { recursive: true });
+  starling.close();
+  db.close();
+  rmSync(dataDir, { recursive: true });
 });
 
 const password = "a long enough password";

@@ -1,6 +1,4 @@
-type ConnectionInfo = {
-  requestIP(req: Request): { address: string } | null;
-};
+import type { Connection } from "./handle-request";
 
 /**
  * The header in which a reverse proxy says who the client is, since connections
@@ -45,11 +43,10 @@ export function createRateLimiter({
 
 export function readClientKey(
   req: Request,
-  server: ConnectionInfo,
+  { remoteAddress }: Connection,
   trustProxy: TrustProxy,
 ): string {
-  const address =
-    readProxiedAddress(req, trustProxy) || server.requestIP(req)?.address;
+  const address = readProxiedAddress(req, trustProxy) || remoteAddress;
   return address ? toClientKey(address) : "unknown";
 }
 

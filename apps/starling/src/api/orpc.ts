@@ -1,15 +1,13 @@
-import type { Database } from "bun:sqlite";
 import { implement, ORPCError } from "@orpc/server";
 import { contract } from "@starling/contract";
+import type { Database } from "./database";
 import type { RateLimiter } from "./rate-limit";
 
 export type Context = {
   db: Database;
-  /** Holds a directory for each user. */
   usersDir: string;
   adminPassword: string;
   adminSessionKey: Buffer;
-  /** Browsers drop Secure cookies on plain HTTP, so this is off in development. */
   secureCookie: boolean;
   dashboardName: string;
   rateLimiters: Record<RateLimitedAction, RateLimiter>;
@@ -18,8 +16,6 @@ export type Context = {
   reqHeaders: Headers;
   /** `ResponseHeadersPlugin` adds these to the answer, refusals included. */
   resHeaders: Headers;
-  /** Bun adds any changes to the answer. */
-  cookies: Bun.CookieMap;
 };
 
 export type RateLimitedAction = "signUp" | "signIn" | "adminSignIn";

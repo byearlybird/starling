@@ -1,5 +1,5 @@
-import type { Database } from "bun:sqlite";
 import { ORPCError } from "@orpc/server";
+import { deleteCookie, getCookie, setCookie } from "@orpc/server/helpers";
 import type { User } from "@starling/contract";
 import {
   createSessionToken,
@@ -7,6 +7,7 @@ import {
   secretsMatch,
   SESSION_DURATION_MS,
 } from "../admin-session";
+import type { Database } from "../database";
 import { deleteAccount } from "../delete-account";
 import { os, rateLimited, type Context } from "../orpc";
 import { listUserDatabases, readUserDatabase } from "../user-databases";
@@ -40,17 +41,16 @@ export const admin = os.admin.router({
           throw new ORPCError("UNAUTHORIZED", { message: "Wrong password" });
         }
         const token = createSessionToken(context.adminSessionKey, Date.now());
-        context.cookies.set(SESSION_COOKIE, token, {
+        setCookie(context.resHeaders, SESSION_COOKIE, token, {
           httpOnly: true,
           secure: context.secureCookie,
           sameSite: "strict",
-          path: "/",
           maxAge: SESSION_DURATION_MS / 1000,
         });
       }),
 
     delete: os.admin.session.delete.handler(({ context }) => {
-      context.cookies.delete(SESSION_COOKIE, { path: "/" });
+      deleteCookie(context.resHeaders, SESSION_COOKIE);
     }),
   },
 
@@ -92,9 +92,10 @@ function requireUser(db: Database, userId: string): User {
   return user;
 }
 
-function isAdmin({ cookies, adminSessionKey }: Context): boolean {
-  const token = cookies.get(SESSION_COOKIE);
+function isAdmin({ reqHeaders, adminSessionKey }: Context): boolean {
+  const token = getCookie(reqHeaders, SESSION_COOKIE);
   return (
-    token !== null && isSessionTokenValid(adminSessionKey, token, Date.now())
+    token !== undefined &&
+    isSessionTokenValid(adminSessionKey, token, Date.now())
   );
 }

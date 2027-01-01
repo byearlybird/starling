@@ -1,34 +1,21 @@
-import type { BunRequest, Server } from "bun";
-import type { Database } from "bun:sqlite";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
-import type { AllowedOrigins } from "./cors";
-import { admin } from "./routes/admin";
-import { deriveSessionKey } from "./admin-session";
-import { auth } from "./routes/auth";
 import { API_PATH, DATABASES_PATH } from "@starling/contract";
+import type { Settings } from "../settings";
+import { deriveSessionKey } from "./admin-session";
 import { withCors } from "./cors";
+import type { HandleRequest } from "./handle-request";
 import type { Context } from "./orpc";
+import { createRateLimiter, readClientKey } from "./rate-limit";
+import { admin } from "./routes/admin";
+import { auth } from "./routes/auth";
 import { reset } from "./routes/reset";
 import { sync } from "./routes/sync";
-import {
-  createRateLimiter,
-  readClientKey,
-  type TrustProxy,
-} from "./rate-limit";
 
 const MINUTE_MS = 60 * 1000;
 
-type ApiOptions = {
-  db: Database;
-  usersDir: string;
-  adminPassword: string;
-  secureCookie: boolean;
-  trustProxy: TrustProxy;
-  allowedOrigins: AllowedOrigins;
-  dashboardName: string;
-};
+type ApiOptions = Settings & Pick<Context, "db" | "usersDir" | "secureCookie">;
 
 const handler = new OpenAPIHandler(
   { auth, sync, admin, reset },
@@ -38,7 +25,7 @@ const handler = new OpenAPIHandler(
   },
 );
 
-export function createApiRoutes({
+export function createApi({
   db,
   usersDir,
   adminPassword,
@@ -46,7 +33,7 @@ export function createApiRoutes({
   trustProxy,
   allowedOrigins,
   dashboardName,
-}: ApiOptions) {
+}: ApiOptions): HandleRequest {
   const shared = {
     db,
     usersDir,
@@ -61,29 +48,30 @@ export function createApiRoutes({
     },
   };
 
-  async function serveApi(
-    req: BunRequest,
-    server: Server<unknown>,
-  ): Promise<Response> {
+  const answer: HandleRequest = async (req, connection) => {
     const context: Context = {
       ...shared,
-      clientKey: readClientKey(req, server, trustProxy),
+      clientKey: readClientKey(req, connection, trustProxy),
       reqHeaders: req.headers,
       resHeaders: new Headers(),
-      cookies: req.cookies,
     };
     const { response } = await handler.handle(req, {
       prefix: API_PATH,
       context,
     });
     return response ?? notFound();
-  }
+  };
+  const answerWithCors = withCors(allowedOrigins, answer);
 
-  return {
-    // Without CORS, as the admin's routes trust a cookie.
-    [`${API_PATH}/*`]: serveApi,
-    [`${API_PATH}/auth/*`]: withCors(allowedOrigins, serveApi),
-    [`${API_PATH}${DATABASES_PATH}/*`]: withCors(allowedOrigins, serveApi),
+  return (req, connection) => {
+    const { pathname } = new URL(req.url);
+    // The rest, as the admin's routes, trust a cookie, so other websites mustn't call them.
+    const isForApps =
+      pathname.startsWith(`${API_PATH}/auth/`) ||
+      pathname.startsWith(`${API_PATH}${DATABASES_PATH}/`);
+    return isForApps
+      ? answerWithCors(req, connection)
+      : answer(req, connection);
   };
 }
 

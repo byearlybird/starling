@@ -10,7 +10,8 @@ import {
   isSessionTokenValid,
   SESSION_DURATION_MS,
 } from "./admin-session";
-import { createApiRoutes } from "./api";
+import { createStarling } from "../starling";
+import { openDatabase } from "./database";
 import type { Reset, Session, User, UserDetails } from "@starling/contract";
 import {
   createReset,
@@ -18,7 +19,6 @@ import {
   findUserByReset,
   findUserByToken,
   issueToken,
-  openDatabase,
   RESET_DURATION_MS,
   startSession,
   TOKEN_DURATION_MS,
@@ -26,28 +26,38 @@ import {
 
 const adminPassword = "correct horse battery";
 const dashboardName = "Acme";
-const db = openDatabase(":memory:");
-const usersDir = mkdtempSync(path.join(tmpdir(), "sync-files-"));
+const dataDir = mkdtempSync(path.join(tmpdir(), "starling-api-"));
+const usersDir = path.join(dataDir, "users");
 const server = startServer();
+/** The server's own accounts, to make tokens and resets of any age. */
+const db = openDatabase(path.join(dataDir, "sync.sqlite"));
 afterAll(async () => {
-  await server.stop(true);
-  rmSync(usersDir, { recursive: true });
+  await server.stop();
+  db.close();
+  rmSync(dataDir, { recursive: true });
 });
 
 /** Each server counts rate limits afresh. */
 function startServer(allowedOrigins: AllowedOrigins = "*") {
-  return Bun.serve({
-    port: 0,
-    routes: createApiRoutes({
-      db,
-      usersDir,
-      adminPassword,
-      secureCookie: true,
-      trustProxy: null,
-      allowedOrigins,
-      dashboardName,
-    }),
+  const starling = createStarling({
+    dataDir,
+    adminPassword,
+    secureCookie: true,
+    trustProxy: null,
+    allowedOrigins,
+    dashboardName,
   });
+  const server = Bun.serve({
+    port: 0,
+    fetch: (req) => starling.handle(req, { remoteAddress: "10.0.0.1" }),
+  });
+  return {
+    url: server.url,
+    stop: async () => {
+      await server.stop(true);
+      starling.close();
+    },
+  };
 }
 
 function call(
@@ -198,15 +208,21 @@ test("the auth and sync APIs can be called from any origin, or only from those l
       expect(unlisted.get("vary")).toContain("Origin");
     }
   } finally {
-    await restricted.stop(true);
+    await restricted.stop();
   }
 });
 
 test("the admin API can't be called from another origin", async () => {
   const headers = { origin: "https://elsewhere.example" };
-  for (const method of ["OPTIONS", "GET"]) {
-    const response = await call(method, "/api/admin/session", { headers });
-    expect(response.headers.get("access-control-allow-origin")).toBeNull();
+  for (const path of [
+    "/api/admin/session",
+    "/api/auth/../admin/session",
+    "/api/auth/%2e%2e/admin/session",
+  ]) {
+    for (const method of ["OPTIONS", "GET"]) {
+      const response = await call(method, path, { headers });
+      expect(response.headers.get("access-control-allow-origin")).toBeNull();
+    }
   }
 });
 
@@ -241,7 +257,7 @@ test("too many attempts are refused, invalid ones included, until a stated time"
     expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(refused.headers.get("access-control-allow-origin")).toBe("*");
   } finally {
-    await limited.stop(true);
+    await limited.stop();
   }
 });
 
@@ -462,6 +478,15 @@ test("only the right admin password sets a session cookie", async () => {
   expect(cookie).toContain("HttpOnly");
   expect(cookie).toContain("Secure");
   expect(cookie).toContain("SameSite=Strict");
+  expect(cookie).toContain("Path=/;");
+
+  const headers = { cookie: cookie?.split(";")[0] ?? "" };
+  const isSignedIn = await call("GET", "/api/admin/session", { headers });
+  expect(await isSignedIn.json()).toEqual({ signedIn: true });
+  const signOut = await call("DELETE", "/api/admin/session", { headers });
+  expect(signOut.headers.get("set-cookie")).toMatch(
+    /^admin_session=;.*Max-Age=0/,
+  );
 });
 
 test("an admin session ends at its expiry, if altered, or when the password changes", () => {
