@@ -1,5 +1,6 @@
-type ConnectionInfo = {
-  requestIP(req: Request): { address: string } | null;
+export type Connection = {
+  /** The IP address at its other end, which is the proxy's if there is one. */
+  remoteAddress: string | undefined;
 };
 
 /**
@@ -45,11 +46,10 @@ export function createRateLimiter({
 
 export function readClientKey(
   req: Request,
-  server: ConnectionInfo,
+  { remoteAddress }: Connection,
   trustProxy: TrustProxy,
 ): string {
-  const address =
-    readProxiedAddress(req, trustProxy) || server.requestIP(req)?.address;
+  const address = readProxiedAddress(req, trustProxy) || remoteAddress;
   return address ? toClientKey(address) : "unknown";
 }
 

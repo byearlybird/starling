@@ -10,7 +10,7 @@ import {
   isSessionTokenValid,
   SESSION_DURATION_MS,
 } from "./admin-session";
-import { createApiRoutes } from "./api";
+import { createApi } from "./api";
 import type { Reset, Session, User, UserDetails } from "@starling/contract";
 import {
   createReset,
@@ -36,17 +36,18 @@ afterAll(async () => {
 
 /** Each server counts rate limits afresh. */
 function startServer(allowedOrigins: AllowedOrigins = "*") {
+  const handle = createApi({
+    db,
+    usersDir,
+    adminPassword,
+    secureCookie: true,
+    trustProxy: null,
+    allowedOrigins,
+    dashboardName,
+  });
   return Bun.serve({
     port: 0,
-    routes: createApiRoutes({
-      db,
-      usersDir,
-      adminPassword,
-      secureCookie: true,
-      trustProxy: null,
-      allowedOrigins,
-      dashboardName,
-    }),
+    fetch: (req) => handle(req, { remoteAddress: "10.0.0.1" }),
   });
 }
 
@@ -204,9 +205,15 @@ test("the auth and sync APIs can be called from any origin, or only from those l
 
 test("the admin API can't be called from another origin", async () => {
   const headers = { origin: "https://elsewhere.example" };
-  for (const method of ["OPTIONS", "GET"]) {
-    const response = await call(method, "/api/admin/session", { headers });
-    expect(response.headers.get("access-control-allow-origin")).toBeNull();
+  for (const path of [
+    "/api/admin/session",
+    "/api/auth/../admin/session",
+    "/api/auth/%2e%2e/admin/session",
+  ]) {
+    for (const method of ["OPTIONS", "GET"]) {
+      const response = await call(method, path, { headers });
+      expect(response.headers.get("access-control-allow-origin")).toBeNull();
+    }
   }
 });
 
@@ -462,6 +469,15 @@ test("only the right admin password sets a session cookie", async () => {
   expect(cookie).toContain("HttpOnly");
   expect(cookie).toContain("Secure");
   expect(cookie).toContain("SameSite=Strict");
+  expect(cookie).toContain("Path=/;");
+
+  const headers = { cookie: cookie?.split(";")[0] ?? "" };
+  const isSignedIn = await call("GET", "/api/admin/session", { headers });
+  expect(await isSignedIn.json()).toEqual({ signedIn: true });
+  const signOut = await call("DELETE", "/api/admin/session", { headers });
+  expect(signOut.headers.get("set-cookie")).toMatch(
+    /^admin_session=;.*Max-Age=0/,
+  );
 });
 
 test("an admin session ends at its expiry, if altered, or when the password changes", () => {

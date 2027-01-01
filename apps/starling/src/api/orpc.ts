@@ -18,8 +18,6 @@ export type Context = {
   reqHeaders: Headers;
   /** `ResponseHeadersPlugin` adds these to the answer, refusals included. */
   resHeaders: Headers;
-  /** Bun adds any changes to the answer. */
-  cookies: Bun.CookieMap;
 };
 
 export type RateLimitedAction = "signUp" | "signIn" | "adminSignIn";

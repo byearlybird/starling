@@ -1,23 +1,18 @@
-import type { BunRequest, Server } from "bun";
+import type { HandleRequest } from "./api";
 
 /** The websites whose pages may call the auth and sync APIs: any, or these origins, such as `https://app.example.com`. */
 export type AllowedOrigins = "*" | string[];
 
-type Handler<Path extends string> = (
-  req: BunRequest<Path>,
-  server: Server<unknown>,
-) => Promise<Response>;
-
 /** Even "*" is safe on a route that ignores cookies: another site can't act as a user without their token. */
-export function withCors<Path extends string>(
+export function withCors(
   allowedOrigins: AllowedOrigins,
-  handle: Handler<Path>,
-): Handler<Path> {
-  return async (req, server) => {
+  handle: HandleRequest,
+): HandleRequest {
+  return async (req, connection) => {
     const response =
       req.method === "OPTIONS"
         ? new Response(null, { status: 204 })
-        : await handle(req, server);
+        : await handle(req, connection);
     const { headers } = response;
     headers.set("access-control-allow-methods", "GET, POST");
     headers.set("access-control-allow-headers", "Authorization, Content-Type");

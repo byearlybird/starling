@@ -1,6 +1,7 @@
 import { serve } from "bun";
 import { mkdirSync } from "node:fs";
-import { createApiRoutes } from "./api/api";
+import { API_PATH } from "@starling/contract";
+import { createApi } from "./api/api";
 import { openDatabase } from "./api/user-store";
 import dashboard from "./app/index.html";
 import { readSettings } from "./settings";
@@ -16,17 +17,20 @@ const settings = readSettings(process.env);
 const DATA_DIR = "data";
 mkdirSync(DATA_DIR, { recursive: true });
 
+const handleApiRequest = createApi({
+  ...settings,
+  db: openDatabase(`${DATA_DIR}/sync.sqlite`),
+  usersDir: `${DATA_DIR}/users`,
+  secureCookie: !isDevelopment,
+});
+
 const server = serve({
   port: process.env.PORT || 3000,
   routes: {
     "/admin": dashboard,
     "/admin/*": dashboard,
-    ...createApiRoutes({
-      ...settings,
-      db: openDatabase(`${DATA_DIR}/sync.sqlite`),
-      usersDir: `${DATA_DIR}/users`,
-      secureCookie: !isDevelopment,
-    }),
+    [`${API_PATH}/*`]: (req, server) =>
+      handleApiRequest(req, { remoteAddress: server.requestIP(req)?.address }),
     // The health check that ONCE and Railway ask for.
     "/up": new Response("OK"),
   },

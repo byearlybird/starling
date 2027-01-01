@@ -13,24 +13,25 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createApiRoutes } from "./api";
+import { createApi } from "./api";
 import { openDatabase } from "./user-store";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
 
 const usersDir = mkdtempSync(path.join(tmpdir(), "sync-client-"));
 const db = openDatabase(":memory:");
+const handle = createApi({
+  db,
+  usersDir,
+  adminPassword: "correct horse battery",
+  secureCookie: true,
+  trustProxy: null,
+  allowedOrigins: "*",
+  dashboardName: "Starling",
+});
 const server = Bun.serve({
   port: 0,
-  routes: createApiRoutes({
-    db,
-    usersDir,
-    adminPassword: "correct horse battery",
-    secureCookie: true,
-    trustProxy: null,
-    allowedOrigins: "*",
-    dashboardName: "Starling",
-  }),
+  fetch: (req) => handle(req, { remoteAddress: "10.0.0.1" }),
 });
 afterAll(async () => {
   await server.stop(true);
