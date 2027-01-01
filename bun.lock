@@ -21,7 +21,7 @@
       "name": "@starling/demo",
       "version": "0.1.0",
       "dependencies": {
-        "@byearlybird/router": "^0.5.1",
+        "@byearlybird/router": "^0.6.0",
         "@byearlybird/starling-client": "workspace:*",
         "@byearlybird/starling-db": "^0.9.0",
         "@byearlybird/starling-server": "workspace:*",
@@ -92,7 +92,7 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
-        "@byearlybird/router": "^0.5.1",
+        "@byearlybird/router": "^0.6.0",
         "@byearlybird/starling-client": "workspace:*",
         "@byearlybird/ui": "^0.13.0",
         "@fontsource-variable/besley": "^6.0.1",
@@ -117,7 +117,7 @@
 
     "@base-ui/utils": ["@base-ui/utils@0.6.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-zLmpsv3so/UFg9AwCFWKUHKQFwltkotaozIlfOYgSqlyIwTyaMwHijpcLZicXcuxiz5hxeeIVBA4IGjoRQ/vhQ=="],
 
-    "@byearlybird/router": ["@byearlybird/router@0.5.1", "", { "dependencies": { "@nanostores/router": "^2.0.1", "nanostores": "^1.5.5" }, "peerDependencies": { "react": "^19" } }, "sha512-DPTChgoYANAHfadrcFgrpGNUnTX9qdgSwzHi9XtXpzAMAG8CW++nqg8ZJdLgtFeA6licTryKJ6brJJ3GDwGTgA=="],
+    "@byearlybird/router": ["@byearlybird/router@0.6.0", "", { "dependencies": { "@nanostores/router": "^2.0.1", "nanostores": "^1.5.5" }, "peerDependencies": { "react": "^19" } }, "sha512-4HY5Jqj0hIX67TVu1ntS+XbJg8heo2FZSS76netmJjY3eTPF4WojaFIDUVLrqNPYuwEyhyB9gDxUItsn9hFFaQ=="],
 
     "@byearlybird/starling-client": ["@byearlybird/starling-client@workspace:packages/starling-client"],
 
