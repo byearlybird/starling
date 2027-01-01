@@ -1,6 +1,6 @@
 import { openMemory, sync, type SyncReply } from "@byearlybird/starling-db";
-import { afterAll, expect, test } from "bun:test";
-import type { AllowedOrigins } from "./cors";
+import { env } from "cloudflare:workers";
+import { expect, test } from "vitest";
 import {
   createSessionToken,
   deriveSessionKey,
@@ -9,7 +9,7 @@ import {
 } from "./admin-session";
 import { createApi } from "./api";
 import type { Reset, Session, User, UserDetails } from "@starling/contract";
-import { openTestDatabase } from "./test-database";
+import { fetchStarling, withDatabase } from "./test-starling";
 import { listUserDatabases } from "./user-databases";
 import {
   createReset,
@@ -22,34 +22,26 @@ import {
   TOKEN_DURATION_MS,
 } from "./user-store";
 
-const adminPassword = "correct horse battery";
-const dashboardName = "Acme";
-const db = openTestDatabase();
-const server = startServer();
-afterAll(() => server.stop(true));
+const adminPassword = env.ADMIN_PASSWORD;
 
-/** Each server counts rate limits afresh. */
-function startServer(allowedOrigins: AllowedOrigins = "*") {
-  return Bun.serve({
-    port: 0,
-    fetch: createApi({ db, adminPassword, allowedOrigins, dashboardName }),
-  });
-}
-
-function call(
+function createRequest(
   method: string,
   path: string,
   options: {
     body?: unknown;
     headers?: Record<string, string>;
-    baseUrl?: URL;
+    origin?: string;
   } = {},
-) {
-  return fetch(new URL(path, options.baseUrl ?? server.url), {
+): Request {
+  return new Request(new URL(path, options.origin ?? "http://localhost"), {
     method,
     headers: { "content-type": "application/json", ...options.headers },
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
+}
+
+function call(...request: Parameters<typeof createRequest>) {
+  return fetchStarling(createRequest(...request));
 }
 
 async function signInAsAdmin(): Promise<Record<string, string>> {
@@ -103,7 +95,7 @@ test("a user signs up, signs in elsewhere, and signs out of one session", async 
 });
 
 test("sign-up rejects a taken email and invalid credentials", async () => {
-  await createUser(db, keysFor("taken@example.com"), 0);
+  await withDatabase((db) => createUser(db, keysFor("taken@example.com"), 0));
   const statusFor = async (body: unknown) =>
     (await call("POST", "/api/auth/sign-up", { body })).status;
 
@@ -115,7 +107,7 @@ test("sign-up rejects a taken email and invalid credentials", async () => {
 });
 
 test("a wrong password and an unknown email look the same", async () => {
-  await createUser(db, keysFor("known@example.com"), 0);
+  await withDatabase((db) => createUser(db, keysFor("known@example.com"), 0));
   const wrongPassword = await call("POST", "/api/auth/sign-in", {
     body: { email: "known@example.com", authKey: "b".repeat(43) },
   });
@@ -127,29 +119,38 @@ test("a wrong password and an unknown email look the same", async () => {
   expect(await wrongPassword.json()).toEqual(await unknownEmail.json());
 });
 
-test("a user token expires", async () => {
-  const user = await createUser(db, keysFor("expiring@example.com"), 0);
-  if (!user) throw new Error("expected a new user");
-  const { token } = issueToken(db, user.id, 0);
-  expect(findUserByToken(db, token, TOKEN_DURATION_MS - 1)).toEqual(user);
-  expect(findUserByToken(db, token, TOKEN_DURATION_MS)).toBeNull();
-});
+test("a user token expires", () =>
+  withDatabase(async (db) => {
+    const user = await createUser(db, keysFor("expiring@example.com"), 0);
+    if (!user) throw new Error("expected a new user");
+    const { token } = issueToken(db, user.id, 0);
+    expect(findUserByToken(db, token, TOKEN_DURATION_MS - 1)).toEqual(user);
+    expect(findUserByToken(db, token, TOKEN_DURATION_MS)).toBeNull();
+  }));
 
 test("a token in use outlives its first expiry, but an expired one stays expired", async () => {
-  const user = await createUser(db, keysFor("renew@example.com"), 0);
+  const user = await withDatabase((db) =>
+    createUser(db, keysFor("renew@example.com"), 0),
+  );
   const nowMs = Date.now();
   const almostExpired = nowMs - TOKEN_DURATION_MS + 60_000;
-  const { token, expiresAtMs } = issueToken(db, user!.id, almostExpired);
+  const { token, expiresAtMs } = await withDatabase((db) =>
+    issueToken(db, user!.id, almostExpired),
+  );
   const askWhose = () =>
     call("GET", "/api/auth/user", { headers: bearer(token) });
 
   expect((await askWhose()).status).toBe(200);
-  expect(findUserByToken(db, token, expiresAtMs)).toEqual(user);
+  expect(
+    await withDatabase((db) => findUserByToken(db, token, expiresAtMs)),
+  ).toEqual(user);
 
-  db.sql.exec(
-    "UPDATE tokens SET expires_at_ms = ? WHERE user_id = ?",
-    nowMs - 1,
-    user!.id,
+  await withDatabase((db) =>
+    db.sql.exec(
+      "UPDATE tokens SET expires_at_ms = ? WHERE user_id = ?",
+      nowMs - 1,
+      user!.id,
+    ),
   );
   expect((await askWhose()).status).toBe(401);
   expect((await askWhose()).status).toBe(401);
@@ -158,34 +159,38 @@ test("a token in use outlives its first expiry, but an expired one stays expired
 test("the auth and sync APIs can be called from any origin, or only from those listed", async () => {
   const allowed = "https://app.example.com";
   const elsewhere = "https://elsewhere.example";
-  const restricted = startServer([allowed, "http://localhost:3001"]);
-  try {
-    for (const [method, path] of [
-      ["OPTIONS", "/api/auth/sign-in"],
-      ["GET", "/api/auth/user"],
-      ["OPTIONS", "/api/databases/notes/sync"],
-      ["POST", "/api/databases/notes/sync"],
-    ] as const) {
-      const headersFor = async (origin: string, baseUrl: URL) =>
-        (await call(method, path, { headers: { origin }, baseUrl })).headers;
+  const callRestricted = (request: Request) =>
+    withDatabase((db) =>
+      createApi({
+        db,
+        adminPassword,
+        allowedOrigins: [allowed, "http://localhost:3001"],
+        dashboardName: "Starling",
+      })(request),
+    );
+  for (const [method, path] of [
+    ["OPTIONS", "/api/auth/sign-in"],
+    ["GET", "/api/auth/user"],
+    ["OPTIONS", "/api/databases/notes/sync"],
+    ["POST", "/api/databases/notes/sync"],
+  ] as const) {
+    const requestFrom = (origin: string) =>
+      createRequest(method, path, { headers: { origin } });
 
-      const open = await headersFor(elsewhere, server.url);
-      expect(open.get("access-control-allow-origin")).toBe("*");
-      if (method === "OPTIONS") {
-        expect(open.get("access-control-allow-headers")).toContain(
-          "Authorization",
-        );
-      }
-
-      const listed = await headersFor(allowed, restricted.url);
-      expect(listed.get("access-control-allow-origin")).toBe(allowed);
-      expect(listed.get("vary")).toContain("Origin");
-      const unlisted = await headersFor(elsewhere, restricted.url);
-      expect(unlisted.get("access-control-allow-origin")).toBeNull();
-      expect(unlisted.get("vary")).toContain("Origin");
+    const open = (await fetchStarling(requestFrom(elsewhere))).headers;
+    expect(open.get("access-control-allow-origin")).toBe("*");
+    if (method === "OPTIONS") {
+      expect(open.get("access-control-allow-headers")).toContain(
+        "Authorization",
+      );
     }
-  } finally {
-    await restricted.stop(true);
+
+    const listed = (await callRestricted(requestFrom(allowed))).headers;
+    expect(listed.get("access-control-allow-origin")).toBe(allowed);
+    expect(listed.get("vary")).toContain("Origin");
+    const unlisted = (await callRestricted(requestFrom(elsewhere))).headers;
+    expect(unlisted.get("access-control-allow-origin")).toBeNull();
+    expect(unlisted.get("vary")).toContain("Origin");
   }
 });
 
@@ -217,26 +222,34 @@ test("a refusal says why, such as an app sending the password itself", async () 
 });
 
 test("too many attempts are refused, invalid ones included, until a stated time", async () => {
-  const limited = startServer();
-  try {
-    const attempt = () =>
-      call("POST", "/api/auth/sign-in", { body: {}, baseUrl: limited.url });
-    for (let i = 0; i < 20; i++) expect((await attempt()).status).toBe(400);
+  // Its own, so that no other test runs out of attempts.
+  const limited = env.STARLING.getByName("limited");
+  const attempt = () =>
+    limited.fetch(createRequest("POST", "/api/auth/sign-in", { body: {} }));
+  for (let i = 0; i < 20; i++) expect((await attempt()).status).toBe(400);
 
-    const refused = await attempt();
-    expect(refused.status).toBe(429);
-    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect(refused.headers.get("access-control-allow-origin")).toBe("*");
-  } finally {
-    await limited.stop(true);
-  }
+  const refused = await attempt();
+  expect(refused.status).toBe(429);
+  expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+  expect(refused.headers.get("access-control-allow-origin")).toBe("*");
 });
 
-async function createSignedInUser(email: string) {
-  const user = await createUser(db, keysFor(email), 0);
-  if (!user) throw new Error("expected a new user");
-  return { user, token: issueToken(db, user.id, Date.now()).token };
+function createSignedInUser(email: string) {
+  return withDatabase(async (db) => {
+    const user = await createUser(db, keysFor(email), 0);
+    if (!user) throw new Error("expected a new user");
+    return { user, token: issueToken(db, user.id, Date.now()).token };
+  });
 }
+
+const findTokenUser = (token: string) =>
+  withDatabase((db) => findUserByToken(db, token, Date.now()));
+
+const databasesOf = (userId: string) =>
+  withDatabase((db) => listUserDatabases(db, userId));
+
+const trySignIn = (keys: Parameters<typeof startSession>[1]) =>
+  withDatabase((db) => startSession(db, keys, Date.now()));
 
 /** A copy of a database, as an app on one of the user's devices holds it. */
 async function openDevice(token: string, database: string) {
@@ -297,8 +310,8 @@ test("a sync needs a token and a plain database name", async () => {
 test("a sync request that StarlingDB can't read is refused, with the reason", async () => {
   const { token } = await createSignedInUser("unreadable@example.com");
   const refusalOf = async (body: string) => {
-    const response = await fetch(
-      new URL("/api/databases/notes/sync", server.url),
+    const response = await fetchStarling(
+      "http://localhost/api/databases/notes/sync",
       {
         method: "POST",
         headers: { "content-type": "application/json", ...bearer(token) },
@@ -352,9 +365,9 @@ test("the admin sees a user's databases, and deletes them, the user and their to
   const userPath = `/api/admin/users/${user.id}`;
   expect((await call("DELETE", userPath, { headers })).status).toBe(204);
   expect(await listUsers()).not.toContainEqual(user);
-  expect(findUserByToken(db, token, Date.now())).toBeNull();
+  expect(await findTokenUser(token)).toBeNull();
   expect((await call("GET", userPath, { headers })).status).toBe(404);
-  expect(listUserDatabases(db, user.id)).toEqual([]);
+  expect(await databasesOf(user.id)).toEqual([]);
 });
 
 test("the admin reads what a user's database holds, up to 100 records a collection", async () => {
@@ -395,15 +408,12 @@ test("reading a database that isn't the user's finds nothing, and creates nothin
     const path = `/api/admin/users/${other.user.id}?database=${name}`;
     expect((await call("GET", path, { headers })).status).toBe(404);
   }
-  expect(listUserDatabases(db, other.user.id)).toMatchObject([
-    { name: "work" },
-  ]);
+  expect(await databasesOf(other.user.id)).toMatchObject([{ name: "work" }]);
 });
 
 test("managing users needs the admin, not a user token", async () => {
-  const user = await createUser(db, keysFor("plain@example.com"), Date.now());
-  if (!user) throw new Error("expected a new user");
-  const headers = bearer(issueToken(db, user.id, Date.now()).token);
+  const { user, token } = await createSignedInUser("plain@example.com");
+  const headers = bearer(token);
 
   expect((await call("GET", "/api/admin/users", { headers })).status).toBe(401);
   expect(
@@ -421,7 +431,7 @@ test("managing users needs the admin, not a user token", async () => {
 test("the dashboard's name can be read signed out, for its sign-in page", async () => {
   const response = await call("GET", "/api/admin/dashboard-name");
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ name: dashboardName });
+  expect(await response.json()).toEqual({ name: "Acme" });
 });
 
 test("only the right admin password sets a session cookie", async () => {
@@ -434,7 +444,7 @@ test("only the right admin password sets a session cookie", async () => {
   const right = await call("POST", "/api/admin/session", {
     body: { password: adminPassword },
     // Not localhost, where the cookie isn't Secure.
-    baseUrl: new URL(`http://127.0.0.1:${server.port}`),
+    origin: "https://starling.example.com",
   });
   const cookie = right.headers.get("set-cookie");
   expect(cookie).toContain("HttpOnly");
@@ -500,48 +510,57 @@ test("recovering keeps the user's data, and signs them out elsewhere", async () 
   expect(newDevice.texts()).toEqual(["still here"]);
 
   // The recovery code still works next time.
-  const next = createReset(db, user.id, Date.now());
-  expect(findUserByReset(db, next.secret, Date.now())).toMatchObject({
+  const next = await withDatabase((db) => createReset(db, user.id, Date.now()));
+  expect(
+    await withDatabase((db) => findUserByReset(db, next.secret, Date.now())),
+  ).toMatchObject({
     recoveryWrappedKey: keysFor(email).recoveryWrappedKey,
   });
 });
 
 test("a password replaced while it's being checked doesn't sign in", async () => {
   const { user } = await createSignedInUser("races@example.com");
-  const signIn = startSession(db, keysFor(user.email), Date.now());
-  db.sql.exec("UPDATE users SET auth_key_hash = 'new' WHERE id = ?", user.id);
-  expect(await signIn).toBeNull();
+  const session = await withDatabase((db) => {
+    const signIn = startSession(db, keysFor(user.email), Date.now());
+    db.sql.exec("UPDATE users SET auth_key_hash = 'new' WHERE id = ?", user.id);
+    return signIn;
+  });
+  expect(session).toBeNull();
 });
 
 test("starting over deletes the user's data, and gives them a new ID", async () => {
   const email = "starts.over@example.com";
   const { user, token } = await createSignedInUser(email);
   await createDatabase(token, "notes");
-  const { secret } = createReset(db, user.id, Date.now());
+  const { secret } = await withDatabase((db) =>
+    createReset(db, user.id, Date.now()),
+  );
 
   await call("POST", "/api/reset/start-over", {
     body: { secret, keys: newKeys },
   });
 
-  expect(listUserDatabases(db, user.id)).toEqual([]);
-  expect(findUserByToken(db, token, Date.now())).toBeNull();
+  expect(await databasesOf(user.id)).toEqual([]);
+  expect(await findTokenUser(token)).toBeNull();
   const signIn = await call("POST", "/api/auth/sign-in", {
     body: { email, authKey: newKeys.authKey },
   });
   expect((await signIn.json<Session>()).user.id).not.toBe(user.id);
 });
 
-test("a reset link expires, and stops working when another is made", async () => {
-  const { user } = await createSignedInUser("links@example.com");
-  const first = createReset(db, user.id, 0);
-  expect(
-    findUserByReset(db, first.secret, RESET_DURATION_MS - 1),
-  ).not.toBeNull();
-  expect(findUserByReset(db, first.secret, RESET_DURATION_MS)).toBeNull();
+test("a reset link expires, and stops working when another is made", () =>
+  withDatabase(async (db) => {
+    const user = await createUser(db, keysFor("links@example.com"), 0);
+    if (!user) throw new Error("expected a new user");
+    const first = createReset(db, user.id, 0);
+    expect(
+      findUserByReset(db, first.secret, RESET_DURATION_MS - 1),
+    ).not.toBeNull();
+    expect(findUserByReset(db, first.secret, RESET_DURATION_MS)).toBeNull();
 
-  createReset(db, user.id, 0);
-  expect(findUserByReset(db, first.secret, 1)).toBeNull();
-});
+    createReset(db, user.id, 0);
+    expect(findUserByReset(db, first.secret, 1)).toBeNull();
+  }));
 
 test("changing an email and password keeps the user's data, and signs them out elsewhere", async () => {
   const email = "changes@example.com";
@@ -549,7 +568,9 @@ test("changing an email and password keeps the user's data, and signs them out e
   const device = await openDevice(token, "notes");
   device.add("n1", "still here");
   await device.sync();
-  const reset = createReset(db, user.id, Date.now());
+  const reset = await withDatabase((db) =>
+    createReset(db, user.id, Date.now()),
+  );
 
   const next = {
     email: "changed@example.com",
@@ -563,10 +584,12 @@ test("changing an email and password keeps the user's data, and signs them out e
   const session = await response.json<Session>();
   expect(session.user).toEqual({ ...user, email: next.email });
 
-  expect(findUserByToken(db, token, Date.now())).toBeNull();
-  expect(findUserByReset(db, reset.secret, Date.now())).toBeNull();
-  expect(await startSession(db, keysFor(email), Date.now())).toBeNull();
-  expect(await startSession(db, next, Date.now())).toMatchObject({
+  expect(await findTokenUser(token)).toBeNull();
+  expect(
+    await withDatabase((db) => findUserByReset(db, reset.secret, Date.now())),
+  ).toBeNull();
+  expect(await trySignIn(keysFor(email))).toBeNull();
+  expect(await trySignIn(next)).toMatchObject({
     wrappedKey: next.wrappedKey,
   });
   const newDevice = await openDevice(session.token, "notes");
@@ -574,14 +597,22 @@ test("changing an email and password keeps the user's data, and signs them out e
   expect(newDevice.texts()).toEqual(["still here"]);
 
   // The recovery code still works.
-  const nextReset = createReset(db, user.id, Date.now());
-  expect(findUserByReset(db, nextReset.secret, Date.now())).toMatchObject({
+  const nextReset = await withDatabase((db) =>
+    createReset(db, user.id, Date.now()),
+  );
+  expect(
+    await withDatabase((db) =>
+      findUserByReset(db, nextReset.secret, Date.now()),
+    ),
+  ).toMatchObject({
     recoveryWrappedKey: keysFor(email).recoveryWrappedKey,
   });
 });
 
 test("a taken email or wrong password changes nothing", async () => {
-  await createUser(db, keysFor("occupied@example.com"), 0);
+  await withDatabase((db) =>
+    createUser(db, keysFor("occupied@example.com"), 0),
+  );
   const email = "unchanged@example.com";
   const { token } = await createSignedInUser(email);
   const { authKey, wrappedKey } = newKeys;
@@ -599,8 +630,8 @@ test("a taken email or wrong password changes nothing", async () => {
     409,
   );
   expect(await statusFor("b".repeat(43), "free@example.com")).toBe(401);
-  expect(findUserByToken(db, token, Date.now())).toMatchObject({ email });
-  expect(await startSession(db, keysFor(email), Date.now())).not.toBeNull();
+  expect(await findTokenUser(token)).toMatchObject({ email });
+  expect(await trySignIn(keysFor(email))).not.toBeNull();
 });
 
 test("a user deletes their account and data, but only with their password", async () => {
@@ -615,11 +646,11 @@ test("a user deletes their account and data, but only with their password", asyn
     ).status;
 
   expect(await deleteAccount("b".repeat(43))).toBe(401);
-  expect(listUserDatabases(db, user.id)).toHaveLength(1);
-  expect(findUserByToken(db, token, Date.now())).toEqual(user);
+  expect(await databasesOf(user.id)).toHaveLength(1);
+  expect(await findTokenUser(token)).toEqual(user);
 
   expect(await deleteAccount(keysFor(email).authKey)).toBe(204);
-  expect(listUserDatabases(db, user.id)).toEqual([]);
-  expect(findUserByToken(db, token, Date.now())).toBeNull();
-  expect(await startSession(db, keysFor(email), Date.now())).toBeNull();
+  expect(await databasesOf(user.id)).toEqual([]);
+  expect(await findTokenUser(token)).toBeNull();
+  expect(await trySignIn(keysFor(email))).toBeNull();
 });

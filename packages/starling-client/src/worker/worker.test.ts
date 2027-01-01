@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, test, vi } from "vitest";
 import { openMemory, type Db, type Tx } from "@byearlybird/starling-db";
 import { createWorkerClient } from "./client";
 import { defineDatabase } from "./database";
@@ -306,7 +306,7 @@ test("a refused sync keeps its status, and one with no answer is offline until a
 });
 
 test("a sync that the server refuses is logged once, but not one that's offline or signed out", async () => {
-  const logged = spyOn(console, "error").mockImplementation(() => {});
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
     let answer = (): Response => {
       throw new TypeError("Failed to fetch");

@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { createAccountKey } from "@starling/account-key";
 import {
   createStarlingClient,
@@ -9,23 +10,13 @@ import {
   memoryWorker,
   type Files,
 } from "@byearlybird/starling-client/worker/memory";
-import { afterAll, expect, test } from "bun:test";
-import { createApi } from "./api";
-import { openTestDatabase } from "./test-database";
+import { expect, test, vi } from "vitest";
+import { fetchStarling, withDatabase } from "./test-starling";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
 
-const db = openTestDatabase();
-const server = Bun.serve({
-  port: 0,
-  fetch: createApi({
-    db,
-    adminPassword: "correct horse battery",
-    allowedOrigins: "*",
-    dashboardName: "Starling",
-  }),
-});
-afterAll(() => server.stop(true));
+const STARLING_URL = "http://localhost";
+vi.stubGlobal("fetch", fetchStarling);
 
 const password = "a long enough password";
 
@@ -71,7 +62,7 @@ function createDevice() {
 
   function loadPage() {
     const { client, account } = createStarlingClient(databases, {
-      url: server.url.href,
+      url: STARLING_URL,
       storage,
       worker: () => memoryWorker(databases, files),
       open: { notes: () => "notes", folder: (id: string) => `folder-${id}` },
@@ -103,21 +94,19 @@ function userIdOf({ account }: Page): string {
   return account.session.user.id;
 }
 
-async function until(isDone: () => Promise<boolean>): Promise<void> {
-  while (!(await isDone())) await Bun.sleep(5);
-}
-
 /** All that the server holds of a user's database, as text. */
 function readStored(userId: string, name: string): Promise<string> {
-  const chunks = db.sql
-    .exec<{ bytes: ArrayBuffer }>(
-      `SELECT bytes FROM database_chunks JOIN databases ON databases.id = database_id
-       WHERE user_id = ? AND name = ? ORDER BY position`,
-      userId,
-      name,
-    )
-    .toArray();
-  return new Blob(chunks.map((chunk) => chunk.bytes)).text();
+  return withDatabase((db) => {
+    const chunks = db.sql
+      .exec<{ bytes: ArrayBuffer }>(
+        `SELECT bytes FROM database_chunks JOIN databases ON databases.id = database_id
+         WHERE user_id = ? AND name = ? ORDER BY position`,
+        userId,
+        name,
+      )
+      .toArray();
+    return new Blob(chunks.map((chunk) => chunk.bytes)).text();
+  });
 }
 
 test.concurrent(
@@ -206,7 +195,7 @@ test.concurrent(
     if (session.kind !== "signed-in")
       throw new Error("Expected to be signed in");
     const askWhose = () =>
-      fetch(new URL("/api/auth/user", server.url), {
+      fetch(`${STARLING_URL}/api/auth/user`, {
         headers: { authorization: `Bearer ${session.token}` },
       });
     expect((await askWhose()).status).toBe(200);
@@ -243,7 +232,9 @@ test.concurrent(
 
     device.allowRemoves();
     device.loadPage();
-    await until(async () => (await device.listFiles()).length === 0);
+    await vi.waitFor(async () => expect(await device.listFiles()).toEqual([]), {
+      timeout: 10_000,
+    });
   },
 );
 
@@ -265,11 +256,11 @@ test.concurrent(
     const signingUp = signUp(page, "second-tab@example.com");
     await paused.promise;
     // Time for `notes` to be filled.
-    await Bun.sleep(200);
+    await sleep(200);
     const files = await device.listFiles();
     expect(files).toHaveLength(3);
     device.loadPage();
-    await Bun.sleep(50); // Time for that page to look for old files.
+    await sleep(50); // Time for that page to look for old files.
     expect(await device.listFiles()).toEqual(files);
 
     resumed.resolve();
@@ -358,9 +349,11 @@ test.concurrent(
         email: "held@example.com",
       }),
     ).rejects.toMatchObject({ code: "EMAIL_TAKEN" });
-    const tokens = db.sql
-      .exec("SELECT token_hash FROM tokens WHERE user_id = ?", userIdOf(page))
-      .toArray();
+    const tokens = await withDatabase((db) =>
+      db.sql
+        .exec("SELECT token_hash FROM tokens WHERE user_id = ?", userIdOf(page))
+        .toArray(),
+    );
     expect(tokens).toHaveLength(1);
     await page.notes().sync();
   },
@@ -412,10 +405,8 @@ test.concurrent(
 test("offline, the session lasts until the user signs out", async () => {
   const device = createDevice();
   await signUp(device.loadPage(), "offline@example.com");
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = Object.assign(
-    () => Promise.reject(new TypeError("Failed to fetch")),
-    { preconnect: realFetch.preconnect },
+  vi.stubGlobal("fetch", () =>
+    Promise.reject(new TypeError("Failed to fetch")),
   );
   try {
     const { account, notes } = device.loadPage();
@@ -430,6 +421,6 @@ test("offline, the session lasts until the user signs out", async () => {
     expect(await device.listFiles()).toEqual([]);
     expect(device.loadPage().account.session.kind).toBe("signed-out");
   } finally {
-    globalThis.fetch = realFetch;
+    vi.stubGlobal("fetch", fetchStarling);
   }
 });
