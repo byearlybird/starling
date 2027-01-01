@@ -1,4 +1,4 @@
-/** What a store's `db` starts with. Deleting a user relies on foreign keys being on. */
+/** Needs foreign keys on, as deleting a user relies on them to revoke their tokens. */
 export const CREATE_TABLES = `
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -14,11 +14,11 @@ export const CREATE_TABLES = `
     user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     expires_at_ms INTEGER NOT NULL
   ) STRICT;
+  CREATE INDEX IF NOT EXISTS tokens_user_id ON tokens (user_id);
 
   CREATE TABLE IF NOT EXISTS resets (
     user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
     secret_hash TEXT NOT NULL UNIQUE,
     expires_at_ms INTEGER NOT NULL
   ) STRICT;
-  CREATE INDEX IF NOT EXISTS tokens_user_id ON tokens (user_id);
 `;

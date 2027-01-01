@@ -3,8 +3,8 @@ import type { Collection, UserDatabase } from "@starling/contract";
 
 export type Store = {
   /**
-   * Has the tables of `CREATE_TABLES`. Synchronous, as what the API checks, such as that a user still
-   * exists, must hold until it has acted on it.
+   * Has the tables of `CREATE_TABLES`. Synchronous, so that what the API checks, such as that a user
+   * exists, holds until it has acted on it.
    */
   db: Database;
   userDatabases: UserDatabases;
@@ -15,7 +15,6 @@ export type SqlValue = string | number | null;
 
 /** SQLite, with each `?` in the SQL filled by the next of `params`. */
 export type Database = {
-  /** The first row, or `null` if there is none. */
   get: <Row>(sql: string, ...params: SqlValue[]) => Row | null;
   all: <Row>(sql: string, ...params: SqlValue[]) => Row[];
   /** `changes` counts rows of the table only, not of its indexes or those a cascade deletes. */
@@ -23,9 +22,6 @@ export type Database = {
   /** Undoes everything `act` did if it throws. */
   transaction: <Result>(act: () => Result) => Result;
 };
-
-/** Databases kept in the same process answer at once, and those kept elsewhere later. */
-type MaybePromise<Value> = Value | Promise<Value>;
 
 export type SyncResult =
   | { kind: "synced"; reply: SyncReply }
@@ -37,18 +33,18 @@ export type SyncResult =
  */
 export type UserDatabases = {
   /**
-   * The first sync makes the database. Called as soon as the user is known to exist, so a store that
-   * answers later must see to it that a sync can't bring back what `deleteAll` has deleted.
+   * The first sync makes the database. One that's under way during `deleteAll` mustn't bring the
+   * database back.
    */
   answerSync: (
     userId: string,
     name: string,
     request: SyncRequest,
-  ) => MaybePromise<SyncResult>;
+  ) => Promise<SyncResult>;
   /** Sorted by name. */
-  list: (userId: string) => MaybePromise<UserDatabase[]>;
+  list: (userId: string) => Promise<UserDatabase[]>;
   /** `null` if the user has no such database, whatever the name. */
-  read: (userId: string, name: string) => MaybePromise<Collection[] | null>;
-  /** Does nothing if the user has none. Synchronous, so the user can be deleted at the same moment. */
+  read: (userId: string, name: string) => Promise<Collection[] | null>;
+  /** Synchronous, so the user can be deleted in the same moment. */
   deleteAll: (userId: string) => void;
 };

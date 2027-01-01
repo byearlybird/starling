@@ -32,9 +32,9 @@ export function createUserDatabases(usersDir: string): UserDatabases {
   };
 
   return {
-    list,
+    list: async (userId) => list(userId),
 
-    answerSync(userId, name, request) {
+    async answerSync(userId, name, request) {
       mkdirSync(userDirFor(userId), { recursive: true });
       const db = open(pathFor(userId, name));
       try {
@@ -51,7 +51,7 @@ export function createUserDatabases(usersDir: string): UserDatabases {
       }
     },
 
-    read(userId, name) {
+    async read(userId, name) {
       // Opening a missing one would create it, and any other name could lead out of the directory.
       const isListed = list(userId).some((database) => database.name === name);
       if (!isListed) return null;
