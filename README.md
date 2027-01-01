@@ -6,7 +6,12 @@ A backend-as-a-service in a box. So far: user accounts and tokens for your app, 
 
 ```bash
 bun install
-cp apps/starling/.env.example apps/starling/.env   # then set ADMIN_PASSWORD
+cp apps/starling/.env.example apps/starling/.env
+```
+
+Set `ADMIN_PASSWORD` in that `.env`, then:
+
+```bash
 bun dev
 ```
 
@@ -31,7 +36,12 @@ Use the Workers Paid plan, as checking a password takes more CPU time than the f
 
 ```bash
 cd apps/starling
-cp .env.example .env.production.local   # then set a strong ADMIN_PASSWORD
+cp .env.example .env.production.local
+```
+
+Set a strong `ADMIN_PASSWORD` in `.env.production.local`, then:
+
+```bash
 bunx cf auth login
 bun run deploy --secrets-file .env.production.local
 ```
