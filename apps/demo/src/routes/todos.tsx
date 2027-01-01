@@ -18,7 +18,7 @@ import {
   ScrollArea,
   ScrollAreaViewport,
 } from "@byearlybird/ui";
-import { ListChecksIcon } from "@phosphor-icons/react";
+import { ListChecksIcon } from "lucide-react";
 import type { Session } from "@byearlybird/starling-client";
 import { useState, type FormEvent } from "react";
 import {

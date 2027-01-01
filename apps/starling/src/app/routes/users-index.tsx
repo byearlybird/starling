@@ -1,6 +1,6 @@
 import { createPage } from "@byearlybird/router/react";
 import { EmptyState } from "@byearlybird/ui";
-import { UserIcon } from "@phosphor-icons/react";
+import { UserIcon } from "lucide-react";
 
 export const usersIndexPage = createPage({
   component: () => (

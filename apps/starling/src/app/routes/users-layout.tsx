@@ -11,7 +11,7 @@ import {
   SidebarNav,
   SidebarNavItem,
 } from "@byearlybird/ui";
-import { MagnifyingGlassIcon, UsersIcon } from "@phosphor-icons/react";
+import { SearchIcon, UsersIcon } from "lucide-react";
 import type { User } from "@starling/contract";
 import { use, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DashboardNameContext } from "../dashboard-name";
@@ -96,7 +96,7 @@ function UserSearch({
       <form role="search" onSubmit={handleSubmit}>
         <InputGroup>
           <InputIcon>
-            <MagnifyingGlassIcon />
+            <SearchIcon />
           </InputIcon>
           <Input
             type="search"

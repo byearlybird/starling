@@ -1,5 +1,5 @@
 import { EmptyState, NavTabs, NavTabsItem } from "@byearlybird/ui";
-import { FilesIcon } from "@phosphor-icons/react";
+import { FilesIcon } from "lucide-react";
 import type { Collection } from "@starling/contract";
 import { RecordsTable } from "./records-table";
 

@@ -1,3 +1,4 @@
+import { LucideProvider } from "lucide-react";
 import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { logUnexpectedError } from "./client";
@@ -15,7 +16,9 @@ const elem = document.getElementById("root")!;
 const app = (
   <StrictMode>
     <DashboardNameContext value={dashboardName}>
-      <router.Routes />
+      <LucideProvider strokeWidth={1.5}>
+        <router.Routes />
+      </LucideProvider>
     </DashboardNameContext>
   </StrictMode>
 );

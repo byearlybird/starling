@@ -24,10 +24,10 @@
         "@byearlybird/router": "^0.5.1",
         "@byearlybird/starling-client": "workspace:*",
         "@byearlybird/starling-db": "^0.9.0",
-        "@byearlybird/ui": "^0.10.0",
+        "@byearlybird/ui": "^0.12.0",
         "@fontsource-variable/besley": "^6.0.1",
         "@fontsource-variable/schibsted-grotesk": "^6.0.2",
-        "@phosphor-icons/react": "^2.1.10",
+        "lucide-react": "^1.97.0",
         "react": "^19",
         "react-dom": "^19",
         "tailwindcss": "^4.1.11",
@@ -39,7 +39,7 @@
       "dependencies": {
         "@byearlybird/router": "^0.5.1",
         "@byearlybird/starling-db": "^0.9.0",
-        "@byearlybird/ui": "^0.10.0",
+        "@byearlybird/ui": "^0.12.0",
         "@fontsource-variable/besley": "^6.0.1",
         "@fontsource-variable/schibsted-grotesk": "^6.0.2",
         "@orpc/client": "^1.17.4",
@@ -47,10 +47,10 @@
         "@orpc/openapi": "^1.17.4",
         "@orpc/openapi-client": "^1.17.4",
         "@orpc/server": "^1.17.4",
-        "@phosphor-icons/react": "^2.1.10",
         "@starling/account-key": "workspace:*",
         "@starling/contract": "workspace:*",
         "bun-plugin-tailwind": "^0.1.2",
+        "lucide-react": "^1.97.0",
         "nanostores": "^1.5.5",
         "react": "^19",
         "react-dom": "^19",
@@ -113,7 +113,7 @@
 
     "@byearlybird/starling-db": ["@byearlybird/starling-db@0.9.0", "", {}, "sha512-ZPkdwVg1ss3rur4bsEavKUekSr54y+8A1/iir7/zYlCewwVPiLDdwQLrjPrndVBgYe9ILWIKNj0lneKair1J5g=="],
 
-    "@byearlybird/ui": ["@byearlybird/ui@0.10.0", "", { "dependencies": { "@base-ui/react": "1.10.0", "@phosphor-icons/react": "^2.1.10", "class-variance-authority": "^0.7.1" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-9ULD3Wj+dEYOaLmhuW73II6AmCVQ3pVpdIXWYIxCa9TwQHE64wfGXsgu3F5DHuIatenn9UzVmCSMUVnQiwnAIA=="],
+    "@byearlybird/ui": ["@byearlybird/ui@0.12.0", "", { "dependencies": { "@base-ui/react": "1.10.0", "class-variance-authority": "^0.7.1", "lucide-react": "^1.97.0" }, "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8", "tailwindcss": "^4.3.3" } }, "sha512-jdFLE7I6W/6+JfnoaDGydioMRtdUHVpYaq2GH0uG5+qmpioA/8SlzGvpZ8dSql5InM4kojJOi/fwA555D57rzA=="],
 
     "@floating-ui/core": ["@floating-ui/core@1.8.1", "", { "dependencies": { "@floating-ui/utils": "^0.2.13" } }, "sha512-ICELHXRERaMRzWhB8/3NbOyS+2C/bCmb1xblaZnXoI8Uv5L1vRLtw7ZHKKWC3OXstsWfBxQQRYFWnJbE4pR1lA=="],
 
@@ -158,8 +158,6 @@
     "@orpc/standard-server-node": ["@orpc/standard-server-node@1.17.4", "", { "dependencies": { "@orpc/shared": "1.17.4", "@orpc/standard-server": "1.17.4", "@orpc/standard-server-fetch": "1.17.4" } }, "sha512-R5feaOtcD3HS8PIsq9FHVX3Fdhgp4TywFPcahHvGdceENOnrnf5e2DWpazD7t9mf3YGTkq2QssiV+qnisoE/EA=="],
 
     "@orpc/standard-server-peer": ["@orpc/standard-server-peer@1.17.4", "", { "dependencies": { "@orpc/shared": "1.17.4", "@orpc/standard-server": "1.17.4" } }, "sha512-Y0bEb8w6dU86qehCirH7n2/wbs9ScEKzHy/LV2DQxI5XbshomoNpTPEnAtMJFA/+sSJu6dcl8R0r+0PPQXkXOA=="],
-
-    "@phosphor-icons/react": ["@phosphor-icons/react@2.1.10", "", { "peerDependencies": { "react": ">= 16.8", "react-dom": ">= 16.8" } }, "sha512-vt8Tvq8GLjheAZZYa+YG/pW7HDbov8El/MANW8pOAz4eGxrwhnbfrQZq0Cp4q8zBEu8NIhHdnr+r8thnfRSNYA=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
@@ -246,6 +244,8 @@
     "happy-dom": ["happy-dom@21.0.4", "", { "dependencies": { "@types/node": ">=20.0.0", "@types/whatwg-mimetype": "^3.0.2", "@types/ws": "^8.18.1", "buffer-image-size": "^0.6.4", "entities": "^7.0.1", "whatwg-mimetype": "^3.0.0", "ws": "^8.21.0" } }, "sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw=="],
 
     "json-schema-typed": ["json-schema-typed@8.0.2", "", {}, "sha512-fQhoXdcvc3V28x7C7BMs4P5+kNlgUURe2jmUT1T//oBRMDrqy1QPelJimwZGo7Hg9VPV3EQV5Bnq4hbFy2vetA=="],
+
+    "lucide-react": ["lucide-react@1.98.0", "", { "peerDependencies": { "@types/react": "*", "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react"] }, "sha512-jqgXiyPvRkzU3rubWiLkUdxKnpbqINIL7CEFJVgky/uXlGtWDwKNkWsDgFF06ZrLmOSSDoQoxDkt/VtMtnk1xQ=="],
 
     "nanostores": ["nanostores@1.5.5", "", {}, "sha512-FixtE239Gl6Gz0ZGCK0WzvNwObNCIwVT+L7zQcf1QgcA6AzBxblzqe9OT88qiucNkhsjSOqiogSaF5jVbJiqSA=="],
 

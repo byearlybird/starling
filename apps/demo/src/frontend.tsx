@@ -1,3 +1,4 @@
+import { LucideProvider } from "lucide-react";
 import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import "./index.css";
@@ -6,7 +7,9 @@ import { router } from "./router";
 const elem = document.getElementById("root")!;
 const app = (
   <StrictMode>
-    <router.Routes />
+    <LucideProvider strokeWidth={1.5}>
+      <router.Routes />
+    </LucideProvider>
   </StrictMode>
 );
 
