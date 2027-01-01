@@ -11,7 +11,7 @@ import {
   type Files,
 } from "@byearlybird/starling-client/worker/memory";
 import { expect, test, vi } from "vitest";
-import { fetchStarling, withDatabase } from "./test-starling";
+import { fetchStarling, readStored, withDatabase } from "./test-starling";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
 
@@ -92,21 +92,6 @@ function userIdOf({ account }: Page): string {
   if (account.session.kind === "signed-out")
     throw new Error("Nobody is signed in");
   return account.session.user.id;
-}
-
-/** All that the server holds of a user's database, as text. */
-function readStored(userId: string, name: string): Promise<string> {
-  return withDatabase((db) => {
-    const chunks = db.sql
-      .exec<{ bytes: ArrayBuffer }>(
-        `SELECT bytes FROM database_chunks JOIN databases ON databases.id = database_id
-         WHERE user_id = ? AND name = ? ORDER BY position`,
-        userId,
-        name,
-      )
-      .toArray();
-    return new Blob(chunks.map((chunk) => chunk.bytes)).text();
-  });
 }
 
 test.concurrent(

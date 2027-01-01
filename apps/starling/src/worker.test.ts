@@ -1,6 +1,6 @@
 import { evictDurableObject } from "cloudflare:test";
 import { expect, test } from "vitest";
-import { starling, withDatabase } from "./api/test-starling";
+import { accounts, withDatabase } from "./api/test-starling";
 import { createUser, findUser } from "./api/user-store";
 
 test("users outlast a restart", async () => {
@@ -17,6 +17,6 @@ test("users outlast a restart", async () => {
     ),
   );
   if (!user) throw new Error("expected a new user");
-  await evictDurableObject(starling);
+  await evictDurableObject(accounts);
   expect(await withDatabase((db) => findUser(db, user.id))).toEqual(user);
 });

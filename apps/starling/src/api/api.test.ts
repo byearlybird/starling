@@ -1,19 +1,27 @@
 import { openMemory, sync, type SyncReply } from "@byearlybird/starling-db";
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   createSessionToken,
   deriveSessionKey,
   isSessionTokenValid,
   SESSION_DURATION_MS,
 } from "./admin-session";
-import { createApi } from "./api";
+import { createAccountsApi, createSyncApi } from "./api";
 import type { Reset, Session, User, UserDetails } from "@starling/contract";
-import { fetchStarling, withDatabase } from "./test-starling";
-import { listUserDatabases } from "./user-databases";
+import { SyncedDatabase } from "../synced-database";
+import {
+  accounts,
+  fetchStarling,
+  readStored,
+  withDatabase,
+} from "./test-starling";
+import { findSyncedDatabase, listUserDatabases } from "./user-databases";
 import {
   createReset,
   createUser,
+  deleteUser,
   findUserByReset,
   findUserByToken,
   issueToken,
@@ -159,15 +167,20 @@ test("a token in use outlives its first expiry, but an expired one stays expired
 test("the auth and sync APIs can be called from any origin, or only from those listed", async () => {
   const allowed = "https://app.example.com";
   const elsewhere = "https://elsewhere.example";
-  const callRestricted = (request: Request) =>
-    withDatabase((db) =>
-      createApi({
+  const allowedOrigins = [allowed, "http://localhost:3001"];
+  const callRestricted = (request: Request) => {
+    if (request.url.includes("/api/databases/")) {
+      return createSyncApi(allowedOrigins)(request);
+    }
+    return withDatabase((db) =>
+      createAccountsApi({
         db,
         adminPassword,
-        allowedOrigins: [allowed, "http://localhost:3001"],
+        allowedOrigins,
         dashboardName: "Starling",
       })(request),
     );
+  };
   for (const [method, path] of [
     ["OPTIONS", "/api/auth/sign-in"],
     ["GET", "/api/auth/user"],
@@ -223,7 +236,7 @@ test("a refusal says why, such as an app sending the password itself", async () 
 
 test("too many attempts are refused, invalid ones included, until a stated time", async () => {
   // Its own, so that no other test runs out of attempts.
-  const limited = exports.Starling.getByName("limited");
+  const limited = exports.Accounts.getByName("limited");
   const attempt = () =>
     limited.fetch(createRequest("POST", "/api/auth/sign-in", { body: {} }));
   for (let i = 0; i < 20; i++) expect((await attempt()).status).toBe(400);
@@ -250,6 +263,10 @@ const databasesOf = (userId: string) =>
 
 const trySignIn = (keys: Parameters<typeof startSession>[1]) =>
   withDatabase((db) => startSession(db, keys, Date.now()));
+
+/** Starling deletes the data just after it answers. */
+const expectDataDeleted = (userId: string, name: string) =>
+  vi.waitFor(async () => expect(await readStored(userId, name)).toBe(""));
 
 /** A copy of a database, as an app on one of the user's devices holds it. */
 async function openDevice(token: string, database: string) {
@@ -309,12 +326,12 @@ test("a sync needs a token and a plain database name", async () => {
 
 test("a sync request that StarlingDB can't read is refused, with the reason", async () => {
   const { token } = await createSignedInUser("unreadable@example.com");
-  const refusalOf = async (body: string) => {
+  const refusalOf = async (body: string, type = "application/json") => {
     const response = await fetchStarling(
       "http://localhost/api/databases/notes/sync",
       {
         method: "POST",
-        headers: { "content-type": "application/json", ...bearer(token) },
+        headers: { "content-type": type, ...bearer(token) },
         body,
       },
     );
@@ -323,6 +340,7 @@ test("a sync request that StarlingDB can't read is refused, with the reason", as
   };
 
   expect(await refusalOf("not json")).toContain("Malformed");
+  expect(await refusalOf('{"v":3}', "text/csv")).toContain("JSON");
   expect(await refusalOf('{"v":3,"ranges":"abc"}')).toContain("`ranges`");
   expect(await refusalOf('{"v":2}')).toContain("version 2");
   // A bad record is the request's fault too, and not damage in the server's file.
@@ -367,7 +385,8 @@ test("the admin sees a user's databases, and deletes them, the user and their to
   expect(await listUsers()).not.toContainEqual(user);
   expect(await findTokenUser(token)).toBeNull();
   expect((await call("GET", userPath, { headers })).status).toBe(404);
-  expect(await databasesOf(user.id)).toEqual([]);
+  await expectDataDeleted(user.id, "notes");
+  await expectDataDeleted(user.id, "work");
 });
 
 test("the admin reads what a user's database holds, up to 100 records a collection", async () => {
@@ -540,7 +559,7 @@ test("starting over deletes the user's data, and gives them a new ID", async () 
     body: { secret, keys: newKeys },
   });
 
-  expect(await databasesOf(user.id)).toEqual([]);
+  await expectDataDeleted(user.id, "notes");
   expect(await findTokenUser(token)).toBeNull();
   const signIn = await call("POST", "/api/auth/sign-in", {
     body: { email, authKey: newKeys.authKey },
@@ -650,7 +669,69 @@ test("a user deletes their account and data, but only with their password", asyn
   expect(await findTokenUser(token)).toEqual(user);
 
   expect(await deleteAccount(keysFor(email).authKey)).toBe(204);
-  expect(await databasesOf(user.id)).toEqual([]);
+  await expectDataDeleted(user.id, "notes");
   expect(await findTokenUser(token)).toBeNull();
   expect(await trySignIn(keysFor(email))).toBeNull();
+});
+
+test("a sync that arrives after its user was deleted doesn't bring the data back", async () => {
+  const { user, token } = await createSignedInUser("late@example.com");
+  const device = await openDevice(token, "notes");
+  device.add("n1", "on its way");
+  await device.sync();
+  const headers = await signInAsAdmin();
+  await call("DELETE", `/api/admin/users/${user.id}`, { headers });
+  await expectDataDeleted(user.id, "notes");
+
+  const result = await findSyncedDatabase(user.id, "notes").answerSync({
+    v: 3,
+  });
+  expect(result).toEqual({ kind: "deleted" });
+  expect(await readStored(user.id, "notes")).toBe("");
+});
+
+test("data that couldn't be deleted with its user is tried again", async () => {
+  const { user, token } = await createSignedInUser("retried@example.com");
+  await createDatabase(token, "notes");
+  await createDatabase(token, "work");
+  const failure = vi
+    .spyOn(SyncedDatabase.prototype, "delete")
+    .mockRejectedValueOnce(new Error("unreachable"));
+  vi.spyOn(console, "error").mockImplementationOnce(() => {});
+
+  await withDatabase((db) => deleteUser(db, user.id));
+  await vi.waitFor(async () => {
+    await runDurableObjectAlarm(accounts);
+    expect(await readStored(user.id, "notes")).toBe("");
+    expect(await readStored(user.id, "work")).toBe("");
+  });
+  expect(failure).toHaveBeenCalledTimes(3);
+});
+
+test("a sync that fails partway changes nothing", async () => {
+  const { user, token } = await createSignedInUser("partway@example.com");
+  const device = await openDevice(token, "notes");
+  device.add("n1", "from before");
+  await device.sync();
+  const before = await readStored(user.id, "notes");
+
+  const database = findSyncedDatabase(user.id, "notes");
+  await runInDurableObject(database, (instance, { storage }) => {
+    vi.spyOn(storage.kv, "put").mockImplementationOnce(() => {
+      throw new Error("the disk is full");
+    });
+    expect(() =>
+      instance.answerSync({
+        v: 3,
+        changes: [
+          {
+            collection: "notes",
+            id: "n2",
+            record: '1.c9c5968f1c72\ntext "half written"',
+          },
+        ],
+      }),
+    ).toThrow("the disk is full");
+  });
+  expect(await readStored(user.id, "notes")).toBe(before);
 });

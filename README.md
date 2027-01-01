@@ -38,7 +38,7 @@ bun run deploy --secrets-file .env.production.local
 
 It prints Starling's address, and the dashboard is at `/admin`. To update Starling, run `bun run deploy`, which keeps the settings.
 
-All of its data is in one [Durable Object](https://developers.cloudflare.com/durable-objects/), which holds up to 10 GB. Cloudflare can restore it to any point in the last 30 days, but deleting the Worker deletes the data and those backups with it.
+Its data is in [Durable Objects](https://developers.cloudflare.com/durable-objects/): one for all the accounts, and one for each database that a user syncs. Each holds up to 10 GB, and Cloudflare can restore each to any point in the last 30 days. Deleting the Worker deletes them all, and those backups too.
 
 The demo is a Worker too, with only files to serve. From `apps/demo`, with Starling's address:
 
