@@ -75,14 +75,9 @@ export default {
 
 ## In your own routes
 
-The app sends the user's token as `Authorization: Bearer <token>`, and a route reads who they are and what they've synced:
+The app sends the user's token as `Authorization: Bearer <token>`, and a route reads who they are:
 
 ```ts
 const user = await starling.authenticate(req); // null without a good token
 if (!user) return new Response(null, { status: 401 });
-
-const collections = await starling.readDatabase(user.id, "notes"); // null if they have none
 ```
-
-- **A private field is still encrypted,** as only the user's devices hold its key.
-- **A route can't write to a database.** Only a device can, by syncing.

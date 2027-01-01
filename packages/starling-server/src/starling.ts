@@ -1,11 +1,10 @@
-import type { Collection, User } from "@starling/contract";
+import type { User } from "@starling/contract";
 import { createApi } from "./api/api";
 import { findSignedInUser } from "./api/bearer-token";
 import type { AllowedOrigins } from "./api/cors";
 import type { HandleRequest } from "./api/handle-request";
 import type { TrustProxy } from "./api/rate-limit";
 import type { Store } from "./api/store";
-import { findUser } from "./api/user-store";
 
 export type StarlingOptions = {
   /** Holds the accounts and every user's databases, such as `sqlite({ path: "data" })`. */
@@ -30,11 +29,6 @@ export type Starling = {
    * or `null` if it carries none that's good. Counts as a use of the token, which keeps it alive.
    */
   authenticate: (req: Request) => User | null;
-  /**
-   * `null` if there's no such user or database. A private field holds what the user's device
-   * encrypted, which Starling can't read.
-   */
-  readDatabase: (userId: string, name: string) => Promise<Collection[] | null>;
   /** Closes the store, so no request can be answered after this. */
   close: () => void;
 };
@@ -64,11 +58,6 @@ export function createStarling({
       dashboardName,
     }),
     authenticate: (req) => findSignedInUser(store.db, req.headers),
-    readDatabase: async (userId, name) => {
-      // The ID may become a path, so it has to be a user's.
-      if (!findUser(store.db, userId)) return null;
-      return store.userDatabases.read(userId, name);
-    },
     close: () => store.close(),
   };
 }

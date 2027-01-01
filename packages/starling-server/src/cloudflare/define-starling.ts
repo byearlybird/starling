@@ -2,7 +2,7 @@
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference
 /// <reference path="./cloudflare-workers.d.ts" />
 import type { DurableObjectState } from "@cloudflare/workers-types";
-import type { Collection, User } from "@starling/contract";
+import type { User } from "@starling/contract";
 import { DurableObject } from "cloudflare:workers";
 import {
   createStarling,
@@ -27,9 +27,8 @@ export type CloudflareStarling = {
   StarlingDatabase: DurableObjectClass;
   /** Answers every path under `/api`. */
   handle: (req: Request) => Promise<Response>;
-  /** As `Starling`'s, but each asks the accounts' object. */
+  /** As `Starling`'s, but it asks the accounts' object. */
   authenticate: (req: Request) => Promise<User | null>;
-  readDatabase: (userId: string, name: string) => Promise<Collection[] | null>;
 };
 
 /** Starling in an app's Worker. Each of its objects reads the options from its own `env`. */
@@ -64,10 +63,6 @@ export function defineStarling<Env>(
       );
     }
 
-    readDatabase(userId: string, name: string): Promise<Collection[] | null> {
-      return this.starling.readDatabase(userId, name);
-    }
-
     alarm(): Promise<void> {
       return deleteLeftDatabases(this.ctx.storage);
     }
@@ -79,6 +74,5 @@ export function defineStarling<Env>(
     handle: (req) => findAccounts().fetch(req),
     authenticate: (req) =>
       findAccounts().authenticate(req.headers.get("authorization")),
-    readDatabase: (userId, name) => findAccounts().readDatabase(userId, name),
   };
 }

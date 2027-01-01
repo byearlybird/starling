@@ -1,4 +1,4 @@
-import type { Collection, User } from "@starling/contract";
+import type { User } from "@starling/contract";
 import { exports } from "cloudflare:workers";
 import type { StarlingDatabase } from "./starling-database";
 
@@ -18,10 +18,6 @@ const objects = exports as {
   StarlingAccounts: Namespace<{
     fetch: (req: Request) => Promise<Response>;
     authenticate: (authorization: string | null) => User | null;
-    readDatabase: (
-      userId: string,
-      name: string,
-    ) => Promise<Collection[] | null>;
   }>;
   StarlingDatabase: Namespace<StarlingDatabase>;
 };

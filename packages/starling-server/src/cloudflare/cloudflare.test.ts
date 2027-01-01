@@ -122,20 +122,12 @@ test("accounts and databases outlast a restart, and the admin sees them", async 
   });
 });
 
-test("the Worker's own route learns who sent a request, and reads their database", async () => {
+test("the Worker's own route learns who sent a request", async () => {
   const { user, token } = await signUp("backend@example.com");
-  const device = await openDevice(token);
-  device.copy.insert("notes", "n1", { text: "a note" });
-  await device.sync();
 
-  const mine = await call("GET", "/my-notes", { headers: bearer(token) });
-  expect(await mine.json()).toMatchObject({
-    user,
-    collections: [
-      { name: "notes", records: [{ id: "n1", values: { text: "a note" } }] },
-    ],
-  });
-  expect((await call("GET", "/my-notes")).status).toBe(401);
+  const me = await call("GET", "/me", { headers: bearer(token) });
+  expect(await me.json()).toEqual(user);
+  expect((await call("GET", "/me")).status).toBe(401);
 });
 
 test("a taken email is refused, and a changed login replaces the old one", async () => {
