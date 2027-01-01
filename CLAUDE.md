@@ -56,7 +56,7 @@ Docs that drift from the code are worse than none, so keep them few and beside t
 
 Bun installs packages, runs scripts, formats, lints and checks types. Vite builds the apps, and Vitest tests everything.
 
-None of the apps run in Bun: Starling runs on Cloudflare Workers, and the pages in browsers. So use web APIs, and `node:` modules in `apps/starling/src/api`. Only `packages/starling-client` uses Bun's own API: in `build.ts`, as Vite doesn't make type declarations, and in `bundle-workers.ts`, for apps that Bun bundles.
+None of the apps run in Bun: Starling runs on Cloudflare Workers, and the pages in browsers. So use web APIs, and `node:` modules in `apps/starling/src/api`. Only `packages/starling-client/build.ts` uses Bun's own API, as Vite doesn't make type declarations.
 
 - `bun install`, `bun run <script>` and `bunx <package>`, never their `npm`, `yarn`, `pnpm` or `npx` equivalents.
 - `bun check`, never `tsc`. `bun check src/index.ts` checks one file and what it imports.

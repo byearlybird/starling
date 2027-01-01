@@ -15,8 +15,7 @@
     "./worker": "./src/worker/index.ts",
     "./worker/serve": "./src/worker/serve.ts",
     "./worker/memory": "./src/worker/memory.ts",
-    "./react": "./src/react/index.ts",
-    "./bundle-workers": "./src/bundle-workers.ts"
+    "./react": "./src/react/index.ts"
   },
   "scripts": {
     "build": "bun build.ts"
