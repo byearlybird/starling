@@ -18,9 +18,14 @@ export function openDatabaseFile(
     )
     .one().sizeBytes;
   let isChanged = false;
+  let lastChunk: { position: number; bytes: Uint8Array } | undefined;
 
-  /** Past the end of the file, a chunk is all zeros. */
+  /**
+   * Past the end of the file, a chunk is all zeros. Keeps the last one, as StarlingDB reads a file in
+   * smaller pages, mostly in order. Changing the bytes it returns changes the kept ones too.
+   */
   function readChunk(position: number): Uint8Array {
+    if (lastChunk?.position === position) return lastChunk.bytes;
     const [chunk] = sql
       .exec<{ bytes: ArrayBuffer }>(
         "SELECT bytes FROM database_chunks WHERE database_id = ? AND position = ?",
@@ -28,7 +33,11 @@ export function openDatabaseFile(
         position,
       )
       .toArray();
-    return chunk ? new Uint8Array(chunk.bytes) : new Uint8Array(CHUNK_BYTES);
+    const bytes = chunk
+      ? new Uint8Array(chunk.bytes)
+      : new Uint8Array(CHUNK_BYTES);
+    lastChunk = { position, bytes };
+    return bytes;
   }
 
   return {
@@ -76,18 +85,16 @@ export function openDatabaseFile(
         Date.now(),
         databaseId,
       );
-      isChanged = false;
     },
   };
 }
 
 type ChunkPart = {
-  /** Which chunk. */
   position: number;
-  /** The bytes of that chunk. */
+  /** Within the chunk. */
   start: number;
   end: number;
-  /** Where they are in the bytes being read or written. */
+  /** Within the bytes being read or written. */
   offset: number;
 };
 
