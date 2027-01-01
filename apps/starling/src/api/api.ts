@@ -6,7 +6,8 @@ import { admin } from "./routes/admin";
 import { deriveSessionKey } from "./admin-session";
 import { auth } from "./routes/auth";
 import { API_PATH, DATABASES_PATH } from "@starling/contract";
-import { withCors, type AllowedOrigins } from "./cors";
+import type { Settings } from "../settings";
+import { withCors } from "./cors";
 import type { Context } from "./orpc";
 import { reset } from "./routes/reset";
 import { sync } from "./routes/sync";
@@ -14,19 +15,14 @@ import {
   createRateLimiter,
   readClientKey,
   type Connection,
-  type TrustProxy,
 } from "./rate-limit";
 
 const MINUTE_MS = 60 * 1000;
 
-type ApiOptions = {
+type ApiOptions = Settings & {
   db: Database;
   usersDir: string;
-  adminPassword: string;
   secureCookie: boolean;
-  trustProxy: TrustProxy;
-  allowedOrigins: AllowedOrigins;
-  dashboardName: string;
 };
 
 export type HandleRequest = (

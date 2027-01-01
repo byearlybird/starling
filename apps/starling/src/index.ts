@@ -1,26 +1,17 @@
 import { serve } from "bun";
-import { mkdirSync } from "node:fs";
 import { API_PATH } from "@starling/contract";
-import { createApi } from "./api/api";
-import { openDatabase } from "./api/user-store";
 import dashboard from "./app/index.html";
 import { readSettings } from "./settings";
+import { createStarling } from "./starling";
 
 // `bun dev` passes --hot. Deploy with `bun start`.
 const isDevelopment =
   process.env.NODE_ENV !== "production" &&
   process.execArgv.some((flag) => flag === "--hot" || flag === "--watch");
 
-// Read first, so that a bad setting stops the server before it makes any files.
-const settings = readSettings(process.env);
-
-const DATA_DIR = "data";
-mkdirSync(DATA_DIR, { recursive: true });
-
-const handleApiRequest = createApi({
-  ...settings,
-  db: openDatabase(`${DATA_DIR}/sync.sqlite`),
-  usersDir: `${DATA_DIR}/users`,
+const starling = createStarling({
+  ...readSettings(process.env),
+  dataDir: "data",
   secureCookie: !isDevelopment,
 });
 
@@ -30,7 +21,7 @@ const server = serve({
     "/admin": dashboard,
     "/admin/*": dashboard,
     [`${API_PATH}/*`]: (req, server) =>
-      handleApiRequest(req, { remoteAddress: server.requestIP(req)?.address }),
+      starling.handle(req, { remoteAddress: server.requestIP(req)?.address }),
     // The health check that ONCE and Railway ask for.
     "/up": new Response("OK"),
   },
@@ -44,4 +35,7 @@ console.log(
 );
 
 // Without this, a container ignores being stopped, and is killed after a delay.
-process.once("SIGTERM", () => process.exit());
+process.once("SIGTERM", () => {
+  starling.close();
+  process.exit();
+});

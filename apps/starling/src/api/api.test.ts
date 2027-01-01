@@ -10,7 +10,7 @@ import {
   isSessionTokenValid,
   SESSION_DURATION_MS,
 } from "./admin-session";
-import { createApi } from "./api";
+import { createStarling } from "../starling";
 import type { Reset, Session, User, UserDetails } from "@starling/contract";
 import {
   createReset,
@@ -26,29 +26,38 @@ import {
 
 const adminPassword = "correct horse battery";
 const dashboardName = "Acme";
-const db = openDatabase(":memory:");
-const usersDir = mkdtempSync(path.join(tmpdir(), "sync-files-"));
+const dataDir = mkdtempSync(path.join(tmpdir(), "starling-api-"));
+const usersDir = path.join(dataDir, "users");
 const server = startServer();
+/** The server's own accounts, to make tokens and resets of any age. */
+const db = openDatabase(path.join(dataDir, "sync.sqlite"));
 afterAll(async () => {
-  await server.stop(true);
-  rmSync(usersDir, { recursive: true });
+  await server.stop();
+  db.close();
+  rmSync(dataDir, { recursive: true });
 });
 
 /** Each server counts rate limits afresh. */
 function startServer(allowedOrigins: AllowedOrigins = "*") {
-  const handle = createApi({
-    db,
-    usersDir,
+  const starling = createStarling({
+    dataDir,
     adminPassword,
     secureCookie: true,
     trustProxy: null,
     allowedOrigins,
     dashboardName,
   });
-  return Bun.serve({
+  const server = Bun.serve({
     port: 0,
-    fetch: (req) => handle(req, { remoteAddress: "10.0.0.1" }),
+    fetch: (req) => starling.handle(req, { remoteAddress: "10.0.0.1" }),
   });
+  return {
+    url: server.url,
+    stop: async () => {
+      await server.stop(true);
+      starling.close();
+    },
+  };
 }
 
 function call(
@@ -199,7 +208,7 @@ test("the auth and sync APIs can be called from any origin, or only from those l
       expect(unlisted.get("vary")).toContain("Origin");
     }
   } finally {
-    await restricted.stop(true);
+    await restricted.stop();
   }
 });
 
@@ -248,7 +257,7 @@ test("too many attempts are refused, invalid ones included, until a stated time"
     expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(refused.headers.get("access-control-allow-origin")).toBe("*");
   } finally {
-    await limited.stop(true);
+    await limited.stop();
   }
 });
 
