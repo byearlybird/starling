@@ -1,4 +1,6 @@
 import { bundleWorkers } from "@byearlybird/starling-client/bundle-workers";
+import { createStarling, sqlite } from "@byearlybird/starling-server";
+import { dashboard } from "@byearlybird/starling-server/dashboard";
 import { serve } from "bun";
 import index from "./index.html";
 
@@ -7,15 +9,25 @@ const isDevelopment =
   process.env.NODE_ENV !== "production" &&
   process.execArgv.some((flag) => flag === "--hot" || flag === "--watch");
 
-checkStarlingUrl();
+const starling = createStarling({
+  // Apart from the standalone Starling's, which `bun dev` also runs.
+  store: sqlite({ path: "data/demo" }),
+  adminPassword: readAdminPassword(),
+  secureCookie: !isDevelopment,
+  // The header that Railway's proxy puts the client's address in.
+  trustProxy: process.env.RAILWAY_ENVIRONMENT_NAME ? "x-real-ip" : null,
+  dashboardName: "Starling demo",
+});
 
 const workerFiles = await bundleWorker();
 
-// Only serves the page and its worker, which call Starling themselves, from the browser.
 const server = serve({
   port: process.env.PORT || 3001,
   routes: {
     "/*": index,
+    ...dashboard,
+    "/api/*": (req, server) =>
+      starling.handle(req, { remoteAddress: server.requestIP(req)?.address }),
     "/workers/:name": async ({ params }) => {
       // Bundled again in development, so reloading the page picks up a change.
       const files = isDevelopment ? await bundleWorker() : workerFiles;
@@ -28,16 +40,22 @@ const server = serve({
   reusePort: false,
 });
 
-console.log(`🚀 Demo running at ${server.url}`);
+console.log(
+  `🚀 Demo running at ${server.url}, with its dashboard at ${server.url}admin`,
+);
 
-/** Without this, a bad URL would only show in the browser. */
-function checkStarlingUrl(): void {
-  const url = process.env.BUN_PUBLIC_STARLING_URL;
-  if (!url || !/^https?:\/\//.test(url) || !URL.canParse(url)) {
-    throw new Error(
-      "Set BUN_PUBLIC_STARLING_URL to Starling's public address, such as https://starling.example.com",
-    );
+// Without this, a container ignores being stopped, and is killed after a delay.
+process.once("SIGTERM", () => {
+  starling.close();
+  process.exit();
+});
+
+function readAdminPassword(): string {
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password) {
+    throw new Error("Set the environment variable ADMIN_PASSWORD");
   }
+  return password;
 }
 
 async function bundleWorker(): Promise<Bun.BuildArtifact[]> {

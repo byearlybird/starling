@@ -2,12 +2,15 @@ import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
 import { API_PATH, DATABASES_PATH } from "@starling/contract";
-import type { Settings } from "../settings";
 import { deriveSessionKey } from "./admin-session";
-import { withCors } from "./cors";
+import { withCors, type AllowedOrigins } from "./cors";
 import type { HandleRequest } from "./handle-request";
 import type { Context } from "./orpc";
-import { createRateLimiter, readClientKey } from "./rate-limit";
+import {
+  createRateLimiter,
+  readClientKey,
+  type TrustProxy,
+} from "./rate-limit";
 import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
 import { reset } from "./routes/reset";
@@ -16,7 +19,14 @@ import type { Store } from "./store";
 
 const MINUTE_MS = 60 * 1000;
 
-type ApiOptions = Settings & { store: Store; secureCookie: boolean };
+type ApiOptions = Pick<
+  Context,
+  "adminPassword" | "secureCookie" | "dashboardName"
+> & {
+  store: Store;
+  trustProxy: TrustProxy;
+  allowedOrigins: AllowedOrigins;
+};
 
 const handler = new OpenAPIHandler(
   { auth, sync, admin, reset },

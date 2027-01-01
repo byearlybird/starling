@@ -1,9 +1,7 @@
+import { createStarling, sqlite } from "@byearlybird/starling-server";
+import { dashboard } from "@byearlybird/starling-server/dashboard";
 import { serve } from "bun";
-import { API_PATH } from "@starling/contract";
-import dashboard from "./app/index.html";
 import { readSettings } from "./settings";
-import { sqlite } from "./sqlite";
-import { createStarling } from "./starling";
 
 // `bun dev` passes --hot. Deploy with `bun start`.
 const isDevelopment =
@@ -19,9 +17,8 @@ const starling = createStarling({
 const server = serve({
   port: process.env.PORT || 3000,
   routes: {
-    "/admin": dashboard,
-    "/admin/*": dashboard,
-    [`${API_PATH}/*`]: (req, server) =>
+    ...dashboard,
+    "/api/*": (req, server) =>
       starling.handle(req, { remoteAddress: server.requestIP(req)?.address }),
     // The health check that Railway asks for.
     "/up": new Response("OK"),

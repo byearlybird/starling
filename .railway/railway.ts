@@ -11,7 +11,6 @@ import {
 // environment that isn't declared here gets deleted, but for domains, which this can't add
 // (README.md). So give it its own project.
 export default defineRailway(() => {
-  // For both services, so that the demo isn't left calling an older Starling than it was built for.
   const source = github("byearlybird/starling", {
     branch: "main",
     checkSuites: true,
@@ -19,6 +18,11 @@ export default defineRailway(() => {
 
   // Spelled out as Railway created it, or the next apply would try to clear both.
   const data = volume("starling-data", {
+    sizeMB: 5000,
+    region: "us-east4-eqdc4a",
+  });
+
+  const demoData = volume("demo-data", {
     sizeMB: 5000,
     region: "us-east4-eqdc4a",
   });
@@ -42,12 +46,13 @@ export default defineRailway(() => {
     source,
     start: "bun run start:demo",
     healthcheck: "/",
+    // It runs in /app, and keeps the data of its own Starling in ./data/demo.
+    volumeMounts: { "/app/data/demo": demoData },
     env: {
-      // In a string, Railway's variable becomes a reference that it resolves when it deploys.
-      // eslint-disable-next-line @typescript-eslint/restrict-template-expressions, @typescript-eslint/no-base-to-string
-      BUN_PUBLIC_STARLING_URL: `https://${starling.env.RAILWAY_PUBLIC_DOMAIN}`,
+      // Set in Railway, as for `starling`.
+      ADMIN_PASSWORD: preserve(),
     },
   });
 
-  return project("starling", { resources: [starling, data, demo] });
+  return project("starling", { resources: [starling, data, demo, demoData] });
 });

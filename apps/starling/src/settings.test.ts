@@ -4,12 +4,7 @@ import { readSettings, type Settings } from "./settings";
 const ADMIN_PASSWORD = "correct horse battery";
 
 test("only the admin password is required, and a blank setting isn't set", () => {
-  const defaults: Settings = {
-    adminPassword: ADMIN_PASSWORD,
-    trustProxy: null,
-    allowedOrigins: "*",
-    dashboardName: "Starling",
-  };
+  const defaults: Settings = { adminPassword: ADMIN_PASSWORD };
   expect(readSettings({ ADMIN_PASSWORD })).toEqual(defaults);
   expect(
     readSettings({
