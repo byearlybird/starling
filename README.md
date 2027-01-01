@@ -32,7 +32,7 @@ Run everything from the root of the repository. It's a monorepo of Bun workspace
 
 ## Run it on your Cloudflare account
 
-Use the Workers Paid plan, as checking a password takes more CPU time than the free one allows a request.
+Use the Workers Paid plan for more than a trial: each device checks for changes every few seconds, which soon uses up the free one's daily requests.
 
 ```bash
 cd apps/starling

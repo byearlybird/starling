@@ -129,7 +129,7 @@ test("a wrong password and an unknown email look the same", async () => {
 
 test("a user token expires", () =>
   withDatabase(async (db) => {
-    const user = await createUser(db, keysFor("expiring@example.com"), 0);
+    const user = createUser(db, keysFor("expiring@example.com"), 0);
     if (!user) throw new Error("expected a new user");
     const { token } = issueToken(db, user.id, 0);
     expect(findUserByToken(db, token, TOKEN_DURATION_MS - 1)).toEqual(user);
@@ -249,7 +249,7 @@ test("too many attempts are refused, invalid ones included, until a stated time"
 
 function createSignedInUser(email: string) {
   return withDatabase(async (db) => {
-    const user = await createUser(db, keysFor(email), 0);
+    const user = createUser(db, keysFor(email), 0);
     if (!user) throw new Error("expected a new user");
     return { user, token: issueToken(db, user.id, Date.now()).token };
   });
@@ -472,7 +472,8 @@ test("only the right admin password sets a session cookie", async () => {
 });
 
 test("an admin session ends at its expiry, if altered, or when the password changes", () => {
-  const key = deriveSessionKey(adminPassword);
+  const secret = crypto.getRandomValues(new Uint8Array(32));
+  const key = deriveSessionKey(secret, adminPassword);
   const token = createSessionToken(key, 0);
   const signature = token.split(".")[1];
 
@@ -482,8 +483,29 @@ test("an admin session ends at its expiry, if altered, or when the password chan
     isSessionTokenValid(key, `${SESSION_DURATION_MS * 2}.${signature}`, 0),
   ).toBe(false);
   expect(
-    isSessionTokenValid(deriveSessionKey("a new password"), token, 0),
+    isSessionTokenValid(deriveSessionKey(secret, "a new password"), token, 0),
   ).toBe(false);
+});
+
+test("an admin stays signed in when Starling restarts", async () => {
+  const headers = await signInAsAdmin();
+  const response = await withDatabase((db) => {
+    const restarted = createAccountsApi({
+      db,
+      adminPassword,
+      allowedOrigins: "*",
+      dashboardName: "Acme",
+    });
+    return restarted(createRequest("GET", "/api/admin/session", { headers }));
+  });
+  expect(await response.json()).toEqual({ signedIn: true });
+});
+
+test("an admin's session is no good to another Starling with the same password", () => {
+  const keyOf = (secret: string) =>
+    deriveSessionKey(new TextEncoder().encode(secret), adminPassword);
+  const token = createSessionToken(keyOf("one"), 0);
+  expect(isSessionTokenValid(keyOf("other"), token, 0)).toBe(false);
 });
 
 const newKeys = {
@@ -537,16 +559,6 @@ test("recovering keeps the user's data, and signs them out elsewhere", async () 
   });
 });
 
-test("a password replaced while it's being checked doesn't sign in", async () => {
-  const { user } = await createSignedInUser("races@example.com");
-  const session = await withDatabase((db) => {
-    const signIn = startSession(db, keysFor(user.email), Date.now());
-    db.sql.exec("UPDATE users SET auth_key_hash = 'new' WHERE id = ?", user.id);
-    return signIn;
-  });
-  expect(session).toBeNull();
-});
-
 test("starting over deletes the user's data, and gives them a new ID", async () => {
   const email = "starts.over@example.com";
   const { user, token } = await createSignedInUser(email);
@@ -569,7 +581,7 @@ test("starting over deletes the user's data, and gives them a new ID", async () 
 
 test("a reset link expires, and stops working when another is made", () =>
   withDatabase(async (db) => {
-    const user = await createUser(db, keysFor("links@example.com"), 0);
+    const user = createUser(db, keysFor("links@example.com"), 0);
     if (!user) throw new Error("expected a new user");
     const first = createReset(db, user.id, 0);
     expect(

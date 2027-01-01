@@ -3,7 +3,7 @@ import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
 import type { AllowedOrigins } from "./cors";
 import { admin } from "./routes/admin";
-import { deriveSessionKey } from "./admin-session";
+import { deriveSessionKey, findOrCreateSessionSecret } from "./admin-session";
 import { auth } from "./routes/auth";
 import { API_PATH } from "@starling/contract";
 import { withCors } from "./cors";
@@ -41,12 +41,13 @@ export function createAccountsApi({
   allowedOrigins,
   dashboardName,
 }: AccountsApiOptions): (req: Request) => Promise<Response> {
-  let adminSessionKey: Buffer | undefined;
   const shared = {
     db,
     adminPassword,
-    readAdminSessionKey: () =>
-      (adminSessionKey ??= deriveSessionKey(adminPassword)),
+    adminSessionKey: deriveSessionKey(
+      findOrCreateSessionSecret(db),
+      adminPassword,
+    ),
     dashboardName,
     rateLimiters: {
       signUp: createRateLimiter({ maxRequests: 20, windowMs: 60 * MINUTE_MS }),

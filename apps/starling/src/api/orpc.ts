@@ -6,8 +6,7 @@ import type { RateLimiter } from "./rate-limit";
 export type Context = {
   db: Database;
   adminPassword: string;
-  /** Slow the first time, and only the admin's routes need it. */
-  readAdminSessionKey: () => Buffer;
+  adminSessionKey: Buffer;
   /** Some browsers drop Secure cookies on plain HTTP, so this is off on localhost. */
   secureCookie: boolean;
   dashboardName: string;

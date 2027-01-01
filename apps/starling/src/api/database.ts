@@ -1,7 +1,7 @@
 /** The accounts' SQLite database. It turns foreign keys on, which deleting a user relies on. */
 export type Database = Pick<
   DurableObjectStorage,
-  "sql" | "transactionSync" | "setAlarm"
+  "sql" | "kv" | "transactionSync" | "setAlarm"
 >;
 
 export function createTables(sql: SqlStorage): void {
