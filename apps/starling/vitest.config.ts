@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [
     cloudflareTest({
-      wrangler: { configPath: "./wrangler.jsonc" },
+      config: true,
       // All of them, or a developer's own .env would fill in the rest. Blank means the default.
       miniflare: {
         bindings: {

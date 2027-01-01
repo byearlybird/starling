@@ -1,9 +1,9 @@
 import { runInDurableObject } from "cloudflare:test";
-import { env, exports } from "cloudflare:workers";
+import { exports } from "cloudflare:workers";
 import type { Database } from "./database";
 
 /** The test file's own Starling, which the Worker answers from too. */
-export const starling = env.STARLING.getByName("starling");
+export const starling = exports.Starling.getByName("starling");
 
 /** Calls the Worker, as a browser would. */
 export function fetchStarling(

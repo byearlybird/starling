@@ -33,6 +33,5 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # Finder (MacOS) folder config
 .DS_Store
 
-# data of a local Starling
-.wrangler
-/data
+# what Cloudflare's tools build, and the data of a local Starling
+.cloudflare

@@ -1,5 +1,5 @@
 import { openMemory, sync, type SyncReply } from "@byearlybird/starling-db";
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import {
   createSessionToken,
@@ -223,7 +223,7 @@ test("a refusal says why, such as an app sending the password itself", async () 
 
 test("too many attempts are refused, invalid ones included, until a stated time", async () => {
   // Its own, so that no other test runs out of attempts.
-  const limited = env.STARLING.getByName("limited");
+  const limited = exports.Starling.getByName("limited");
   const attempt = () =>
     limited.fetch(createRequest("POST", "/api/auth/sign-in", { body: {} }));
   for (let i = 0; i < 20; i++) expect((await attempt()).status).toBe(400);

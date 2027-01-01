@@ -1,6 +1,6 @@
 import { initSync } from "@byearlybird/starling-db/wasm";
 import wasm from "@byearlybird/starling-db/starling-db_bg.wasm";
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, exports } from "cloudflare:workers";
 import { createApi } from "./api/api";
 import { createTables } from "./api/database";
 import { readSettings } from "./settings";
@@ -26,7 +26,7 @@ export class Starling extends DurableObject<Env> {
 }
 
 export default {
-  fetch(req: Request, env: Env): Promise<Response> {
-    return env.STARLING.getByName("starling").fetch(req);
+  fetch(req: Request): Promise<Response> {
+    return exports.Starling.getByName("starling").fetch(req);
   },
 };
