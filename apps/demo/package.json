@@ -7,6 +7,7 @@
     "@byearlybird/router": "^0.5.1",
     "@byearlybird/starling-client": "workspace:*",
     "@byearlybird/starling-db": "^0.9.0",
+    "@byearlybird/starling-server": "workspace:*",
     "@byearlybird/ui": "^0.13.0",
     "@fontsource-variable/besley": "^6.0.1",
     "@fontsource-variable/schibsted-grotesk": "^6.0.2",

@@ -10,37 +10,39 @@ cp .env.example .env   # then set ADMIN_PASSWORD
 bun dev                # or `bun start` in production, behind HTTPS
 ```
 
-That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone, and `bun start` runs only Starling.
+That runs Starling on its own at http://localhost:3000/admin, and the demo at http://localhost:3001, a todo list with a Starling inside its own server, whose dashboard is at http://localhost:3001/admin. `bun dev:starling` and `bun dev:demo` run one alone. In production, `bun start` runs Starling and `bun start:demo` the demo.
 
-`bun test` runs the tests, and `bun lint` lints and type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`. To back it up, stop the server and copy the folder.
+`bun test` runs the tests, and `bun lint` lints and type checks. Data lives in `data/`: accounts in `sync.sqlite`, and each user's databases in `users/<user ID>/<name>.starling`. To back it up, stop the server and copy the folder. The demo keeps its own in `data/demo/`.
 
 Run everything from the root of the repository, as `.env`, `bunfig.toml` and `data/` are found from there. It's a monorepo of Bun workspaces:
 
 - `apps/`, what you run:
-  - `apps/starling`: Starling itself, the API and the dashboard, with its settings from the environment
-  - `apps/demo`: an example todo list that signs its users up and in through Starling, and syncs their todos between devices
+  - `apps/starling`: Starling on its own server, with its settings from the environment
+  - `apps/demo`: an example todo list that runs Starling in its own server, signs its users up and in through it, and syncs their todos between devices
 - `packages/`, what other projects install:
   - `packages/starling-client`: an app's side of Starling, published as `@byearlybird/starling-client`. See [its README](packages/starling-client/README.md).
+  - `packages/starling-server`: Starling itself, the API and the dashboard, to run inside an app's own server. Not published yet. See [its README](packages/starling-server/README.md).
 - `libs/`, what only this repository uses. A published package bundles what it needs of them:
   - `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@starling/contract`
   - `libs/account-key`: the keys made from a user's password, imported as `@starling/account-key`
 
 ## Deploy to Railway
 
-`.railway/railway.ts` declares Starling, the volume that holds its data, and the demo. Both services deploy from `main` once CI passes. Pushing doesn't apply a change to the file itself; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
+`.railway/railway.ts` declares Starling, the demo, which runs a Starling of its own, and a volume for the data of each. Both services deploy from `main` once CI passes. Pushing doesn't apply a change to the file itself; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
 
 1. Create an empty Railway project just for Starling. Applying **deletes** anything in the project that the file doesn't declare.
 2. Run `railway login`, then `railway link`.
 3. Run `railway config plan` to preview, then `railway config apply`.
-4. Set `ADMIN_PASSWORD` on the `starling` service in Railway. It won't start without one.
-5. Generate a domain for `starling` in its networking settings, then one for `demo`.
-6. Redeploy `demo`, which finds Starling by its domain and won't start without one.
+4. Set `ADMIN_PASSWORD` on both services in Railway. They won't start without one.
+5. Generate a domain for each in its networking settings.
 
-To add an environment, such as `stage`, with users and data of its own, run `railway environment new stage`, then `railway environment stage` to link it, and follow steps 3 to 6. Run `railway environment production` afterwards to link production again. A custom domain is added in Railway too, not in `railway.ts`.
+To add an environment, such as `stage`, with users and data of its own, run `railway environment new stage`, then `railway environment stage` to link it, and follow steps 3 to 5. Run `railway environment production` afterwards to link production again. A custom domain is added in Railway too, not in `railway.ts`.
 
-Anyone who signs up in the demo gets a real account in this Starling.
+Anyone who signs up in the demo gets a real account in the demo's Starling, not in the `starling` service's.
 
 ## Use it from an app
+
+[`packages/starling-server`](packages/starling-server/README.md) runs Starling inside your app's own Bun server, in place of a separate one.
 
 [`@byearlybird/starling-client`](packages/starling-client/README.md) signs users in, syncs their databases and encrypts their fields. It does everything below for you.
 
