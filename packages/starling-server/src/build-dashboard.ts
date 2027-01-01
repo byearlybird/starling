@@ -26,9 +26,9 @@ let build: Promise<Bun.BuildOutput> | undefined;
  * the page builds it again, so reloading picks up a change.
  */
 export const readBuiltDashboardFile: ReadDashboardFile = async (name) => {
-  const isStale =
+  const isPageLoadInDevelopment =
     name === "index.html" && process.env.NODE_ENV !== "production";
-  if (!build || isStale) build = buildDashboard();
+  if (!build || isPageLoadInDevelopment) build = buildDashboard();
   const { outputs } = await build;
   return outputs.find((file) => path.basename(file.path) === name) ?? null;
 };

@@ -94,7 +94,7 @@ export const adminContract = {
   },
 };
 
-/** The API behind the page that a reset link opens, at `/auth/reset`. An invalid secret is `NOT_FOUND`. */
+/** The API behind the page that a reset link opens. An invalid secret is `NOT_FOUND`. */
 export const resetContract = {
   read: oc
     .route({ method: "POST", path: "/auth/reset/read" })

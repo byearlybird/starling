@@ -26,7 +26,7 @@ export type StarlingOptions = {
 };
 
 export type Starling = {
-  /** Answers every path under `/starling`: the API and the dashboard. Mount it at `/starling/*`. */
+  /** Answers the API and the dashboard. Mount it at `/starling/*`. */
   handle: HandleRequest;
   /**
    * For the app's own routes: the user whose token the request carries as `Authorization: Bearer`,
