@@ -19,7 +19,7 @@
     "test:built": "bun test ./built-test/built.ts"
   },
   "dependencies": {
-    "@byearlybird/starling-db": "^0.9.0",
+    "@byearlybird/starling-db": "^0.10.0",
     "@orpc/contract": "^1.17.4",
     "@orpc/openapi": "^1.17.4",
     "@orpc/server": "^1.17.4",
