@@ -1,6 +1,6 @@
 import * as z from "zod/mini";
 
-/** Every path in the contracts is under this one. */
+/** Every path in the contracts is under this one. Starling's wrangler.jsonc repeats it. */
 export const API_PATH = "/api";
 
 export const DATABASES_PATH = "/databases";

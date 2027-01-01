@@ -2,11 +2,8 @@
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "starling-demo",
   "compatibility_date": "2026-12-17",
-  "build": { "command": "bun build.ts", "watch_dir": "src" },
   "assets": {
     "directory": "dist",
     "not_found_handling": "single-page-application",
   },
-  // Not the default, which Starling's debugger takes when `bun dev` starts both.
-  "dev": { "inspector_port": 9230 },
 }

@@ -16,11 +16,12 @@
     "dev": "bun run --parallel dev:starling dev:demo",
     "dev:starling": "bun run --filter @starling/starling dev",
     "dev:demo": "bun run --filter @starling/demo dev",
-    "test": "bun run --filter @starling/starling build && vitest run --project '!browser'",
+    "test": "vitest run --project '!browser'",
     "test:browser": "vitest run --project browser"
   },
   "devDependencies": {
     "@types/bun": "latest",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "vitest": "^5.1.2"

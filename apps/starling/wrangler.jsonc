@@ -3,10 +3,10 @@
   "name": "starling",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-17",
-  "build": { "command": "bun run build", "watch_dir": "src/app" },
+  // The dashboard is every page that isn't a file or the API.
   "assets": {
-    "directory": "dist",
-    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
   },
   "durable_objects": {
     "bindings": [{ "name": "STARLING", "class_name": "Starling" }],
