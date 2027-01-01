@@ -128,7 +128,7 @@ test("a user signs up, signs in elsewhere, and signs out of one session", async 
 });
 
 test("sign-up rejects a taken email and invalid credentials", async () => {
-  await createUser(db, keysFor("taken@example.com"), 0);
+  createUser(db, keysFor("taken@example.com"), 0);
   const statusFor = async (body: unknown) =>
     (await call("POST", "/api/auth/sign-up", { body })).status;
 
@@ -140,7 +140,7 @@ test("sign-up rejects a taken email and invalid credentials", async () => {
 });
 
 test("a wrong password and an unknown email look the same", async () => {
-  await createUser(db, keysFor("known@example.com"), 0);
+  createUser(db, keysFor("known@example.com"), 0);
   const wrongPassword = await call("POST", "/api/auth/sign-in", {
     body: { email: "known@example.com", authKey: "b".repeat(43) },
   });
@@ -153,7 +153,7 @@ test("a wrong password and an unknown email look the same", async () => {
 });
 
 test("a user token expires", async () => {
-  const user = await createUser(db, keysFor("expiring@example.com"), 0);
+  const user = createUser(db, keysFor("expiring@example.com"), 0);
   if (!user) throw new Error("expected a new user");
   const { token } = issueToken(db, user.id, 0);
   expect(findUserByToken(db, token, TOKEN_DURATION_MS - 1)).toEqual(user);
@@ -161,7 +161,7 @@ test("a user token expires", async () => {
 });
 
 test("a token in use outlives its first expiry, but an expired one stays expired", async () => {
-  const user = await createUser(db, keysFor("renew@example.com"), 0);
+  const user = createUser(db, keysFor("renew@example.com"), 0);
   const nowMs = Date.now();
   const almostExpired = nowMs - TOKEN_DURATION_MS + 60_000;
   const { token, expiresAtMs } = issueToken(db, user!.id, almostExpired);
@@ -264,7 +264,7 @@ test("too many attempts are refused, invalid ones included, until a stated time"
 });
 
 async function createSignedInUser(email: string) {
-  const user = await createUser(db, keysFor(email), 0);
+  const user = createUser(db, keysFor(email), 0);
   if (!user) throw new Error("expected a new user");
   return { user, token: issueToken(db, user.id, Date.now()).token };
 }
@@ -443,7 +443,7 @@ test("an ID that isn't a user's never reaches the file system", async () => {
 });
 
 test("managing users needs the admin, not a user token", async () => {
-  const user = await createUser(db, keysFor("plain@example.com"), Date.now());
+  const user = createUser(db, keysFor("plain@example.com"), Date.now());
   if (!user) throw new Error("expected a new user");
   const headers = bearer(issueToken(db, user.id, Date.now()).token);
 
@@ -555,13 +555,6 @@ test("recovering keeps the user's data, and signs them out elsewhere", async () 
   });
 });
 
-test("a password replaced while it's being checked doesn't sign in", async () => {
-  const { user } = await createSignedInUser("races@example.com");
-  const signIn = startSession(db, keysFor(user.email), Date.now());
-  db.run("UPDATE users SET auth_key_hash = 'new' WHERE id = ?", user.id);
-  expect(await signIn).toBeNull();
-});
-
 test("starting over deletes the user's data, and gives them a new ID", async () => {
   const email = "starts.over@example.com";
   const { user, token } = await createSignedInUser(email);
@@ -614,8 +607,8 @@ test("changing an email and password keeps the user's data, and signs them out e
 
   expect(findUserByToken(db, token, Date.now())).toBeNull();
   expect(findUserByReset(db, reset.secret, Date.now())).toBeNull();
-  expect(await startSession(db, keysFor(email), Date.now())).toBeNull();
-  expect(await startSession(db, next, Date.now())).toMatchObject({
+  expect(startSession(db, keysFor(email), Date.now())).toBeNull();
+  expect(startSession(db, next, Date.now())).toMatchObject({
     wrappedKey: next.wrappedKey,
   });
   const newDevice = await openDevice(session.token, "notes");
@@ -630,7 +623,7 @@ test("changing an email and password keeps the user's data, and signs them out e
 });
 
 test("a taken email or wrong password changes nothing", async () => {
-  await createUser(db, keysFor("occupied@example.com"), 0);
+  createUser(db, keysFor("occupied@example.com"), 0);
   const email = "unchanged@example.com";
   const { token } = await createSignedInUser(email);
   const { authKey, wrappedKey } = newKeys;
@@ -649,7 +642,7 @@ test("a taken email or wrong password changes nothing", async () => {
   );
   expect(await statusFor("b".repeat(43), "free@example.com")).toBe(401);
   expect(findUserByToken(db, token, Date.now())).toMatchObject({ email });
-  expect(await startSession(db, keysFor(email), Date.now())).not.toBeNull();
+  expect(startSession(db, keysFor(email), Date.now())).not.toBeNull();
 });
 
 test("a user deletes their account and data, but only with their password", async () => {
@@ -670,5 +663,5 @@ test("a user deletes their account and data, but only with their password", asyn
   expect(await deleteAccount(keysFor(email).authKey)).toBe(204);
   expect(readdirSync(usersDir)).not.toContain(user.id);
   expect(findUserByToken(db, token, Date.now())).toBeNull();
-  expect(await startSession(db, keysFor(email), Date.now())).toBeNull();
+  expect(startSession(db, keysFor(email), Date.now())).toBeNull();
 });

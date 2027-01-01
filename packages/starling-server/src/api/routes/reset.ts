@@ -9,16 +9,16 @@ export const reset = os.reset.router({
     return { email: user.email, recoveryWrappedKey: user.recoveryWrappedKey };
   }),
 
-  recover: os.reset.recover.handler(async ({ input, context: { db } }) => {
+  recover: os.reset.recover.handler(({ input, context: { db } }) => {
     const { secret, keys } = input;
-    const isRecovered = await recoverUser(db, secret, keys, Date.now());
+    const isRecovered = recoverUser(db, secret, keys, Date.now());
     if (!isRecovered) throw invalidReset();
   }),
 
   startOver: os.reset.startOver.handler(
-    async ({ input, context: { db, userDatabases } }) => {
+    ({ input, context: { db, userDatabases } }) => {
       const { secret, keys } = input;
-      const oldUserId = await replaceUser(db, secret, keys, Date.now());
+      const oldUserId = replaceUser(db, secret, keys, Date.now());
       if (!oldUserId) throw invalidReset();
       // After their tokens are revoked, so a sync can't bring the databases back.
       userDatabases.deleteAll(oldUserId);
