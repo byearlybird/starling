@@ -3,20 +3,19 @@ import type { Collection, UserDatabase } from "@starling/contract";
 import type { Database } from "./database";
 
 /**
- * Where a Starling keeps everything. It's synchronous, as what the API checks, such as that a user
- * still exists, must hold until it has acted on it.
+ * Synchronous, as what the API checks, such as that a user still exists, must hold until it has
+ * acted on it.
  */
 export type Store = {
-  /** The users, with their tokens and resets, in the tables that `openDatabase` makes. */
+  /** Has the tables that `openDatabase` makes. */
   db: Database;
   userDatabases: UserDatabases;
-  /** Nothing can be read or written after this. */
   close: () => void;
 };
 
 /**
- * Each user's StarlingDB databases. IDs and names may become paths, so only pass the ID of a user
- * who exists, and to `answerSync` a name that the sync contract accepts.
+ * IDs and names may become paths, so only pass the ID of a user who exists, and to `answerSync` a
+ * name that the sync contract accepts.
  */
 export type UserDatabases = {
   /** The first sync makes the database. */

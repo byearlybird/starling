@@ -7,8 +7,8 @@ const EXTENSION = ".starling";
 const MAX_RECORDS_PER_COLLECTION = 100;
 
 /**
- * Each user has a directory, named by their ID, with a file for each of their databases. A file is
- * open only while it's used, so there's nothing to close when the server stops.
+ * Each user has a directory, named by their ID, with a file for each database. A file is open only
+ * while it's used, so a store has none to close.
  */
 export function createUserDatabases(usersDir: string): UserDatabases {
   const userDirFor = (userId: string) => path.join(usersDir, userId);

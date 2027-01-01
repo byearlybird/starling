@@ -4,7 +4,6 @@ import type { Store } from "./api/store";
 import type { Settings } from "./settings";
 
 export type StarlingOptions = Settings & {
-  /** Holds the accounts and every user's databases, such as `sqlite({ path: "data" })`. */
   store: Store;
   /** Browsers drop Secure cookies on plain HTTP, so turn this off in development. */
   secureCookie: boolean;
@@ -13,7 +12,7 @@ export type StarlingOptions = Settings & {
 export type Starling = {
   /** Answers every path under the contract's `API_PATH`. */
   handle: HandleRequest;
-  /** Closes the store too, so no request can be answered after this. */
+  /** Closes the store, so no request can be answered after this. */
   close: () => void;
 };
 

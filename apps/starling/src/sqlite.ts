@@ -5,11 +5,10 @@ import type { Store } from "./api/store";
 import { createUserDatabases } from "./api/user-databases";
 
 export type SqliteOptions = {
-  /** The directory that holds the accounts and every user's databases. Made if missing. */
+  /** A directory, made if missing. */
   path: string;
 };
 
-/** Keeps everything in SQLite files on this machine's disk. */
 export function sqlite({ path: dataDir }: SqliteOptions): Store {
   mkdirSync(dataDir, { recursive: true });
   const db = openDatabase(path.join(dataDir, "sync.sqlite"));
