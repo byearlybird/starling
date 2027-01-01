@@ -29,7 +29,11 @@ function clientKeyFor(
   headers: Record<string, string>,
 ): string {
   const req = new Request("http://localhost", { headers });
-  return readClientKey(req, { remoteAddress: "10.0.0.1" }, trustProxy);
+  return readClientKey(
+    req,
+    { requestIP: () => ({ address: "10.0.0.1" }) },
+    trustProxy,
+  );
 }
 
 test("without a proxy, headers can't be used to dodge the limit", () => {

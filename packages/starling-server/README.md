@@ -16,8 +16,7 @@ Bun.serve({
   routes: {
     "/*": index,
     ...dashboard, // at /admin
-    "/api/*": (req, server) =>
-      starling.handle(req, { remoteAddress: server.requestIP(req)?.address }),
+    "/api/*": starling.handle,
   },
 });
 ```
@@ -30,3 +29,12 @@ The page then uses [`@byearlybird/starling-client`](https://github.com/byearlybi
 - **Behind a reverse proxy, set `trustProxy`** to the header that holds the client's address, such as `x-real-ip`. Otherwise all clients share one rate limit.
 - **Keep `dataDir` on a disk that lasts.** It holds every account and database. Only one process may use it.
 - **If you bundle your server,** mark this package as external, as it reads the dashboard's files from its own folder.
+
+## In your own routes
+
+The app sends the user's token as `Authorization: Bearer <token>`, and a route reads who they are:
+
+```ts
+const user = starling.authenticate(req); // null without a good token
+if (!user) return new Response(null, { status: 401 });
+```
