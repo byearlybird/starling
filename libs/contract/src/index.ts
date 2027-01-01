@@ -12,7 +12,7 @@ export type {
   Session,
   User,
 } from "./auth";
-export { DEFAULT_BASE_PATH, SYNC_PATH } from "./paths";
+export { DEFAULT_BASE_PATH, SYNC_PATH, type BasePath } from "./paths";
 
 export const contract = {
   auth: authContract,

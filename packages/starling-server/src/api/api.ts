@@ -1,10 +1,10 @@
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { onError, ORPCError, ValidationError } from "@orpc/server";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
-import { SYNC_PATH } from "@starling/contract";
+import { SYNC_PATH, type BasePath } from "@starling/contract";
 import { deriveSessionKey } from "./admin-session";
 import { withCors, type AllowedOrigins } from "./cors";
-import type { BasePath, HandleRequest } from "./handle-request";
+import type { HandleRequest } from "./handle-request";
 import type { Context } from "./orpc";
 import {
   createRateLimiter,

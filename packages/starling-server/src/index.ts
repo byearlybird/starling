@@ -6,13 +6,9 @@ import {
 } from "./starling";
 
 export type { AllowedOrigins } from "./api/cors";
-export type {
-  AddressSource,
-  BasePath,
-  HandleRequest,
-} from "./api/handle-request";
+export type { AddressSource, HandleRequest } from "./api/handle-request";
 export type { TrustProxy } from "./api/rate-limit";
-export type { User } from "@starling/contract";
+export type { BasePath, User } from "@starling/contract";
 export type { Starling, StarlingOptions };
 
 /** Runs from source. The published package has `prebuilt-index.ts` in place of this. */

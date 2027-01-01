@@ -1,4 +1,4 @@
-import type { BasePath } from "./api/handle-request";
+import type { BasePath } from "@starling/contract";
 
 /** One of the dashboard's built files, such as `index.html`, or `null` if it has none by that name. */
 export type ReadDashboardFile = (name: string) => Promise<Blob | null>;

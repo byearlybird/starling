@@ -3,6 +3,9 @@ import * as z from "zod/mini";
 /** Where a server mounts Starling unless it says otherwise. Every path in the contracts, and the dashboard's, is under its base path. */
 export const DEFAULT_BASE_PATH = "/starling";
 
+/** Empty for the root, or a path without a trailing slash. */
+export type BasePath = "" | `/${string}`;
+
 export const SYNC_PATH = "/sync";
 
 export const syncPath = (database: string) =>

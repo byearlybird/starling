@@ -13,7 +13,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createStarling } from "../index";
+import { createStarling, type BasePath } from "../index";
 import { openDatabase } from "./database";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
@@ -64,7 +64,9 @@ function createStorage() {
 }
 
 /** A browser that keeps its files and storage when its page loads again. */
-function createDevice() {
+function createDevice(
+  starlingAt: { url: string; basePath?: BasePath } = { url: server.url.href },
+) {
   const stored = memoryFiles();
   let beforeNewFile = async (_name: string): Promise<void> => {};
   let isRemoveRefused = false;
@@ -84,7 +86,7 @@ function createDevice() {
 
   function loadPage() {
     const { client, account } = createStarlingClient(databases, {
-      url: server.url.href,
+      ...starlingAt,
       storage,
       worker: () => memoryWorker(databases, files),
       open: { notes: () => "notes", folder: (id: string) => `folder-${id}` },
@@ -148,6 +150,35 @@ test.concurrent(
     await Promise.all([other.notes().sync(), other.folder("a").sync()]);
     expect(await other.notes().query.text("in-notes")).toBe("met Grace");
     expect(await other.folder("a").query.text("in-folder")).toBe("met Grace");
+  },
+);
+
+test.concurrent(
+  "reaches a Starling that its server mounts elsewhere",
+  async () => {
+    for (const basePath of ["/my/backend", ""] as const) {
+      const movedDir = mkdtempSync(path.join(tmpdir(), "starling-moved-"));
+      const moved = createStarling({
+        dataDir: movedDir,
+        adminPassword: "correct horse battery",
+        basePath,
+      });
+      const movedServer = Bun.serve({ port: 0, fetch: moved.handle });
+      try {
+        const url = movedServer.url.href;
+        const page = createDevice({ url, basePath }).loadPage();
+        await page.notes().mutate.add("note", "met Grace");
+        await signUp(page, "moved@example.com");
+        await page.notes().sync();
+
+        const file = `${movedDir}/users/${userIdOf(page)}/notes.starling`;
+        expect(await Bun.file(file).exists()).toBe(true);
+      } finally {
+        await movedServer.stop(true);
+        moved.close();
+        rmSync(movedDir, { recursive: true });
+      }
+    }
   },
 );
 

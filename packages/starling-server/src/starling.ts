@@ -1,10 +1,14 @@
-import { DEFAULT_BASE_PATH, type User } from "@starling/contract";
+import {
+  DEFAULT_BASE_PATH,
+  type BasePath,
+  type User,
+} from "@starling/contract";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { createApi } from "./api/api";
 import { findSignedInUser } from "./api/bearer-token";
 import type { AllowedOrigins } from "./api/cors";
-import type { BasePath, HandleRequest } from "./api/handle-request";
+import type { HandleRequest } from "./api/handle-request";
 import type { TrustProxy } from "./api/rate-limit";
 import { createUserDatabases } from "./api/user-databases";
 import { openDatabase } from "./api/database";

@@ -2,6 +2,7 @@ import {
   DEFAULT_BASE_PATH,
   DatabaseNameSchema,
   syncPath,
+  type BasePath,
 } from "@starling/contract/paths";
 import { createAccount, type Account } from "./account";
 import { parsePath, pathOf, type DeviceFile } from "./device-file";
@@ -34,6 +35,8 @@ export type Openers<Databases> = {
 export type StarlingClientOptions<Open> = {
   /** The public address of the app's own Starling, such as https://starling.example.com. Defaults to the page's own origin. */
   url?: string;
+  /** Where that server mounts Starling: the `basePath` it gives `createStarling`. Defaults to `/starling`. */
+  basePath?: BasePath;
   /** Starts the worker that calls `serve` with the same `databases`. */
   worker: () => Port;
   /** `client.open("project", id)` opens the database that `open.project(id)` names. */
@@ -100,13 +103,15 @@ export function createStarlingClient<
   databases: Databases,
   {
     url = window.location.origin,
+    basePath = DEFAULT_BASE_PATH,
     worker,
     open: openers,
     storage = localStorage,
   }: StarlingClientOptions<Open>,
 ): StarlingClient<Databases, Open> {
+  const starlingUrl = new URL(url).origin + basePath;
   const { account, fetch, readShownCopy } = createAccount({
-    url,
+    url: starlingUrl,
     storage,
     databases: {
       closeAll: () => workerClient.closeAll(),
@@ -118,8 +123,7 @@ export function createStarlingClient<
   const workerClient = createWorkerClient(databases, { worker, fetch });
   void removeOldFiles();
 
-  const syncUrl = (name: string) =>
-    new URL(DEFAULT_BASE_PATH + syncPath(name), url).href;
+  const syncUrl = (name: string) => starlingUrl + syncPath(name);
 
   const syncedOptions = (
     file: DeviceFile,
