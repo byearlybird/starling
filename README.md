@@ -10,7 +10,7 @@ cp apps/starling/.env.example apps/starling/.env   # then set ADMIN_PASSWORD
 bun dev
 ```
 
-That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone. Both deploy to [Cloudflare Workers](https://developers.cloudflare.com/workers/), and need Node 26 installed here. Starling runs in Cloudflare's own runtime, and keeps its data in `apps/starling/.wrangler/`, which you can delete to start afresh.
+That runs Starling and the demo, a todo list that uses it: open http://localhost:3001 for the app, and http://localhost:3000/admin for the dashboard. `bun dev:starling` and `bun dev:demo` run one alone. Both deploy to [Cloudflare Workers](https://developers.cloudflare.com/workers/), and need Node 26 installed here. Starling runs in Cloudflare's own runtime, and keeps its data in `apps/starling/.cloudflare/state/`, which you can delete to start afresh.
 
 `bun run test` runs the tests, with Starling's in Cloudflare's runtime. `bun run test:browser` runs those that need a browser, after `bunx playwright install --only-shell chromium` once. `bun lint` lints and type checks.
 
@@ -32,7 +32,7 @@ Use the Workers Paid plan, as checking a password takes more CPU time than the f
 ```bash
 cd apps/starling
 cp .env.example .env.production.local   # then set a strong ADMIN_PASSWORD
-bunx wrangler login
+bunx cf auth login
 bun run deploy --secrets-file .env.production.local
 ```
 
