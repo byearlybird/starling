@@ -35,3 +35,4 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # what Cloudflare's tools build, and the data of a local Starling
 .cloudflare
+.wrangler
