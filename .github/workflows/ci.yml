@@ -22,7 +22,6 @@ jobs:
       - uses: voidzero-dev/setup-vp@v1.23.3
         with:
           node-version: 26
-      # Checks formatting, lint and types.
       - run: vp check
       - run: vp run test
       - run: vp run --filter @starling/starling build
@@ -30,7 +29,6 @@ jobs:
         env:
           VITE_STARLING_URL: https://starling.example.com
       - run: vp run --filter @byearlybird/starling-client build
-      # Installs the version that the playwright package pins.
       - run: vp exec --filter @byearlybird/starling-client playwright install --with-deps --only-shell chromium
       - run: vp run test:browser
 

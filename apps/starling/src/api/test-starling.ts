@@ -7,7 +7,6 @@ import { findSyncedDatabase } from "./user-databases";
 /** The test file's own accounts, which the Worker answers from too. */
 export const accounts = findAccounts();
 
-/** Calls the Worker, as a browser would. */
 export function fetchStarling(
   input: RequestInfo | URL,
   init?: RequestInit,

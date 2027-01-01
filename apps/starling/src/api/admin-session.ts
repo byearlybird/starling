@@ -18,7 +18,6 @@ export function deriveSessionKey(
   return createHmac("sha256", secret).update(adminPassword).digest();
 }
 
-/** Random, and made when Starling first runs. */
 export function findOrCreateSessionSecret({ kv }: Database): Uint8Array {
   const stored = kv.get<Uint8Array>(SECRET_KEY);
   if (stored) return stored;

@@ -22,7 +22,6 @@ export default defineConfig({
   },
   lint: {
     plugins: ["typescript", "react", "unicorn", "oxc", "vitest"],
-    // Reports type errors too
     options: { typeAware: true, typeCheck: true, denyWarnings: true },
     rules: {
       // Worth having, but not in Oxlint's default set

@@ -5,7 +5,6 @@ export type Settings = {
   /** Signs in to the dashboard. Changing it signs the admin out everywhere. */
   adminPassword: string;
   allowedOrigins: AllowedOrigins;
-  /** Shown in the dashboard and as the title of its pages. */
   dashboardName: string;
 };
 
