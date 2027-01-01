@@ -13,7 +13,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./dashboard": "./src/dashboard.ts",
-    "./sqlite": "./src/sqlite.ts"
+    "./bun-sqlite": "./src/bun-sqlite.ts"
   },
   "scripts": {
     "build": "bun build.ts",

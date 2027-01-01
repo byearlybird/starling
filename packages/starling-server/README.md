@@ -5,7 +5,7 @@ Runs [Starling](https://github.com/byearlybird/starling), a backend-as-a-service
 ```ts
 import { createStarling } from "@byearlybird/starling-server";
 import { dashboard } from "@byearlybird/starling-server/dashboard";
-import { sqlite } from "@byearlybird/starling-server/sqlite";
+import { sqlite } from "@byearlybird/starling-server/bun-sqlite";
 import index from "./index.html";
 
 const starling = createStarling({

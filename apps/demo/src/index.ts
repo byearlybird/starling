@@ -1,7 +1,7 @@
 import { bundleWorkers } from "@byearlybird/starling-client/bundle-workers";
 import { createStarling } from "@byearlybird/starling-server";
 import { dashboard } from "@byearlybird/starling-server/dashboard";
-import { sqlite } from "@byearlybird/starling-server/sqlite";
+import { sqlite } from "@byearlybird/starling-server/bun-sqlite";
 import { serve } from "bun";
 import index from "./index.html";
 

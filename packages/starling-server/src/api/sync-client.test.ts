@@ -13,7 +13,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { sqlite } from "../sqlite";
+import { sqlite } from "../bun-sqlite";
 import { createStarling } from "../starling";
 import { openDatabase } from "./database";
 

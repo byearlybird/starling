@@ -8,7 +8,11 @@ import manifest from "./package.json";
 await $`rm -rf dist`;
 
 await Bun.build({
-  entrypoints: ["src/index.ts", "src/prebuilt-dashboard.ts", "src/sqlite.ts"],
+  entrypoints: [
+    "src/index.ts",
+    "src/prebuilt-dashboard.ts",
+    "src/bun-sqlite.ts",
+  ],
   root: "src",
   outdir: "dist",
   target: "bun",
@@ -45,7 +49,10 @@ await Bun.write(
           types: "./prebuilt-dashboard.d.ts",
           default: "./prebuilt-dashboard.js",
         },
-        "./sqlite": { types: "./sqlite.d.ts", default: "./sqlite.js" },
+        "./bun-sqlite": {
+          types: "./bun-sqlite.d.ts",
+          default: "./bun-sqlite.js",
+        },
       },
     },
     null,

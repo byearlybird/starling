@@ -9,7 +9,7 @@ import path from "node:path";
 const APP = `
 import { createStarling } from "@byearlybird/starling-server";
 import { dashboard } from "@byearlybird/starling-server/dashboard";
-import { sqlite } from "@byearlybird/starling-server/sqlite";
+import { sqlite } from "@byearlybird/starling-server/bun-sqlite";
 
 const starling = createStarling({
   store: sqlite({ path: "data" }),
