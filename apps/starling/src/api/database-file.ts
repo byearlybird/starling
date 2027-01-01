@@ -1,34 +1,22 @@
 import type { SyncFile } from "@byearlybird/starling-db/wasm";
 
-type FileStorage = Pick<DurableObjectStorage, "sql" | "kv">;
-
 export type FileDetails = { sizeBytes: number; modifiedAtMs: number };
 
 const DETAILS_KEY = "file";
 /** Changing it would misread the files that are stored already. */
 const CHUNK_BYTES = 16 * 1024;
 
-export function createChunkTable(sql: SqlStorage): void {
-  sql.exec(`
-    CREATE TABLE IF NOT EXISTS chunks (
-      position INTEGER PRIMARY KEY,
-      bytes BLOB NOT NULL
-    ) STRICT;
-  `);
-}
-
 /** `null` if the file was never written. */
-export function readFileDetails({ kv }: FileStorage): FileDetails | null {
+export function readFileDetails(kv: SyncKvStorage): FileDetails | null {
   return kv.get<FileDetails>(DETAILS_KEY) ?? null;
 }
 
 /**
- * The StarlingDB file of a Durable Object, kept as rows of `chunks`. Use it within one transaction,
+ * The StarlingDB file of a Durable Object, kept in chunks. Use it within one transaction,
  * so that a failure leaves no part of a write behind. Its details are saved only once it's closed.
  */
-export function openDatabaseFile(storage: FileStorage): SyncFile {
-  const { sql, kv } = storage;
-  let sizeBytes = readFileDetails(storage)?.sizeBytes ?? 0;
+export function openDatabaseFile(kv: SyncKvStorage): SyncFile {
+  let sizeBytes = readFileDetails(kv)?.sizeBytes ?? 0;
   let isChanged = false;
   let lastChunk: { position: number; bytes: Uint8Array } | undefined;
 
@@ -38,15 +26,8 @@ export function openDatabaseFile(storage: FileStorage): SyncFile {
    */
   function readChunk(position: number): Uint8Array {
     if (lastChunk?.position === position) return lastChunk.bytes;
-    const [chunk] = sql
-      .exec<{ bytes: ArrayBuffer }>(
-        "SELECT bytes FROM chunks WHERE position = ?",
-        position,
-      )
-      .toArray();
-    const bytes = chunk
-      ? new Uint8Array(chunk.bytes)
-      : new Uint8Array(CHUNK_BYTES);
+    const bytes =
+      kv.get<Uint8Array>(chunkKey(position)) ?? new Uint8Array(CHUNK_BYTES);
     lastChunk = { position, bytes };
     return bytes;
   }
@@ -69,11 +50,7 @@ export function openDatabaseFile(storage: FileStorage): SyncFile {
           bytes.subarray(part.offset, part.offset + partBytes),
           part.start,
         );
-        sql.exec(
-          "REPLACE INTO chunks (position, bytes) VALUES (?, ?)",
-          part.position,
-          chunk,
-        );
+        kv.put(chunkKey(part.position), chunk);
       }
       if (bytes.length > 0) {
         sizeBytes = Math.max(sizeBytes, at + bytes.length);
@@ -93,6 +70,10 @@ export function openDatabaseFile(storage: FileStorage): SyncFile {
       kv.put(DETAILS_KEY, details);
     },
   };
+}
+
+function chunkKey(position: number): string {
+  return `chunk:${position}`;
 }
 
 type ChunkPart = {

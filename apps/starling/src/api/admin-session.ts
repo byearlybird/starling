@@ -1,9 +1,4 @@
-import {
-  createHash,
-  createHmac,
-  randomBytes,
-  timingSafeEqual,
-} from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Database } from "./database";
 
 export const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -23,13 +18,10 @@ export function deriveSessionKey(
   return createHmac("sha256", secret).update(adminPassword).digest();
 }
 
-/** Random, and made when Starling first runs. */
-export function findOrCreateSessionSecret({
-  kv,
-}: Pick<Database, "kv">): Uint8Array {
+export function findOrCreateSessionSecret({ kv }: Database): Uint8Array {
   const stored = kv.get<Uint8Array>(SECRET_KEY);
   if (stored) return stored;
-  const secret = new Uint8Array(randomBytes(32));
+  const secret = crypto.getRandomValues(new Uint8Array(32));
   kv.put(SECRET_KEY, secret);
   return secret;
 }

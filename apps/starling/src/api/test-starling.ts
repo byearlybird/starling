@@ -1,6 +1,5 @@
 import { runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
-import { createChunkTable } from "./database-file";
 import { findAccounts } from "../find-accounts";
 import type { Database } from "./database";
 import { findSyncedDatabase } from "./user-databases";
@@ -8,12 +7,11 @@ import { findSyncedDatabase } from "./user-databases";
 /** The test file's own accounts, which the Worker answers from too. */
 export const accounts = findAccounts();
 
-/** Calls the Worker, as a browser would. */
 export function fetchStarling(
   input: RequestInfo | URL,
   init?: RequestInit,
 ): Promise<Response> {
-  return exports.default.fetch(new Request(input, init));
+  return exports.default.fetch(input, init);
 }
 
 /** Runs inside the accounts' Durable Object, the only place where their database can be used. */
@@ -28,14 +26,10 @@ export function readStored(userId: string, name: string): Promise<string> {
   return runInDurableObject(
     findSyncedDatabase(userId, name),
     (_, { storage }) => {
-      // Deleting the data deletes the table.
-      createChunkTable(storage.sql);
-      const chunks = storage.sql
-        .exec<{ bytes: ArrayBuffer }>(
-          "SELECT bytes FROM chunks ORDER BY position",
-        )
-        .toArray();
-      return new Blob(chunks.map((chunk) => chunk.bytes)).text();
+      const chunks = storage.kv.list<Uint8Array<ArrayBuffer>>({
+        prefix: "chunk:",
+      });
+      return new Blob([...chunks].map(([, bytes]) => bytes)).text();
     },
   );
 }

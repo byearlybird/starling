@@ -9,7 +9,6 @@ import wasm from "@byearlybird/starling-db/starling-db_bg.wasm";
 import type { Collection } from "@starling/contract";
 import { DurableObject } from "cloudflare:workers";
 import {
-  createChunkTable,
   openDatabaseFile,
   readFileDetails,
   type FileDetails,
@@ -27,11 +26,6 @@ type SyncResult =
 
 /** Holds one of a user's StarlingDB databases. Their first sync makes it. */
 export class SyncedDatabase extends DurableObject<Env> {
-  constructor(state: DurableObjectState, env: Env) {
-    super(state, env);
-    createChunkTable(state.storage.sql);
-  }
-
   /** A sync that fails changes nothing. */
   answerSync(request: SyncRequest): SyncResult {
     const { storage } = this.ctx;
@@ -52,7 +46,7 @@ export class SyncedDatabase extends DurableObject<Env> {
   }
 
   readDetails(): FileDetails | null {
-    return readFileDetails(this.ctx.storage);
+    return readFileDetails(this.ctx.storage.kv);
   }
 
   readCollections(): Collection[] | null {
@@ -73,7 +67,7 @@ export class SyncedDatabase extends DurableObject<Env> {
   }
 
   private withOpenDatabase<Result>(act: (open: Db) => Result): Result {
-    const open = new Db(openDatabaseFile(this.ctx.storage));
+    const open = new Db(openDatabaseFile(this.ctx.storage.kv));
     try {
       return act(open);
     } finally {

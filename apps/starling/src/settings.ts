@@ -5,7 +5,6 @@ export type Settings = {
   /** Signs in to the dashboard. Changing it signs the admin out everywhere. */
   adminPassword: string;
   allowedOrigins: AllowedOrigins;
-  /** Shown in the dashboard and as the title of its pages. */
   dashboardName: string;
 };
 
@@ -52,7 +51,7 @@ const SettingsSchema = z.object({
   ),
 });
 
-export function readSettings(env: Record<string, unknown>): Settings {
+export function readSettings(env: object): Settings {
   // A blank line in .env, such as `DASHBOARD_NAME=`, means the setting isn't set.
   const filledIn = Object.fromEntries(
     Object.entries(env).filter(([, value]) => value !== ""),

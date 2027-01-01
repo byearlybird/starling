@@ -12,7 +12,7 @@ export default {
     if (!pathname.startsWith(`${API_PATH}${DATABASES_PATH}/`)) {
       return findAccounts().fetch(req);
     }
-    const { allowedOrigins } = readSettings({ ...env });
+    const { allowedOrigins } = readSettings(env);
     return createSyncApi(allowedOrigins)(req);
   },
 };

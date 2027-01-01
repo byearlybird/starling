@@ -12,7 +12,9 @@ export default defineConfig(({ mode }) => {
 
 /** Without this, a bad URL would only show in the browser. */
 function checkStarlingUrl(url: string | undefined): void {
-  if (!url || !/^https?:\/\//.test(url) || !URL.canParse(url)) {
+  const isHttpUrl =
+    url !== undefined && /^https?:\/\//.test(url) && URL.canParse(url);
+  if (!isHttpUrl) {
     throw new Error(
       "Set VITE_STARLING_URL to Starling's public address, such as https://starling.example.com",
     );

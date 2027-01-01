@@ -17,15 +17,8 @@ export default defineConfig({
     // Writes package.json's `exports`: the source in this repository, and `dist` once published.
     exports: { devExports: true },
   },
-  // Found only once a test starts the worker, which would make Vite reload the page halfway.
-  optimizeDeps: {
-    include: [
-      "@byearlybird/starling-db",
-      "@byearlybird/starling-db/web",
-      "@noble/ciphers/chacha.js",
-      "@noble/ciphers/utils.js",
-    ],
-  },
+  // Vite finds the worker only once a test starts it, and would then reload the page halfway.
+  optimizeDeps: { entries: ["browser-test/database.worker.ts"] },
   test: {
     name: "browser",
     include: ["browser-test/*.test.ts"],

@@ -22,13 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # Installs Node, the pnpm that package.json's `packageManager` names, and the dependencies.
       - uses: voidzero-dev/setup-vp@v1.23.3
         with:
           node-version: 26
           registry-url: https://registry.npmjs.org
-      # Checks formatting, lint and types.
-      - run: vp check --deny-warnings
+      - run: vp check
       - run: vp run test
       - run: vp run --filter @byearlybird/starling-client build
       # Not `npm pack`, which would leave `exports` pointing at the source.

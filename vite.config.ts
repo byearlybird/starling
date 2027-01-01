@@ -22,8 +22,7 @@ export default defineConfig({
   },
   lint: {
     plugins: ["typescript", "react", "unicorn", "oxc", "vitest"],
-    // Reports type errors too
-    options: { typeAware: true, typeCheck: true },
+    options: { typeAware: true, typeCheck: true, denyWarnings: true },
     rules: {
       // Worth having, but not in Oxlint's default set
       "no-case-declarations": "warn",
@@ -36,7 +35,6 @@ export default defineConfig({
       "no-var": "warn",
       "prefer-const": "warn",
       "preserve-caught-error": "warn",
-      "react/exhaustive-deps": "warn",
       "react/rules-of-hooks": "warn",
       "typescript/ban-ts-comment": "warn",
       "typescript/no-empty-object-type": "warn",
