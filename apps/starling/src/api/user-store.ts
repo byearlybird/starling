@@ -10,7 +10,7 @@ import type {
   User,
 } from "@starling/contract";
 import { hashAuthKey, isAuthKeyForHash } from "./auth-key-hash";
-import type { Database } from "./database";
+import type { Database } from "./store";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Counts from the token's last use, give or take `RENEWAL_INTERVAL_MS`. */
@@ -39,39 +39,32 @@ function insertUser(
   nowMs: number,
 ): User | null {
   const user: User = { id: randomUUID(), email, createdAtMs: nowMs };
-  const { changes } = db
-    .query(
-      `INSERT INTO users (id, email, auth_key_hash, wrapped_key, recovery_wrapped_key, created_at_ms)
-       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING`,
-    )
-    .run(
-      user.id,
-      user.email,
-      authKeyHash,
-      wrappedKey,
-      recoveryWrappedKey,
-      user.createdAtMs,
-    );
+  const { changes } = db.run(
+    `INSERT INTO users (id, email, auth_key_hash, wrapped_key, recovery_wrapped_key, created_at_ms)
+     VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING`,
+    user.id,
+    user.email,
+    authKeyHash,
+    wrappedKey,
+    recoveryWrappedKey,
+    user.createdAtMs,
+  );
   return changes === 1 ? user : null;
 }
 
 export function listUsers(db: Database): User[] {
-  return db
-    .query<User, []>(
-      `SELECT ${USER_COLUMNS} FROM users ORDER BY created_at_ms DESC`,
-    )
-    .all();
+  return db.all<User>(
+    `SELECT ${USER_COLUMNS} FROM users ORDER BY created_at_ms DESC`,
+  );
 }
 
 export function findUser(db: Database, userId: string): User | null {
-  return db
-    .query<User, [string]>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`)
-    .get(userId);
+  return db.get<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, userId);
 }
 
 /** Also revokes the user's tokens and any reset. */
 export function deleteUser(db: Database, userId: string): void {
-  db.query("DELETE FROM users WHERE id = ?").run(userId);
+  db.run("DELETE FROM users WHERE id = ?", userId);
 }
 
 /** Returns null if the email or key is wrong. */
@@ -103,23 +96,25 @@ export async function changeCredentials(
 
   const result = await withVerifiedUser(db, current, ({ user }) =>
     db.transaction((): CredentialsChangeResult => {
-      const { changes } = db
-        .query(
-          "UPDATE OR IGNORE users SET email = ?, auth_key_hash = ?, wrapped_key = ? WHERE id = ?",
-        )
-        .run(next.email, authKeyHash, next.wrappedKey, user.id);
+      const { changes } = db.run(
+        "UPDATE OR IGNORE users SET email = ?, auth_key_hash = ?, wrapped_key = ? WHERE id = ?",
+        next.email,
+        authKeyHash,
+        next.wrappedKey,
+        user.id,
+      );
       if (changes === 0) return { kind: "email-taken" };
 
-      db.query("DELETE FROM tokens WHERE user_id = ?").run(user.id);
+      db.run("DELETE FROM tokens WHERE user_id = ?", user.id);
       // A reset page that's already open would make keys from the old email, which never sign in.
-      db.query("DELETE FROM resets WHERE user_id = ?").run(user.id);
+      db.run("DELETE FROM resets WHERE user_id = ?", user.id);
       const session: Session = {
         user: { ...user, email: next.email },
         wrappedKey: next.wrappedKey,
         ...issueToken(db, user.id, nowMs),
       };
       return { kind: "changed", session };
-    })(),
+    }),
   );
   return result ?? { kind: "wrong-credentials" };
 }
@@ -133,11 +128,10 @@ export async function withVerifiedUser<Result>(
   { email, authKey }: Credentials,
   act: (verified: Pick<Session, "user" | "wrappedKey">) => Result,
 ): Promise<Result | null> {
-  const row = db
-    .query<User & { authKeyHash: string; wrappedKey: string }, [string]>(
-      `SELECT ${USER_COLUMNS}, auth_key_hash AS authKeyHash, wrapped_key AS wrappedKey FROM users WHERE email = ?`,
-    )
-    .get(email);
+  const row = db.get<User & { authKeyHash: string; wrappedKey: string }>(
+    `SELECT ${USER_COLUMNS}, auth_key_hash AS authKeyHash, wrapped_key AS wrappedKey FROM users WHERE email = ?`,
+    email,
+  );
   if (!row) {
     // Take as long as a wrong password would, so timing doesn't reveal which emails exist.
     await hashAuthKey(authKey);
@@ -150,9 +144,11 @@ export async function withVerifiedUser<Result>(
 
   // The slow check above leaves time for the password to be replaced or the user deleted. The old
   // password mustn't pass then.
-  const isUnchanged = db
-    .query("SELECT 1 FROM users WHERE id = ? AND auth_key_hash = ?")
-    .get(user.id, authKeyHash);
+  const isUnchanged = db.get(
+    "SELECT 1 FROM users WHERE id = ? AND auth_key_hash = ?",
+    user.id,
+    authKeyHash,
+  );
   return isUnchanged ? act({ user, wrappedKey }) : null;
 }
 
@@ -162,13 +158,16 @@ export function issueToken(
   userId: string,
   nowMs: number,
 ): Pick<Session, "token" | "expiresAtMs"> {
-  db.query("DELETE FROM tokens WHERE expires_at_ms <= ?").run(nowMs);
+  db.run("DELETE FROM tokens WHERE expires_at_ms <= ?", nowMs);
 
   const token = randomBytes(32).toString("base64url");
   const expiresAtMs = nowMs + TOKEN_DURATION_MS;
-  db.query(
+  db.run(
     "INSERT INTO tokens (token_hash, user_id, expires_at_ms) VALUES (?, ?, ?)",
-  ).run(hashToken(token), userId, expiresAtMs);
+    hashToken(token),
+    userId,
+    expiresAtMs,
+  );
   return { token, expiresAtMs };
 }
 
@@ -177,21 +176,20 @@ export function findUserByToken(
   token: string,
   nowMs: number,
 ): User | null {
-  return db
-    .query<User, [string, number]>(
-      `SELECT ${USER_COLUMNS} FROM tokens JOIN users ON users.id = tokens.user_id
-       WHERE tokens.token_hash = ? AND tokens.expires_at_ms > ?`,
-    )
-    .get(hashToken(token), nowMs);
+  return db.get<User>(
+    `SELECT ${USER_COLUMNS} FROM tokens JOIN users ON users.id = tokens.user_id
+     WHERE tokens.token_hash = ? AND tokens.expires_at_ms > ?`,
+    hashToken(token),
+    nowMs,
+  );
 }
 
 /** Keeps a token that's in use from expiring. An expired one stays expired. */
 export function renewToken(db: Database, token: string, nowMs: number): void {
   const expiresAtMs = nowMs + TOKEN_DURATION_MS;
-  db.query(
+  db.run(
     `UPDATE tokens SET expires_at_ms = ?
      WHERE token_hash = ? AND expires_at_ms > ? AND expires_at_ms <= ?`,
-  ).run(
     expiresAtMs,
     hashToken(token),
     nowMs,
@@ -200,7 +198,7 @@ export function renewToken(db: Database, token: string, nowMs: number): void {
 }
 
 export function revokeToken(db: Database, token: string): void {
-  db.query("DELETE FROM tokens WHERE token_hash = ?").run(hashToken(token));
+  db.run("DELETE FROM tokens WHERE token_hash = ?", hashToken(token));
 }
 
 /** Replaces any reset the user already had. Like a token, only its hash is stored. */
@@ -211,9 +209,12 @@ export function createReset(
 ): Reset {
   const secret = randomBytes(32).toString("base64url");
   const expiresAtMs = nowMs + RESET_DURATION_MS;
-  db.query(
+  db.run(
     "REPLACE INTO resets (user_id, secret_hash, expires_at_ms) VALUES (?, ?, ?)",
-  ).run(userId, hashToken(secret), expiresAtMs);
+    userId,
+    hashToken(secret),
+    expiresAtMs,
+  );
   return { secret, expiresAtMs };
 }
 
@@ -229,20 +230,22 @@ export function findUserByReset(
   secret: string,
   nowMs: number,
 ): ResettingUser | null {
-  return db
-    .query<ResettingUser, [string, number]>(
-      `SELECT users.id, users.email, users.recovery_wrapped_key AS recoveryWrappedKey
-       FROM resets JOIN users ON users.id = resets.user_id
-       WHERE resets.secret_hash = ? AND resets.expires_at_ms > ?`,
-    )
-    .get(hashToken(secret), nowMs);
+  return db.get<ResettingUser>(
+    `SELECT users.id, users.email, users.recovery_wrapped_key AS recoveryWrappedKey
+     FROM resets JOIN users ON users.id = resets.user_id
+     WHERE resets.secret_hash = ? AND resets.expires_at_ms > ?`,
+    hashToken(secret),
+    nowMs,
+  );
 }
 
 /** Returns false if the reset is invalid, such as when another request has just used it. */
 function consumeReset(db: Database, secret: string, nowMs: number): boolean {
-  const { changes } = db
-    .query("DELETE FROM resets WHERE secret_hash = ? AND expires_at_ms > ?")
-    .run(hashToken(secret), nowMs);
+  const { changes } = db.run(
+    "DELETE FROM resets WHERE secret_hash = ? AND expires_at_ms > ?",
+    hashToken(secret),
+    nowMs,
+  );
   return changes === 1;
 }
 
@@ -260,12 +263,15 @@ export async function recoverUser(
 
   return db.transaction(() => {
     if (!consumeReset(db, secret, nowMs)) return false;
-    db.query(
+    db.run(
       "UPDATE users SET auth_key_hash = ?, wrapped_key = ? WHERE id = ?",
-    ).run(authKeyHash, wrappedKey, user.id);
-    db.query("DELETE FROM tokens WHERE user_id = ?").run(user.id);
+      authKeyHash,
+      wrappedKey,
+      user.id,
+    );
+    db.run("DELETE FROM tokens WHERE user_id = ?", user.id);
     return true;
-  })();
+  });
 }
 
 /**
@@ -289,7 +295,7 @@ export async function replaceUser(
     deleteUser(db, user.id);
     insertUser(db, { email: user.email, ...keys }, authKeyHash, nowMs);
     return user.id;
-  })();
+  });
 }
 
 function hashToken(token: string): string {

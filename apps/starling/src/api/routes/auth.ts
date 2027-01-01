@@ -62,9 +62,9 @@ export const auth = os.auth.router({
 
   deleteAccount: os.auth.deleteAccount
     .use(rateLimited("signIn"))
-    .handler(async ({ input, context: { db, usersDir } }) => {
+    .handler(async ({ input, context: { db, userDatabases } }) => {
       const isDeleted = await withVerifiedUser(db, input, ({ user }) => {
-        deleteAccount(db, usersDir, user.id);
+        deleteAccount({ db, userDatabases }, user.id);
         return true;
       });
       if (!isDeleted) throw wrongCredentials();

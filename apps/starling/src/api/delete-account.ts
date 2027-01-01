@@ -1,13 +1,11 @@
-import type { Database } from "./database";
-import { deleteUserDatabases } from "./user-databases";
+import type { Store } from "./store";
 import { deleteUser } from "./user-store";
 
 /** Databases first, so that if they can't be deleted, the user is still there to try again. */
 export function deleteAccount(
-  db: Database,
-  usersDir: string,
+  { db, userDatabases }: Pick<Store, "db" | "userDatabases">,
   userId: string,
 ): void {
-  deleteUserDatabases(usersDir, userId);
+  userDatabases.deleteAll(userId);
   deleteUser(db, userId);
 }

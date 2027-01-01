@@ -12,10 +12,11 @@ import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
 import { reset } from "./routes/reset";
 import { sync } from "./routes/sync";
+import type { Store } from "./store";
 
 const MINUTE_MS = 60 * 1000;
 
-type ApiOptions = Settings & Pick<Context, "db" | "usersDir" | "secureCookie">;
+type ApiOptions = Settings & { store: Store; secureCookie: boolean };
 
 const handler = new OpenAPIHandler(
   { auth, sync, admin, reset },
@@ -26,8 +27,7 @@ const handler = new OpenAPIHandler(
 );
 
 export function createApi({
-  db,
-  usersDir,
+  store,
   adminPassword,
   secureCookie,
   trustProxy,
@@ -35,8 +35,8 @@ export function createApi({
   dashboardName,
 }: ApiOptions): HandleRequest {
   const shared = {
-    db,
-    usersDir,
+    db: store.db,
+    userDatabases: store.userDatabases,
     adminPassword,
     adminSessionKey: deriveSessionKey(adminPassword),
     secureCookie,

@@ -2,6 +2,7 @@ import { serve } from "bun";
 import { API_PATH } from "@starling/contract";
 import dashboard from "./app/index.html";
 import { readSettings } from "./settings";
+import { sqlite } from "./sqlite";
 import { createStarling } from "./starling";
 
 // `bun dev` passes --hot. Deploy with `bun start`.
@@ -11,7 +12,7 @@ const isDevelopment =
 
 const starling = createStarling({
   ...readSettings(process.env),
-  dataDir: "data",
+  store: sqlite({ path: "data" }),
   secureCookie: !isDevelopment,
 });
 
