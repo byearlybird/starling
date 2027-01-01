@@ -1,5 +1,6 @@
-import { createStarling, sqlite } from "@byearlybird/starling-server";
+import { createStarling } from "@byearlybird/starling-server";
 import { dashboard } from "@byearlybird/starling-server/dashboard";
+import { sqlite } from "@byearlybird/starling-server/bun-sqlite";
 import { serve } from "bun";
 import { readSettings } from "./settings";
 

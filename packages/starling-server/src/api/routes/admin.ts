@@ -69,13 +69,13 @@ export const admin = os.admin.router({
     }),
 
     read: os.admin.users.read.handler(
-      ({ input, context: { db, userDatabases } }) => {
+      async ({ input, context: { db, userDatabases } }) => {
         const user = requireUser(db, input.id);
-        const databases = userDatabases.list(user.id);
+        const databases = await userDatabases.list(user.id);
         const name = input.database ?? databases[0]?.name;
         if (name === undefined) return { user, databases, openDatabase: null };
 
-        const collections = userDatabases.read(user.id, name);
+        const collections = await userDatabases.read(user.id, name);
         if (!collections) {
           throw new ORPCError("NOT_FOUND", { message: "No such database" });
         }

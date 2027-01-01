@@ -10,7 +10,7 @@ import {
   isSessionTokenValid,
   SESSION_DURATION_MS,
 } from "./admin-session";
-import { sqlite } from "../sqlite";
+import { sqlite } from "../bun-sqlite";
 import { createStarling } from "../starling";
 import { openDatabase } from "./database";
 import type { Reset, Session, User, UserDetails } from "@starling/contract";
