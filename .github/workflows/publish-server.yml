@@ -1,0 +1,49 @@
+# Signs in with npm trusted publishing, so there is no token. On npm, the package's trusted publisher
+# must name this repository and `publish-server.yml`.
+name: Publish server
+
+on:
+  push:
+    branches: [main]
+    paths: [packages/starling-server/package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write # to create the tag and release
+  id-token: write
+
+# Queue rather than cancel, so a release never stops halfway.
+concurrency:
+  group: publish-server
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      # Installs the version that package.json's `packageManager` names.
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      # Checks types too.
+      - run: bun lint --max-warnings=0
+      # Stretching passwords is slow by design, and takes some tests past the default 5 s on two cores.
+      - run: bun test --parallel --timeout=30000
+      - run: bun run --filter @byearlybird/starling-server build
+      # Installs the package as an app would, and runs it.
+      - run: bun run --filter @byearlybird/starling-server test:built
+      - name: Publish
+        run: |
+          version=$(jq -r .version packages/starling-server/package.json)
+          # Skips what's already there, so a run that failed partway can be rerun.
+          npm view "@byearlybird/starling-server@$version" version ||
+            npm publish ./packages/starling-server/dist --access public
+          # Starling's own releases are the repository's latest.
+          gh release view "server-v$version" ||
+            gh release create "server-v$version" --target "$GITHUB_SHA" --generate-notes --latest=false
+        env:
+          GH_TOKEN: ${{ github.token }}

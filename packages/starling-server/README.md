@@ -2,6 +2,10 @@
 
 Runs [Starling](https://github.com/byearlybird/starling), a backend-as-a-service in a box, inside an app's own [Bun](https://bun.com) server. Needs Bun 1.5 or later.
 
+```bash
+bun add @byearlybird/starling-server
+```
+
 ```ts
 import { createStarling } from "@byearlybird/starling-server";
 import index from "./index.html";
@@ -36,3 +40,7 @@ The app sends the user's token as `Authorization: Bearer <token>`, and a route r
 const user = starling.authenticate(req); // null without a good token
 if (!user) return new Response(null, { status: 401 });
 ```
+
+## Publish it
+
+Raise the version in `package.json`. Merging that to `main` publishes it, then creates its tag and GitHub release. `bun run --filter @byearlybird/starling-server build` makes the package in `dist/`.

@@ -1,6 +1,6 @@
 {
   "name": "@byearlybird/starling-server",
-  "version": "0.1.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Starling's API and dashboard, to run inside an app's own Bun server",
   "license": "Apache-2.0",
