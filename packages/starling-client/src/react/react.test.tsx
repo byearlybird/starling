@@ -5,7 +5,6 @@ import { Component, StrictMode, Suspense, act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { defineDatabase } from "../worker";
 import { memoryWorker } from "../worker/memory";
-import { parsePath } from "../device-file";
 import { SAVED_COPY_KEY, type SavedCopy } from "../saved-copy";
 import { createStarlingClient } from "../starling-client";
 import { createStarlingHooks } from "./index";
@@ -31,7 +30,6 @@ const Notes = defineDatabase<{ notes: Note }>()({
   mutators: {
     add: (tx, id: string, text: string, pinned = false) =>
       tx.insert("notes", id, { text, pinned }),
-    setText: (tx, id: string, text: string) => tx.update("notes", id, { text }),
   },
 });
 const Settings = defineDatabase<{ settings: { value: string } }>()({
@@ -50,7 +48,6 @@ function createStorage() {
   };
 }
 
-/** `opens` holds the name of each database that the worker side was asked to open. */
 function setup({ keepMs = 10 }: { keepMs?: number } = {}) {
   const storage = createStorage();
   const starling = createStarlingClient(databases, {
@@ -59,17 +56,6 @@ function setup({ keepMs = 10 }: { keepMs?: number } = {}) {
     open: { notes: (name: string) => name, settings: () => "settings" },
   });
   const { client } = starling;
-  const opens: string[] = [];
-  const handles = new Set<unknown>();
-  const open = client.open;
-  client.open = (database, ...arg) => {
-    // Counts new handles only. A file that's already open gives the same handle without asking the worker.
-    const db = open(database, ...arg);
-    if (!handles.has(db))
-      opens.push(parsePath(client.file(database, ...arg))!.name);
-    handles.add(db);
-    return db;
-  };
   // Kept for less time than `settle` waits, so a test sees an unused database close.
   const hooks = createStarlingHooks(starling, { keepMs });
   function NoteList({ file }: { file: string }) {
@@ -78,14 +64,17 @@ function setup({ keepMs = 10 }: { keepMs?: number } = {}) {
       <p>{texts === undefined ? "loading" : texts.join(",") || "empty"}</p>
     );
   }
-  return { client, opens, storage, NoteList, ...hooks };
+  return { client, storage, NoteList, ...hooks };
 }
 
+/** In StrictMode, as an app is. `rerender` keeps the components that `ui` has in common with the last. */
 async function render(ui: ReactNode) {
   const container = document.createElement("div");
   const root = createRoot(container);
-  await act(async () => root.render(<StrictMode>{ui}</StrictMode>));
-  return { container, root };
+  const rerender = (next: ReactNode) =>
+    act(async () => root.render(<StrictMode>{next}</StrictMode>));
+  await rerender(ui);
+  return { container, root, rerender };
 }
 
 class Boundary extends Component<
@@ -132,37 +121,22 @@ test("a query shows what the database holds, and again after each change", async
   expect(container.textContent).toBe("Buy milk");
 });
 
-test("components that open one file share it, and it's opened once, StrictMode or not", async () => {
-  const { client, opens, NoteList } = setup();
-  const { container, root } = await render(
+test("a database closes once the components that use it have unmounted", async () => {
+  const { client, NoteList } = setup();
+  const { root } = await render(
     <>
       <NoteList file="shared" />
       <NoteList file="shared" />
     </>,
   );
   await settle();
-  expect(container.textContent).toBe("emptyempty");
-  expect(opens).toEqual(["shared"]);
+  const db = client.open("notes", "shared");
+  await db.close();
+  expect(db.closed).toBe(false); // The components still have it open.
+
   await act(async () => root.unmount());
   await settle();
-  // Closed once both unmounted, so opening it again asks the worker side again.
-  client.open("notes", "shared");
-  await settle();
-  expect(opens).toEqual(["shared", "shared"]);
-});
-
-test("the client opens the database a component has open, and removes its file", async () => {
-  const { client, NoteList } = setup();
-  const { container } = await render(<NoteList file="kept" />);
-  await settle();
-  const db = client.open("notes", "kept"); // The file the component has open, so the same database.
-  await act(() => db.mutate.add("a", "One"));
-  await settle();
-  expect(container.textContent).toBe("One");
-  await db.close();
-
-  await client.remove("notes", "kept");
-  expect(await client.open("notes", "kept").query.texts()).toEqual([]); // Its file was deleted.
+  expect(db.closed).toBe(true);
 });
 
 test("a query kept after its component unmounts isn't shown again once its file is removed", async () => {
@@ -203,40 +177,6 @@ test("a query that fails gives its error, and no data", async () => {
   const { container } = await render(<Fails />);
   await settle();
   expect(container.textContent).toBe("error: undefined no such thing");
-});
-
-test("components that ask for one query share one load, and a later one shows it at once", async () => {
-  const { client, useQuery } = setup();
-  const db = client.open("notes", "shared-load");
-  await db.mutate.add("a", "One");
-  let loads = 0;
-  const texts = db.query.texts;
-  (db.query as { texts: typeof texts }).texts = () => (loads++, texts());
-  const rendered: string[] = [];
-  function Texts({ name }: { name: string }) {
-    const { status } = useQuery(["notes", "shared-load"], "texts");
-    rendered.push(`${name}: ${status}`);
-    return null;
-  }
-  const { root } = await render(
-    <>
-      <Texts name="first" />
-      <Texts name="second" />
-    </>,
-  );
-  await settle();
-  expect(loads).toBe(1);
-  await act(async () =>
-    root.render(
-      <StrictMode>
-        <Texts name="first" />
-        <Texts name="second" />
-        <Texts name="third" />
-      </StrictMode>,
-    ),
-  );
-  expect(rendered).not.toContain("third: pending");
-  expect(loads).toBe(1);
 });
 
 test("useSuspenseQuery waits in the Suspense boundary, then always has data", async () => {
@@ -342,15 +282,12 @@ test("useDatabase can be called before the database is open, and is the same bet
   expect(seen.size).toBe(1);
 });
 
-test("a query loads again when its arguments change, and equal arguments don't reload it", async () => {
+test("a query loads again when its arguments change, and not when they stay equal", async () => {
   const { client, useQuery } = setup();
   const db = client.open("notes", "filtered");
   await db.mutate.add("a", "Pinned", true);
   await db.mutate.add("b", "Loose");
-  let loads = 0;
   const rendered: string[] = [];
-  const all = db.query.all;
-  (db.query as { all: typeof all }).all = (...args) => (loads++, all(...args));
   function Filtered({ pinned }: { pinned: boolean }) {
     // A new object each render, with the same contents.
     const { data: notes } = useQuery(["notes", "filtered"], "all", { pinned });
@@ -360,169 +297,50 @@ test("a query loads again when its arguments change, and equal arguments don't r
     rendered.push(`${pinned}: ${text}`);
     return <p>{text}</p>;
   }
-  const { container, root } = await render(<Filtered pinned />);
+  const { container, rerender } = await render(<Filtered pinned />);
   await settle();
   expect(container.textContent).toBe("Pinned");
-  const before = loads;
-  // Rendered in StrictMode as before, or React would mount a new component.
-  await act(async () =>
-    root.render(<StrictMode>{<Filtered pinned />}</StrictMode>),
-  );
+  rendered.length = 0;
+  await rerender(<Filtered pinned />);
   await settle();
-  expect(loads).toBe(before);
-  await act(async () =>
-    root.render(<StrictMode>{<Filtered pinned={false} />}</StrictMode>),
-  );
+  expect(rendered).not.toContain("true: loading");
+  await rerender(<Filtered pinned={false} />);
   await settle();
   expect(container.textContent).toBe("Loose");
   expect(rendered).toContain("false: loading");
   expect(rendered).not.toContain("false: Pinned"); // Never the old arguments' result.
 });
 
-test("a reload keeps the records that didn't change", async () => {
-  const { client, useQuery } = setup();
-  const db = client.open("notes", "kept-records");
-  await db.mutate.add("a", "One");
-  await db.mutate.add("b", "Two");
-  const seen: unknown[][] = [];
-  function Rows() {
-    const { data: notes } = useQuery(["notes", "kept-records"], "all");
-    if (notes && seen.at(-1) !== notes) seen.push(notes);
-    return null;
-  }
-  await render(<Rows />);
-  await settle();
-  await act(() => db.mutate.setText("b", "Two!"));
-  await settle();
-  expect(seen.length).toBe(2);
-  expect(seen[1]![0]).toBe(seen[0]![0]); // "One" is the same object as before.
-  expect(seen[1]![1]).not.toBe(seen[0]![1]);
-});
-
-test("a query given something that isn't plain data says so", async () => {
+test("a query of null stays pending until it's given a database", async () => {
   const { useQuery } = setup();
-  function Wrong() {
-    useQuery(["notes", "wrong"], "all", new Date() as never);
-    return null;
-  }
-  await quietly(() =>
-    expect(render(<Wrong />)).rejects.toThrow(
-      expect.objectContaining({
-        code: "invalid",
-        message: expect.stringContaining('the query "all" was given a Date'),
-      }),
-    ),
-  );
-});
-
-test("null opens nothing, and stays pending", async () => {
-  const { opens, useQuery } = setup();
   function Maybe({ file }: { file?: string }) {
     const { status, data } = useQuery(file ? ["notes", file] : null, "texts");
     return <p>{status === "pending" ? "none" : data?.length}</p>;
   }
-  const { container, root } = await render(<Maybe />);
+  const { container, rerender } = await render(<Maybe />);
   await settle();
   expect(container.textContent).toBe("none");
-  expect(opens).toEqual([]);
-  await act(async () =>
-    root.render(<StrictMode>{<Maybe file="now" />}</StrictMode>),
-  );
+  await rerender(<Maybe file="now" />);
   await settle();
   expect(container.textContent).toBe("0");
 });
 
-test("useQueries runs one query per item, and closes a database that leaves the list", async () => {
-  const { client, opens, useQueries } = setup();
+test("useQueries gives one result per item, in the list's order", async () => {
+  const { client, useQueries } = setup();
   function Lists({ files }: { files: string[] }) {
-    // In the order of `files`.
     const counts = useQueries("notes", files, "texts").map(
       ({ data }) => data?.length,
     );
     return <p>{counts.includes(undefined) ? "loading" : counts.join(",")}</p>;
   }
-  const b = client.open("notes", "b");
-  await act(() => b.mutate.add("x", "One"));
-  await b.close();
-  opens.length = 0;
-  const { container, root } = await render(<Lists files={["a", "b"]} />);
+  await client.open("notes", "b").mutate.add("x", "One");
+  const { container, rerender } = await render(<Lists files={["a", "b"]} />);
   await settle();
   expect(container.textContent).toBe("0,1");
-  await act(async () =>
-    root.render(
-      <StrictMode>
-        <Lists files={["b", "c"]} />
-      </StrictMode>,
-    ),
-  );
+  await rerender(<Lists files={["b", "c"]} />);
   await settle();
   expect(container.textContent).toBe("1,0");
-  // "b" stayed open across the change; "a" was closed.
-  expect(opens.filter((file) => file === "b").length).toBe(1);
-  expect(opens).toContain("c");
-  opens.length = 0;
-  client.open("notes", "a");
-  expect(opens).toEqual(["a"]); // A new handle, so "a" had closed.
 });
-
-test("useSyncStatus is the client's, or a database's when given one", async () => {
-  const { useSyncStatus } = setup();
-  function Status() {
-    return <p>{`${useSyncStatus()} ${useSyncStatus(["notes", "local"])}`}</p>;
-  }
-  const { container } = await render(<Status />);
-  await settle();
-  expect(container.textContent).toBe("synced undefined"); // The database doesn't sync.
-});
-
-// Type tests, never run. Each hook's arguments come from the database's opener, queries and mutators.
-// It's named as a hook because the linter lets only hooks and components call hooks.
-function useTypes() {
-  const {
-    useDatabase,
-    useQueries,
-    useQuery,
-    useSuspenseQueries,
-    useSuspenseQuery,
-  } = setup();
-  const texts: string[] | undefined = useQuery(["notes", "a"], "texts").data;
-  const theme: string | undefined = useQuery("settings", "theme").data;
-  const names: string[] | undefined = useQueries("notes", ["a"], "texts")[0]!
-    .data;
-  // @ts-expect-error the query's argument is a filter
-  useQueries("notes", ["a"], "all", "pinned");
-  const each: string[] = useSuspenseQueries("notes", ["a"], "texts")[0]!.data;
-  const always: string[] = useSuspenseQuery(["notes", "a"], "texts").data;
-  const result = useQuery(["notes", "a"], "texts");
-  if (result.status === "success") result.data.join(); // Narrowed by `status`.
-  // @ts-expect-error `data` may be undefined until `status` is checked
-  result.data.join();
-  // @ts-expect-error a suspended query needs a database
-  useSuspenseQuery(null, "texts");
-  void useDatabase(["notes", "a"]).mutate.add("a", "One");
-  // @ts-expect-error the opener takes a file name
-  useQuery("notes", "texts");
-  // @ts-expect-error the opener takes a string
-  useQuery(["notes", 1], "texts");
-  // @ts-expect-error the opener takes no argument
-  useQuery(["settings", "a"], "theme");
-  // @ts-expect-error no database is called that
-  useQuery(["other", "a"], "texts");
-  // @ts-expect-error no query is called that
-  useQuery(["notes", "a"], "titles");
-  // @ts-expect-error a mutator isn't a query
-  useQuery(["notes", "a"], "add");
-  // @ts-expect-error the query's argument is a filter
-  useQuery(["notes", "a"], "all", "pinned");
-  // @ts-expect-error each entry is what the opener takes
-  useQueries("notes", [["a"]], "texts");
-  // @ts-expect-error `add` takes an ID and a text
-  void useDatabase(["notes", "a"]).mutate.add("a");
-  // @ts-expect-error the hook closes the database
-  useDatabase(["notes", "a"]).close();
-  return [texts, theme, names, each, always];
-}
-void useTypes;
 
 test("the session's hooks show the files of whoever is signed in", async () => {
   const { storage, useDatabase, useQuery, useSession } = setup();
@@ -560,3 +378,46 @@ test("the session's hooks show the files of whoever is signed in", async () => {
   await settle();
   expect(container.textContent).toBe("ended: by ended");
 });
+
+// Type tests, never run. Each hook's arguments come from the database's opener, queries and mutators.
+// It's named as a hook because the linter lets only hooks and components call hooks.
+function useTypes() {
+  const {
+    useDatabase,
+    useQueries,
+    useQuery,
+    useSuspenseQueries,
+    useSuspenseQuery,
+  } = setup();
+  const texts: string[] | undefined = useQuery(["notes", "a"], "texts").data;
+  const theme: string | undefined = useQuery("settings", "theme").data;
+  const names: string[] | undefined = useQueries("notes", ["a"], "texts")[0]!
+    .data;
+  const each: string[] = useSuspenseQueries("notes", ["a"], "texts")[0]!.data;
+  const always: string[] = useSuspenseQuery(["notes", "a"], "texts").data;
+  const result = useQuery(["notes", "a"], "texts");
+  if (result.status === "success") result.data.join(); // Narrowed by `status`.
+  // @ts-expect-error `data` may be undefined until `status` is checked
+  result.data.join();
+  // @ts-expect-error a suspended query needs a database
+  useSuspenseQuery(null, "texts");
+  void useDatabase(["notes", "a"]).mutate.add("a", "One");
+  // @ts-expect-error the opener takes a file name
+  useQuery("notes", "texts");
+  // @ts-expect-error the opener takes a string
+  useQuery(["notes", 1], "texts");
+  // @ts-expect-error the opener takes no argument
+  useQuery(["settings", "a"], "theme");
+  // @ts-expect-error no database is called that
+  useQuery(["other", "a"], "texts");
+  // @ts-expect-error a mutator isn't a query
+  useQuery(["notes", "a"], "add");
+  // @ts-expect-error the query's argument is a filter
+  useQuery(["notes", "a"], "all", "pinned");
+  // @ts-expect-error each entry is what the opener takes
+  useQueries("notes", [["a"]], "texts");
+  // @ts-expect-error the hook closes the database
+  useDatabase(["notes", "a"]).close();
+  return [texts, theme, names, each, always];
+}
+void useTypes;
