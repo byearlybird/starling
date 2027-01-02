@@ -113,7 +113,7 @@ A signed-in user's private fields are encrypted as they're written and decrypted
 
 ## Versions
 
-0.14.0 needs StarlingDB 0.8 and Starling 0.7. Update the server and the app together, as nothing syncs unless both speak the same sync protocol.
+0.15.0 needs StarlingDB 0.10 and `@byearlybird/starling-server` 0.5. Update the server and the app together, as nothing syncs unless both speak the same sync protocol.
 
 ## Publish it
 
