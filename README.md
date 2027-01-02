@@ -28,17 +28,17 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
 
 ## Deploy to Railway
 
-`.railway/railway.ts` declares Starling, the demo, which runs a Starling of its own, and a volume for the data of each. Both services deploy from `main` once CI passes. Pushing doesn't apply a change to the file itself; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
+`.railway/railway.ts` declares the demo, which runs a Starling of its own, and a volume for its data. It deploys from `main` once CI passes. Pushing doesn't apply a change to the file itself; the [Railway CLI](https://docs.railway.com/infrastructure-as-code) does.
 
-1. Create an empty Railway project just for Starling. Applying **deletes** anything in the project that the file doesn't declare.
+1. Create an empty Railway project just for the demo. Applying **deletes** anything in the project that the file doesn't declare.
 2. Run `railway login`, then `railway link`.
 3. Run `railway config plan` to preview, then `railway config apply`.
-4. Set `ADMIN_PASSWORD` on both services in Railway. They won't start without one.
-5. Generate a domain for each in its networking settings.
+4. Set `ADMIN_PASSWORD` on the service in Railway. It won't start without one.
+5. Generate a domain for it in its networking settings.
 
 To add an environment, such as `stage`, with users and data of its own, run `railway environment new stage`, then `railway environment stage` to link it, and follow steps 3 to 5. Run `railway environment production` afterwards to link production again. A custom domain is added in Railway too, not in `railway.ts`.
 
-Anyone who signs up in the demo gets a real account in the demo's Starling, not in the `starling` service's.
+Anyone who signs up in the demo gets a real account in the demo's Starling.
 
 ## Use it from an app
 
