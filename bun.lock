@@ -57,7 +57,7 @@
     },
     "packages/starling-client": {
       "name": "@byearlybird/starling-client",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "dependencies": {
         "@noble/ciphers": "^2.5.0",
         "@noble/hashes": "^2.5.1",
@@ -83,7 +83,7 @@
     },
     "packages/starling-server": {
       "name": "@byearlybird/starling-server",
-      "version": "0.1.0",
+      "version": "0.5.0",
       "dependencies": {
         "@byearlybird/starling-db": "^0.10.0",
         "@orpc/contract": "^1.17.4",
