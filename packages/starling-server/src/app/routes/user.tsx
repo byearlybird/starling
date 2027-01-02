@@ -35,7 +35,7 @@ function UserPage({ search }: { search: { collection?: string } }) {
         <div className="flex h-full min-h-130 flex-col">
           <header className="flex flex-col gap-3 px-5 pt-4 pb-3 md:px-8 md:pt-7">
             <a
-              href="/admin"
+              href={router.href("/admin")}
               className="flex h-10 items-center gap-1.5 self-start text-control md:hidden"
             >
               <ChevronLeftIcon aria-hidden="true" className="size-4" />

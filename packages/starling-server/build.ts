@@ -1,14 +1,14 @@
 // Makes `dist/`, the package to publish. In this repository the server runs from source, and imports
-// `@starling/contract`, which isn't on npm, and bundles the dashboard as it starts. So the package
-// holds the contract and the built dashboard.
+// `@starling/contract`, which isn't on npm, and bundles the dashboard as it's asked for. So the
+// package holds the contract and the built dashboard.
 import { $ } from "bun";
-import tailwind from "bun-plugin-tailwind";
 import manifest from "./package.json";
+import { buildDashboard } from "./src/build-dashboard";
 
 await $`rm -rf dist`;
 
 await Bun.build({
-  entrypoints: ["src/index.ts", "src/prebuilt-dashboard.ts"],
+  entrypoints: ["src/prebuilt-index.ts"],
   root: "src",
   outdir: "dist",
   target: "bun",
@@ -16,19 +16,7 @@ await Bun.build({
   dts: true,
 });
 
-await Bun.build({
-  entrypoints: ["src/app/index.html"],
-  outdir: "dist/dashboard",
-  naming: {
-    entry: "[name].[ext]",
-    chunk: "[name]-[hash].[ext]",
-    asset: "[name]-[hash].[ext]",
-  },
-  publicPath: "/admin/",
-  define: { "process.env.NODE_ENV": '"production"' },
-  minify: true,
-  plugins: [tailwind],
-});
+await buildDashboard("dist/dashboard");
 
 await $`cp README.md ../../LICENSE dist`;
 await Bun.write(
@@ -40,11 +28,7 @@ await Bun.write(
       scripts: undefined,
       devDependencies: undefined,
       exports: {
-        ".": { types: "./index.d.ts", default: "./index.js" },
-        "./dashboard": {
-          types: "./prebuilt-dashboard.d.ts",
-          default: "./prebuilt-dashboard.js",
-        },
+        ".": { types: "./prebuilt-index.d.ts", default: "./prebuilt-index.js" },
       },
     },
     null,

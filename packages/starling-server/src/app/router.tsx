@@ -4,6 +4,7 @@ import {
   pending,
   redirect,
 } from "@byearlybird/router/react";
+import { BASE_PATH } from "./base-path";
 import { ErrorPage } from "./routes/error";
 import { NotFound } from "./routes/not-found";
 import { resetPage } from "./routes/reset-password";
@@ -27,13 +28,14 @@ const signedInOnly = createGuard<Session>(({ context }) => {
 });
 
 export const router = createRouter({
+  base: BASE_PATH,
   context: $session,
   notFound: NotFound,
   error: ErrorPage,
 
   routes: [
-    // For users, so it needs no admin session.
-    resetPage.at("/admin/reset"),
+    // For users, so it needs no admin session, and its path doesn't say "admin".
+    resetPage.at("/auth/reset"),
     sessionKnown.wrap([
       signedOutOnly.wrap([signInPage.at("/admin/sign-in")]),
       signedInOnly.wrap([

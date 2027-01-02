@@ -13,8 +13,9 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createStarling } from "../starling";
+import { createStarling, type BasePath } from "../index";
 import { openDatabase } from "./database";
+import { listDatabases } from "./user-databases";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
 
@@ -63,7 +64,9 @@ function createStorage() {
 }
 
 /** A browser that keeps its files and storage when its page loads again. */
-function createDevice() {
+function createDevice(
+  starlingAt: { url: string; basePath?: BasePath } = { url: server.url.href },
+) {
   const stored = memoryFiles();
   let beforeNewFile = async (_name: string): Promise<void> => {};
   let isRemoveRefused = false;
@@ -83,7 +86,7 @@ function createDevice() {
 
   function loadPage() {
     const { client, account } = createStarlingClient(databases, {
-      url: server.url.href,
+      ...starlingAt,
       storage,
       worker: () => memoryWorker(databases, files),
       open: { notes: () => "notes", folder: (id: string) => `folder-${id}` },
@@ -180,6 +183,37 @@ test.concurrent(
 );
 
 test.concurrent(
+  "reaches a Starling that its server mounts elsewhere",
+  async () => {
+    for (const basePath of ["/my/backend", ""] as const) {
+      const movedDir = mkdtempSync(path.join(tmpdir(), "starling-moved-"));
+      const moved = createStarling({
+        dataDir: movedDir,
+        adminPassword: "correct horse battery",
+        basePath,
+      });
+      const movedServer = Bun.serve({ port: 0, fetch: moved.handle });
+      try {
+        const url = movedServer.url.href;
+        const page = createDevice({ url, basePath }).loadPage();
+        await page.notes().mutate.add("note", "met Grace");
+        await signUp(page, "moved@example.com");
+        await page.notes().sync();
+
+        const movedDb = openDatabase(path.join(movedDir, "sync.sqlite"));
+        const databases = listDatabases(movedDb, userIdOf(page));
+        movedDb.close();
+        expect(databases.map((database) => database.name)).toEqual(["notes"]);
+      } finally {
+        await movedServer.stop(true);
+        moved.close();
+        rmSync(movedDir, { recursive: true });
+      }
+    }
+  },
+);
+
+test.concurrent(
   "Starling holds private fields only as ciphertext, written signed out or in",
   async () => {
     const page = createDevice().loadPage();
@@ -257,7 +291,7 @@ test.concurrent(
     if (session.kind !== "signed-in")
       throw new Error("Expected to be signed in");
     const askWhose = () =>
-      fetch(new URL("/api/auth/user", server.url), {
+      fetch(new URL("/starling/auth/user", server.url), {
         headers: { authorization: `Bearer ${session.token}` },
       });
     expect((await askWhose()).status).toBe(200);

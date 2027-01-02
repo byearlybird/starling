@@ -1,5 +1,4 @@
 import { createStarling } from "@byearlybird/starling-server";
-import { dashboard } from "@byearlybird/starling-server/dashboard";
 import { serve } from "bun";
 import { readSettings } from "./settings";
 
@@ -17,8 +16,7 @@ const starling = createStarling({
 const server = serve({
   port: process.env.PORT || 3000,
   routes: {
-    ...dashboard,
-    "/api/*": starling.handle,
+    "/starling/*": starling.handle,
     // The health check that Railway asks for.
     "/up": new Response("OK"),
   },
@@ -28,7 +26,7 @@ const server = serve({
 });
 
 console.log(
-  `🚀 Starling running at ${server.url}, with its dashboard at ${server.url}admin`,
+  `🚀 Starling running at ${server.url}, with its dashboard at ${server.url}starling/admin`,
 );
 
 // Without this, a container ignores being stopped, and is killed after a delay.

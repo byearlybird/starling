@@ -36,20 +36,20 @@ export type Reset = z.infer<typeof ResetSchema>;
 
 const ResetSecretSchema = z.string("Expected a secret");
 
-/** The API behind the dashboard. Only `users` needs the admin signed in. */
+/** The API behind the dashboard, under `/admin/api` to keep clear of its pages. Only `users` needs the admin signed in. */
 export const adminContract = {
   /** What the dashboard calls itself, on its sign-in page and the page for reset links too. */
   dashboardName: {
     read: oc
-      .route({ method: "GET", path: "/admin/dashboard-name" })
+      .route({ method: "GET", path: "/admin/api/dashboard-name" })
       .output(z.object({ name: z.string() })),
   },
   session: {
     read: oc
-      .route({ method: "GET", path: "/admin/session" })
+      .route({ method: "GET", path: "/admin/api/session" })
       .output(z.object({ signedIn: z.boolean() })),
     create: oc
-      .route({ method: "POST", path: "/admin/session", successStatus: 204 })
+      .route({ method: "POST", path: "/admin/api/session", successStatus: 204 })
       .input(
         z.object(
           { password: z.string("Expected a password") },
@@ -58,18 +58,22 @@ export const adminContract = {
       )
       .output(z.void()),
     delete: oc
-      .route({ method: "DELETE", path: "/admin/session", successStatus: 204 })
+      .route({
+        method: "DELETE",
+        path: "/admin/api/session",
+        successStatus: 204,
+      })
       .output(z.void()),
   },
   users: {
     list: oc
-      .route({ method: "GET", path: "/admin/users" })
+      .route({ method: "GET", path: "/admin/api/users" })
       .output(z.object({ users: z.array(UserSchema) })),
     /** Any reset the user already had stops working. */
     createReset: oc
       .route({
         method: "POST",
-        path: "/admin/users/{id}/reset",
+        path: "/admin/api/users/{id}/reset",
         successStatus: 201,
       })
       .input(z.object({ id: z.string() }))
@@ -77,14 +81,14 @@ export const adminContract = {
     delete: oc
       .route({
         method: "DELETE",
-        path: "/admin/users/{id}",
+        path: "/admin/api/users/{id}",
         successStatus: 204,
       })
       .input(z.object({ id: z.string() }))
       .output(z.void()),
     /** Opens the user's first database unless given the name of another. */
     read: oc
-      .route({ method: "GET", path: "/admin/users/{id}" })
+      .route({ method: "GET", path: "/admin/api/users/{id}" })
       .input(z.object({ id: z.string(), database: z.optional(z.string()) }))
       .output(UserDetailsSchema),
   },
@@ -93,17 +97,21 @@ export const adminContract = {
 /** The API behind the page that a reset link opens. An invalid secret is `NOT_FOUND`. */
 export const resetContract = {
   read: oc
-    .route({ method: "POST", path: "/reset/read" })
+    .route({ method: "POST", path: "/auth/reset/read" })
     .input(z.object({ secret: ResetSecretSchema }))
     .output(z.object({ email: z.string(), recoveryWrappedKey: z.string() })),
   /** Keeps the account key, and so the user's data. */
   recover: oc
-    .route({ method: "POST", path: "/reset/recover", successStatus: 204 })
+    .route({ method: "POST", path: "/auth/reset/recover", successStatus: 204 })
     .input(z.object({ secret: ResetSecretSchema, keys: PasswordKeysSchema }))
     .output(z.void()),
   /** Replaces the user with a new one with the same email, and deletes their data. */
   startOver: oc
-    .route({ method: "POST", path: "/reset/start-over", successStatus: 204 })
+    .route({
+      method: "POST",
+      path: "/auth/reset/start-over",
+      successStatus: 204,
+    })
     .input(z.object({ secret: ResetSecretSchema, keys: AccountKeysSchema }))
     .output(z.void()),
 };

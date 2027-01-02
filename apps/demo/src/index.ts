@@ -1,6 +1,5 @@
 import { bundleWorkers } from "@byearlybird/starling-client/bundle-workers";
 import { createStarling } from "@byearlybird/starling-server";
-import { dashboard } from "@byearlybird/starling-server/dashboard";
 import { serve } from "bun";
 import index from "./index.html";
 
@@ -25,8 +24,7 @@ const server = serve({
   port: process.env.PORT || 3001,
   routes: {
     "/*": index,
-    ...dashboard,
-    "/api/*": starling.handle,
+    "/starling/*": starling.handle,
     "/workers/:name": async ({ params }) => {
       // Bundled again in development, so reloading the page picks up a change.
       const files = isDevelopment ? await bundleWorker() : workerFiles;
@@ -40,7 +38,7 @@ const server = serve({
 });
 
 console.log(
-  `🚀 Demo running at ${server.url}, with its dashboard at ${server.url}admin`,
+  `🚀 Demo running at ${server.url}, with its dashboard at ${server.url}starling/admin`,
 );
 
 // Without this, a container ignores being stopped, and is killed after a delay.
