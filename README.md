@@ -21,7 +21,7 @@ Run everything from the root of the repository, as `.env`, `bunfig.toml` and `da
   - `apps/demo`: an example todo list that runs Starling in its own server, signs its users up and in through it, and syncs their todos between devices
 - `packages/`, what other projects install:
   - `packages/starling-client`: an app's side of Starling, published as `@byearlybird/starling-client`. See [its README](packages/starling-client/README.md).
-  - `packages/starling-server`: Starling itself, the API and the dashboard, to run inside an app's own server. Not published yet. See [its README](packages/starling-server/README.md).
+  - `packages/starling-server`: Starling itself, the API and the dashboard, to run inside an app's own server, published as `@byearlybird/starling-server`. See [its README](packages/starling-server/README.md).
 - `libs/`, what only this repository uses. A published package bundles what it needs of them:
   - `libs/contract`: the API contract, in parts for auth, sync and the dashboard, imported as `@starling/contract`
   - `libs/account-key`: the keys made from a user's password, imported as `@starling/account-key`
