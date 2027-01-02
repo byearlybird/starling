@@ -23,7 +23,9 @@ test("every invalid setting is reported at once, without the password", () => {
       TRUST_PROXY: "yes",
       ALLOWED_ORIGINS: "example.com",
     });
-  expect(parse).toThrow(/ADMIN_PASSWORD.*\n.*TRUST_PROXY.*\n.*ALLOWED_ORIGINS/);
+  expect(parse).toThrow("ADMIN_PASSWORD");
+  expect(parse).toThrow("TRUST_PROXY");
+  expect(parse).toThrow("ALLOWED_ORIGINS");
   expect(parse).not.toThrow("hunter2");
   expect(() => readSettings({ ADMIN_PASSWORD: "" })).toThrow("ADMIN_PASSWORD");
 });

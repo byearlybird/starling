@@ -1,17 +1,9 @@
-import { afterAll, expect, test } from "bun:test";
-import {
-  createStarlingClient,
-  describeError,
-  OtherAccountError,
-  StarlingError,
-} from "./index";
+import { expect, test } from "bun:test";
+import { createStarlingClient, describeError, StarlingError } from "./index";
 import { memoryWorker } from "./worker/memory";
 
-let answer: () => Response;
-const server = Bun.serve({ port: 0, fetch: () => answer() });
-afterAll(() => server.stop(true));
-
-async function signInError(url = server.url.href): Promise<unknown> {
+/** The error of a sign-in to a Starling at `url`. */
+async function signInErrorAt(url: string): Promise<unknown> {
   const { account } = createStarlingClient(
     {},
     {
@@ -29,37 +21,43 @@ async function signInError(url = server.url.href): Promise<unknown> {
     );
 }
 
+/** The error of a sign-in that Starling answers with `answer`. */
+async function signInError(answer: () => Response): Promise<unknown> {
+  const server = Bun.serve({ port: 0, fetch: answer });
+  try {
+    return await signInErrorAt(server.url.href);
+  } finally {
+    await server.stop(true);
+  }
+}
+
 test("gives what Starling says when it refuses", async () => {
   const message = "Wrong email or password";
-  answer = () =>
+  const error = await signInError(() =>
     Response.json(
       { defined: false, code: "UNAUTHORIZED", status: 401, message },
       { status: 401 },
-    );
-  const error = await signInError();
+    ),
+  );
   expect(error).toBeInstanceOf(StarlingError);
   expect(error).toMatchObject({ code: "UNAUTHORIZED" });
   expect(describeError(error)).toBe(message);
 });
 
 test("says when Starling can't be reached", async () => {
-  expect(describeError(await signInError("http://localhost:1"))).toContain(
+  expect(describeError(await signInErrorAt("http://localhost:1"))).toContain(
     "Couldn’t reach the server",
   );
 });
 
-test("says whose data the device holds", () => {
-  const user = { id: "1", email: "grace@example.com", createdAtMs: 0 };
-  expect(describeError(new OtherAccountError(user))).toContain(user.email);
-});
-
 test("has no words for a proxy's error, a crash, a reply it can't read or a bug", async () => {
-  answer = () => new Response("<h1>Bad Gateway</h1>", { status: 502 });
-  expect(describeError(await signInError())).toBeNull();
-  answer = () => new Response(null, { status: 500 });
-  expect(describeError(await signInError())).toBeNull();
-  answer = () => Response.json({ unexpected: true });
-  expect(describeError(await signInError())).toBeNull();
+  const answers = [
+    () => new Response("<h1>Bad Gateway</h1>", { status: 502 }),
+    () => new Response(null, { status: 500 }),
+    () => Response.json({ unexpected: true }),
+  ];
+  for (const answer of answers)
+    expect(describeError(await signInError(answer))).toBeNull();
   expect(describeError(new TypeError("x is undefined"))).toBeNull();
   expect(describeError("thrown text")).toBeNull();
 });

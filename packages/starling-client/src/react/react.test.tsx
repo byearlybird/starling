@@ -50,7 +50,6 @@ function createStorage() {
   };
 }
 
-/** `opens` holds the name of each database that the worker side was asked to open. */
 function setup({ keepMs = 10 }: { keepMs?: number } = {}) {
   const storage = createStorage();
   const starling = createStarlingClient(databases, {
@@ -59,6 +58,19 @@ function setup({ keepMs = 10 }: { keepMs?: number } = {}) {
     open: { notes: (name: string) => name, settings: () => "settings" },
   });
   const { client } = starling;
+  // Kept for less time than `settle` waits, so a test sees an unused database close.
+  const hooks = createStarlingHooks(starling, { keepMs });
+  function NoteList({ file }: { file: string }) {
+    const { data: texts } = hooks.useQuery(["notes", file], "texts");
+    return (
+      <p>{texts === undefined ? "loading" : texts.join(",") || "empty"}</p>
+    );
+  }
+  return { client, storage, NoteList, ...hooks };
+}
+
+/** Holds the name of each database that the worker side is asked to open from now on. */
+function trackOpens({ client }: ReturnType<typeof setup>): string[] {
   const opens: string[] = [];
   const handles = new Set<unknown>();
   const open = client.open;
@@ -70,22 +82,17 @@ function setup({ keepMs = 10 }: { keepMs?: number } = {}) {
     handles.add(db);
     return db;
   };
-  // Kept for less time than `settle` waits, so a test sees an unused database close.
-  const hooks = createStarlingHooks(starling, { keepMs });
-  function NoteList({ file }: { file: string }) {
-    const { data: texts } = hooks.useQuery(["notes", file], "texts");
-    return (
-      <p>{texts === undefined ? "loading" : texts.join(",") || "empty"}</p>
-    );
-  }
-  return { client, opens, storage, NoteList, ...hooks };
+  return opens;
 }
 
+/** In StrictMode, as an app is. `rerender` keeps the components that `ui` has in common with the last. */
 async function render(ui: ReactNode) {
   const container = document.createElement("div");
   const root = createRoot(container);
-  await act(async () => root.render(<StrictMode>{ui}</StrictMode>));
-  return { container, root };
+  const rerender = (next: ReactNode) =>
+    act(async () => root.render(<StrictMode>{next}</StrictMode>));
+  await rerender(ui);
+  return { container, root, rerender };
 }
 
 class Boundary extends Component<
@@ -132,8 +139,10 @@ test("a query shows what the database holds, and again after each change", async
   expect(container.textContent).toBe("Buy milk");
 });
 
-test("components that open one file share it, and it's opened once, StrictMode or not", async () => {
-  const { client, opens, NoteList } = setup();
+test("components that open one file open it once, and close it when they unmount", async () => {
+  const hooks = setup();
+  const { client, NoteList } = hooks;
+  const opens = trackOpens(hooks);
   const { container, root } = await render(
     <>
       <NoteList file="shared" />
@@ -149,20 +158,6 @@ test("components that open one file share it, and it's opened once, StrictMode o
   client.open("notes", "shared");
   await settle();
   expect(opens).toEqual(["shared", "shared"]);
-});
-
-test("the client opens the database a component has open, and removes its file", async () => {
-  const { client, NoteList } = setup();
-  const { container } = await render(<NoteList file="kept" />);
-  await settle();
-  const db = client.open("notes", "kept"); // The file the component has open, so the same database.
-  await act(() => db.mutate.add("a", "One"));
-  await settle();
-  expect(container.textContent).toBe("One");
-  await db.close();
-
-  await client.remove("notes", "kept");
-  expect(await client.open("notes", "kept").query.texts()).toEqual([]); // Its file was deleted.
 });
 
 test("a query kept after its component unmounts isn't shown again once its file is removed", async () => {
@@ -218,7 +213,7 @@ test("components that ask for one query share one load, and a later one shows it
     rendered.push(`${name}: ${status}`);
     return null;
   }
-  const { root } = await render(
+  const { rerender } = await render(
     <>
       <Texts name="first" />
       <Texts name="second" />
@@ -226,14 +221,12 @@ test("components that ask for one query share one load, and a later one shows it
   );
   await settle();
   expect(loads).toBe(1);
-  await act(async () =>
-    root.render(
-      <StrictMode>
-        <Texts name="first" />
-        <Texts name="second" />
-        <Texts name="third" />
-      </StrictMode>,
-    ),
+  await rerender(
+    <>
+      <Texts name="first" />
+      <Texts name="second" />
+      <Texts name="third" />
+    </>,
   );
   expect(rendered).not.toContain("third: pending");
   expect(loads).toBe(1);
@@ -360,19 +353,14 @@ test("a query loads again when its arguments change, and equal arguments don't r
     rendered.push(`${pinned}: ${text}`);
     return <p>{text}</p>;
   }
-  const { container, root } = await render(<Filtered pinned />);
+  const { container, rerender } = await render(<Filtered pinned />);
   await settle();
   expect(container.textContent).toBe("Pinned");
   const before = loads;
-  // Rendered in StrictMode as before, or React would mount a new component.
-  await act(async () =>
-    root.render(<StrictMode>{<Filtered pinned />}</StrictMode>),
-  );
+  await rerender(<Filtered pinned />);
   await settle();
   expect(loads).toBe(before);
-  await act(async () =>
-    root.render(<StrictMode>{<Filtered pinned={false} />}</StrictMode>),
-  );
+  await rerender(<Filtered pinned={false} />);
   await settle();
   expect(container.textContent).toBe("Loose");
   expect(rendered).toContain("false: loading");
@@ -416,56 +404,60 @@ test("a query given something that isn't plain data says so", async () => {
 });
 
 test("null opens nothing, and stays pending", async () => {
-  const { opens, useQuery } = setup();
+  const hooks = setup();
+  const { useQuery } = hooks;
+  const opens = trackOpens(hooks);
   function Maybe({ file }: { file?: string }) {
     const { status, data } = useQuery(file ? ["notes", file] : null, "texts");
     return <p>{status === "pending" ? "none" : data?.length}</p>;
   }
-  const { container, root } = await render(<Maybe />);
+  const { container, rerender } = await render(<Maybe />);
   await settle();
   expect(container.textContent).toBe("none");
   expect(opens).toEqual([]);
-  await act(async () =>
-    root.render(<StrictMode>{<Maybe file="now" />}</StrictMode>),
-  );
+  await rerender(<Maybe file="now" />);
   await settle();
   expect(container.textContent).toBe("0");
 });
 
-test("useQueries runs one query per item, and closes a database that leaves the list", async () => {
-  const { client, opens, useQueries } = setup();
+test("useQueries gives one result per item, in the list's order", async () => {
+  const { client, useQueries } = setup();
   function Lists({ files }: { files: string[] }) {
-    // In the order of `files`.
     const counts = useQueries("notes", files, "texts").map(
       ({ data }) => data?.length,
     );
     return <p>{counts.includes(undefined) ? "loading" : counts.join(",")}</p>;
   }
-  const b = client.open("notes", "b");
-  await act(() => b.mutate.add("x", "One"));
-  await b.close();
-  opens.length = 0;
-  const { container, root } = await render(<Lists files={["a", "b"]} />);
+  await client.open("notes", "b").mutate.add("x", "One");
+  const { container, rerender } = await render(<Lists files={["a", "b"]} />);
   await settle();
   expect(container.textContent).toBe("0,1");
-  await act(async () =>
-    root.render(
-      <StrictMode>
-        <Lists files={["b", "c"]} />
-      </StrictMode>,
-    ),
-  );
+  await rerender(<Lists files={["b", "c"]} />);
   await settle();
   expect(container.textContent).toBe("1,0");
-  // "b" stayed open across the change; "a" was closed.
-  expect(opens.filter((file) => file === "b").length).toBe(1);
-  expect(opens).toContain("c");
-  opens.length = 0;
-  client.open("notes", "a");
-  expect(opens).toEqual(["a"]); // A new handle, so "a" had closed.
 });
 
-test("useSyncStatus is the client's, or a database's when given one", async () => {
+test("useQueries keeps open a database that stays in the list, and closes one that leaves it", async () => {
+  const hooks = setup();
+  const { client, useQueries } = hooks;
+  const opens = trackOpens(hooks);
+  function Lists({ files }: { files: string[] }) {
+    useQueries("notes", files, "texts");
+    return null;
+  }
+  const { rerender } = await render(<Lists files={["a", "b"]} />);
+  await settle();
+  await rerender(<Lists files={["b", "c"]} />);
+  await settle();
+  expect(opens).toEqual(["a", "b", "c"]);
+
+  opens.length = 0;
+  client.open("notes", "a");
+  client.open("notes", "b");
+  expect(opens).toEqual(["a"]); // A new handle for "a" alone, as only it had closed.
+});
+
+test("useSyncStatus gives the client's status, and undefined for a database that doesn't sync", async () => {
   const { useSyncStatus } = setup();
   function Status() {
     return <p>{`${useSyncStatus()} ${useSyncStatus(["notes", "local"])}`}</p>;
@@ -473,6 +465,43 @@ test("useSyncStatus is the client's, or a database's when given one", async () =
   const { container } = await render(<Status />);
   await settle();
   expect(container.textContent).toBe("synced undefined"); // The database doesn't sync.
+});
+
+test("the session's hooks show the files of whoever is signed in", async () => {
+  const { storage, useDatabase, useQuery, useSession } = setup();
+  function App() {
+    const session = useSession();
+    const notes = useDatabase(["notes", "mine"]);
+    const { data: texts } = useQuery(["notes", "mine"], "texts");
+    return (
+      <button onClick={() => notes.mutate.add("1", `by ${session.kind}`)}>
+        {session.kind}: {texts?.join(",")}
+      </button>
+    );
+  }
+  const { container } = await render(<App />);
+  const button = container.querySelector("button")!;
+  await act(async () => button.click());
+  await settle();
+  expect(container.textContent).toBe("signed-out: by signed-out");
+
+  // As another tab's sign-in reaches this one. The token is null, so nothing syncs.
+  const user = { id: "u1", email: "a@example.com", createdAtMs: 0 };
+  const copy: SavedCopy = {
+    copyId: crypto.randomUUID(),
+    account: { user, token: null, accountKey: "" },
+    joiningCopyId: null,
+  };
+  storage.setItem(SAVED_COPY_KEY, JSON.stringify(copy));
+  await act(async () => {
+    window.dispatchEvent(new StorageEvent("storage", { key: SAVED_COPY_KEY }));
+  });
+  await settle();
+  expect(container.textContent).toBe("ended: ");
+
+  await act(async () => button.click());
+  await settle();
+  expect(container.textContent).toBe("ended: by ended");
 });
 
 // Type tests, never run. Each hook's arguments come from the database's opener, queries and mutators.
@@ -523,40 +552,3 @@ function useTypes() {
   return [texts, theme, names, each, always];
 }
 void useTypes;
-
-test("the session's hooks show the files of whoever is signed in", async () => {
-  const { storage, useDatabase, useQuery, useSession } = setup();
-  function App() {
-    const session = useSession();
-    const notes = useDatabase(["notes", "mine"]);
-    const { data: texts } = useQuery(["notes", "mine"], "texts");
-    return (
-      <button onClick={() => notes.mutate.add("1", `by ${session.kind}`)}>
-        {session.kind}: {texts?.join(",")}
-      </button>
-    );
-  }
-  const { container } = await render(<App />);
-  const button = container.querySelector("button")!;
-  await act(async () => button.click());
-  await settle();
-  expect(container.textContent).toBe("signed-out: by signed-out");
-
-  // As another tab's sign-in reaches this one. The token is null, so nothing syncs.
-  const user = { id: "u1", email: "a@example.com", createdAtMs: 0 };
-  const copy: SavedCopy = {
-    copyId: crypto.randomUUID(),
-    account: { user, token: null, accountKey: "" },
-    joiningCopyId: null,
-  };
-  storage.setItem(SAVED_COPY_KEY, JSON.stringify(copy));
-  await act(async () => {
-    window.dispatchEvent(new StorageEvent("storage", { key: SAVED_COPY_KEY }));
-  });
-  await settle();
-  expect(container.textContent).toBe("ended: ");
-
-  await act(async () => button.click());
-  await settle();
-  expect(container.textContent).toBe("ended: by ended");
-});

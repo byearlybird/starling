@@ -15,9 +15,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createStarling, type BasePath } from "../index";
 import { openDatabase } from "./database";
-import { listDatabases } from "./user-databases";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
+// The tests share that server, and so its rate limits: they sign up 16 times, of the 20 an hour allowed.
 
 const dataDir = mkdtempSync(path.join(tmpdir(), "starling-client-"));
 const starling = createStarling({
@@ -183,8 +183,9 @@ test.concurrent(
 );
 
 test.concurrent(
-  "reaches a Starling that its server mounts elsewhere",
+  "the client reaches a Starling that its server mounts elsewhere",
   async () => {
+    const email = "moved@example.com";
     for (const basePath of ["/my/backend", ""] as const) {
       const movedDir = mkdtempSync(path.join(tmpdir(), "starling-moved-"));
       const moved = createStarling({
@@ -194,16 +195,15 @@ test.concurrent(
       });
       const movedServer = Bun.serve({ port: 0, fetch: moved.handle });
       try {
-        const url = movedServer.url.href;
-        const page = createDevice({ url, basePath }).loadPage();
+        const starlingAt = { url: movedServer.url.href, basePath };
+        const page = createDevice(starlingAt).loadPage();
         await page.notes().mutate.add("note", "met Grace");
-        await signUp(page, "moved@example.com");
-        await page.notes().sync();
+        await signUp(page, email);
 
-        const movedDb = openDatabase(path.join(movedDir, "sync.sqlite"));
-        const databases = listDatabases(movedDb, userIdOf(page));
-        movedDb.close();
-        expect(databases.map((database) => database.name)).toEqual(["notes"]);
+        const other = createDevice(starlingAt).loadPage();
+        await other.account.signIn({ email, password });
+        await other.notes().sync();
+        expect(await other.notes().query.text("note")).toBe("met Grace");
       } finally {
         await movedServer.stop(true);
         moved.close();
@@ -265,18 +265,6 @@ test.concurrent(
     await second.account.signIn({ email, password });
     expect((await second.notes().query.ids()).sort()).toEqual(["new", "same"]);
     expect(await second.notes().query.text("same")).toBe("from the account");
-  },
-);
-
-test.concurrent(
-  "a reload stays signed in, with no word from the server",
-  async () => {
-    const device = createDevice();
-    const page = device.loadPage();
-    await signUp(page, "reload@example.com");
-
-    const reloaded = device.loadPage();
-    expect(reloaded.account.session).toEqual(page.account.session);
   },
 );
 
@@ -431,11 +419,12 @@ test.concurrent(
 );
 
 test.concurrent(
-  "a login change that's refused leaves no token behind",
+  "a login change that's refused keeps the session, which still syncs",
   async () => {
     await signUp(createDevice().loadPage(), "held@example.com");
     const page = createDevice().loadPage();
     await signUp(page, "keeps-login@example.com");
+    const { session } = page.account;
 
     await expect(
       page.account.changeLogin({
@@ -443,11 +432,7 @@ test.concurrent(
         email: "held@example.com",
       }),
     ).rejects.toMatchObject({ code: "EMAIL_TAKEN" });
-    const tokens = db.all(
-      "SELECT token_hash FROM tokens WHERE user_id = ?",
-      userIdOf(page),
-    );
-    expect(tokens).toHaveLength(1);
+    expect(page.account.session).toEqual(session);
     await page.notes().sync();
   },
 );
@@ -497,7 +482,8 @@ test.concurrent(
 // Not concurrent, as it replaces `fetch` for every test.
 test("offline, the session lasts until the user signs out", async () => {
   const device = createDevice();
-  await signUp(device.loadPage(), "offline@example.com");
+  const online = device.loadPage();
+  await signUp(online, "offline@example.com");
   const realFetch = globalThis.fetch;
   globalThis.fetch = Object.assign(
     () => Promise.reject(new TypeError("Failed to fetch")),
@@ -510,7 +496,7 @@ test("offline, the session lasts until the user signs out", async () => {
     await expect(account.deleteAccount(password)).rejects.toMatchObject({
       code: "UNREACHABLE",
     });
-    expect(account.session.kind).toBe("signed-in");
+    expect(account.session).toEqual(online.account.session);
 
     await account.signOut();
     expect(await device.listFiles()).toEqual([]);

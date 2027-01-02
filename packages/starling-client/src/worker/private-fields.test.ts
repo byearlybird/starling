@@ -88,8 +88,32 @@ test("private fields are stored as ciphertext and read back as they were", async
   expect(await db.query.countOn(page.day)).toBe(1);
 });
 
-// The notebook's users have data in this form, so it has to stay readable.
-test("reads what the notebook encrypted before this was part of the client", async () => {
+test("an empty value is encrypted like any other", async () => {
+  const device = createDevice();
+  const db = device.open();
+  const blank = { ...page, text: "", tags: [] };
+  await db.mutate.add("1", blank);
+
+  const stored = await device.useStored((db) => db.get("pages", "1"));
+  expect(stored?.text).not.toBe("");
+  expect(stored?.tags).not.toEqual([]);
+  expect(await db.query.read("1")).toEqual(blank);
+});
+
+test("the same value is stored differently each time, so the server can't match values", async () => {
+  const device = createDevice();
+  const db = device.open();
+  const storedText = () => device.useStored((db) => db.get("pages", "1")?.text);
+  await db.mutate.add("1", page);
+  const first = await storedText();
+  await db.mutate.edit("1", { text: page.text });
+
+  expect(await storedText()).not.toBe(first);
+});
+
+// Every private field is stored in this form. If this fails, they are all unreadable: fix the code,
+// not the values.
+test("reads a private field in its stored form", async () => {
   const device = createDevice();
   await device.useStored((db) =>
     db.insert("pages", "1", {
