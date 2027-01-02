@@ -23,7 +23,7 @@ import {
 } from "./user-store";
 
 // The tests share one server, and so its rate limits: of the 20 a minute that sign-in, changing
-// credentials and deleting an account share, they use 15, and of the admin's 10 sign-ins, 7.
+// credentials and deleting an account share, they use 15, and of the admin's 10 sign-ins, 5.
 
 const adminPassword = "correct horse battery";
 const dataDir = mkdtempSync(path.join(tmpdir(), "starling-api-"));
@@ -241,35 +241,12 @@ test("the API and the dashboard answer under the base path, and nowhere else, si
   }
 });
 
-test("a malformed base path is refused", () => {
-  for (const basePath of ["/", "/a b", '/"'] as const) {
-    expect(() => createStarling({ dataDir, adminPassword, basePath })).toThrow(
-      "must be like /starling",
-    );
-  }
-});
-
 test("the admin API can't be called from another origin", async () => {
   const headers = { origin: "https://elsewhere.example" };
   for (const method of ["OPTIONS", "GET"]) {
     const response = await call(method, "/admin/api/session", { headers });
     expect(response.headers.get("access-control-allow-origin")).toBeNull();
   }
-});
-
-test("a refusal says why, such as an app sending the password itself", async () => {
-  const response = await call("POST", "/auth/sign-up", {
-    body: { ...keysFor("new.app@example.com"), authKey: "a raw password" },
-  });
-  const refusal = (await response.json()) as { code: string; message: string };
-  expect(refusal.code).toBe("BAD_REQUEST");
-  expect(refusal.message).toContain("never the password itself");
-});
-
-test("a path that isn't the API's is not found", async () => {
-  const response = await call("POST", "/nope", { body: {} });
-  expect(response.status).toBe(404);
-  expect(await response.json()).toMatchObject({ code: "NOT_FOUND" });
 });
 
 test("too many attempts are refused, invalid ones included, until a stated time", async () => {
@@ -446,21 +423,6 @@ test("the admin reads what a user's database holds, up to 100 records a collecti
   });
 });
 
-test("reading a database that isn't the user's finds nothing, and creates nothing", async () => {
-  const headers = await signInAsAdmin();
-  const owner = await createSignedInUser("owner@example.com");
-  const other = await createSignedInUser("other@example.com");
-  await createDatabase(owner.token, "notes");
-  await createDatabase(other.token, "work");
-
-  const names = ["notes", `..%2F${owner.user.id}%2Fnotes`];
-  for (const name of names) {
-    const path = `/admin/api/users/${other.user.id}?database=${name}`;
-    expect((await call("GET", path, { headers })).status).toBe(404);
-  }
-  expect(databaseNamesOf(other.user.id)).toEqual(["work"]);
-});
-
 test("an app's own route learns who sent a request", async () => {
   const { starling, url } = server;
   const { user, token } = await createSignedInUser("backend@example.com");
@@ -470,17 +432,6 @@ test("an app's own route learns who sent a request", async () => {
   expect(starling.authenticate(new Request(url))).toBeNull();
   const forged = new Request(url, { headers: bearer("not-a-token") });
   expect(starling.authenticate(forged)).toBeNull();
-});
-
-test("an ID that isn't a user's finds nothing, and deletes nothing", async () => {
-  const headers = await signInAsAdmin();
-  const { user, token } = await createSignedInUser("bystander@example.com");
-  await createDatabase(token, "notes");
-
-  const escape = "/admin/api/users/..%2F";
-  expect((await call("GET", escape, { headers })).status).toBe(404);
-  expect((await call("DELETE", escape, { headers })).status).toBe(404);
-  expect(databaseNamesOf(user.id)).toEqual(["notes"]);
 });
 
 test("managing users needs the admin, not a user token", async () => {

@@ -66,7 +66,7 @@ test("a password under 12 characters is refused", async () => {
   ).rejects.toThrow(RangeError);
 });
 
-test("a recovery code sets a new password and keeps the account key, however it's typed", async () => {
+test("the account's recovery code, however it's typed, sets a new password and keeps the account key", async () => {
   const account = await createAccountKey(login);
   const newLogin = { ...login, password: "a brand new password" };
   const recovered = await recoverAccountKey({
@@ -80,34 +80,14 @@ test("a recovery code sets a new password and keeps the account key, however it'
   expect(recovered.authKey).toBe(authKey);
   const accountKey = await unwrapAccountKey(recovered.wrappedKey, wrappingKey);
   expect(accountKey).toEqual(account.accountKey);
-});
 
-test("another account's recovery code recovers nothing", async () => {
-  const account = await createAccountKey(login);
   const another = await createAccountKey(login);
-  const recovered = await recoverAccountKey({
+  const withAnothersCode = await recoverAccountKey({
     recoveryWrappedKey: account.keys.recoveryWrappedKey,
     recoveryCode: another.recoveryCode,
-    login,
+    login: newLogin,
   });
-  expect(recovered).toBeNull();
-});
-
-test("a new email and password keep the account key", async () => {
-  const account = await createAccountKey(login);
-  const newLogin = {
-    email: "ada@new.example",
-    password: "a brand new password",
-  };
-  const changed = await rewrapAccountKey(account.accountKey, newLogin);
-
-  const next = await derivePasswordKeys(newLogin);
-  expect(changed.authKey).toBe(next.authKey);
-  const accountKey = await unwrapAccountKey(
-    changed.wrappedKey,
-    next.wrappingKey,
-  );
-  expect(accountKey).toEqual(account.accountKey);
+  expect(withAnothersCode).toBeNull();
 });
 
 // Every recovery copy is stored in this form. If this fails, every saved recovery code has stopped

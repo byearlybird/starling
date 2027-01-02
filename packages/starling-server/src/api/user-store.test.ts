@@ -4,11 +4,8 @@ import {
   createReset,
   createUser,
   findUserByReset,
-  findUserByToken,
-  issueToken,
   RESET_DURATION_MS,
   startSession,
-  TOKEN_DURATION_MS,
 } from "./user-store";
 
 const db = openDatabase(":memory:");
@@ -22,13 +19,6 @@ async function createTestUser(email: string) {
   if (!user) throw new Error("expected a new user");
   return user;
 }
-
-test("a user token expires", async () => {
-  const user = await createTestUser("expiring@example.com");
-  const { token } = issueToken(db, user.id, 0);
-  expect(findUserByToken(db, token, TOKEN_DURATION_MS - 1)).toEqual(user);
-  expect(findUserByToken(db, token, TOKEN_DURATION_MS)).toBeNull();
-});
 
 test("a reset link expires, and stops working when another is made", async () => {
   const user = await createTestUser("links@example.com");

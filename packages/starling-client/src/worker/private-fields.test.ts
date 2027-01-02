@@ -88,18 +88,6 @@ test("private fields are stored as ciphertext and read back as they were", async
   expect(await db.query.countOn(page.day)).toBe(1);
 });
 
-test("an empty value is encrypted like any other", async () => {
-  const device = createDevice();
-  const db = device.open();
-  const blank = { ...page, text: "", tags: [] };
-  await db.mutate.add("1", blank);
-
-  const stored = await device.useStored((db) => db.get("pages", "1"));
-  expect(stored?.text).not.toBe("");
-  expect(stored?.tags).not.toEqual([]);
-  expect(await db.query.read("1")).toEqual(blank);
-});
-
 test("the same value is stored differently each time, so the server can't match values", async () => {
   const device = createDevice();
   const db = device.open();

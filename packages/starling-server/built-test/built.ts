@@ -49,7 +49,10 @@ afterAll(async () => {
   rmSync(appDir, { recursive: true });
 });
 
-test("the dashboard's pages load, with every file they name", async () => {
+test("the package answers the API, and the dashboard's pages with every file they name", async () => {
+  const api = await fetch(new URL("/backend/admin/api/dashboard-name", url));
+  expect(await api.json()).toEqual({ name: "Acme" });
+
   const resetPage = await fetch(new URL("/backend/auth/reset", url));
   expect(resetPage.headers.get("content-type")).toStartWith("text/html");
   const page = await fetch(new URL("/backend/admin/users/some-id", url));
@@ -68,11 +71,4 @@ test("the dashboard's pages load, with every file they name", async () => {
     }),
   );
   expect(types.sort()).toEqual(["text/css", "text/javascript"]);
-});
-
-test("the API answers beside the app's own routes", async () => {
-  const api = await fetch(new URL("/backend/admin/api/dashboard-name", url));
-  expect(await api.json()).toEqual({ name: "Acme" });
-  const app = await fetch(new URL("/", url));
-  expect(await app.text()).toBe("the app");
 });

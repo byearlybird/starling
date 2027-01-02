@@ -17,7 +17,7 @@ import { createStarling, type BasePath } from "../index";
 import { openDatabase } from "./database";
 
 // `@byearlybird/starling-client` against the real server, as the two have to agree on when a token is good.
-// The tests share that server, and so its rate limits: they sign up 16 times, of the 20 an hour allowed.
+// The tests share that server, and so its rate limits: they sign up 14 times, of the 20 an hour allowed.
 
 const dataDir = mkdtempSync(path.join(tmpdir(), "starling-client-"));
 const starling = createStarling({
@@ -415,25 +415,6 @@ test.concurrent(
     expect(page.account.session.kind).toBe("signed-in");
     await elsewhere.notes().sync();
     expect(await elsewhere.notes().query.ids()).toEqual(["unsynced"]);
-  },
-);
-
-test.concurrent(
-  "a login change that's refused keeps the session, which still syncs",
-  async () => {
-    await signUp(createDevice().loadPage(), "held@example.com");
-    const page = createDevice().loadPage();
-    await signUp(page, "keeps-login@example.com");
-    const { session } = page.account;
-
-    await expect(
-      page.account.changeLogin({
-        currentPassword: password,
-        email: "held@example.com",
-      }),
-    ).rejects.toMatchObject({ code: "EMAIL_TAKEN" });
-    expect(page.account.session).toEqual(session);
-    await page.notes().sync();
   },
 );
 

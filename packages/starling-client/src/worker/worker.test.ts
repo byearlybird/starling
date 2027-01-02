@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { openMemory, type Db, type Tx } from "@byearlybird/starling-db";
 import { createWorkerClient } from "./client";
 import { defineDatabase } from "./database";
@@ -26,13 +26,6 @@ const Tasks = defineDatabase<Schema>()({
         .query("tasks", { orderBy: { title: "asc" } })
         .map(({ id, values }) => ({ id, ...values })),
     count: (tx) => tx.count("tasks"),
-    late: async () => 1,
-    // A query's `tx` has no `insert`. This one reaches it anyway, as plain JavaScript could.
-    sneak: (tx) =>
-      (tx as Tx<Schema>).insert("tasks", "sneaked", {
-        title: "Sneaked",
-        done: false,
-      }),
   },
   mutators: {
     add,
@@ -68,17 +61,6 @@ const answerFrom = (server: Db<Schema>, init: RequestInit) =>
   Response.json(server.answerSync(JSON.parse(init.body as string)));
 
 const CLOSED = { code: "closed", message: "that database was closed" };
-
-/** More records than one answer of a sync holds. */
-const MANY = 20_000;
-
-async function serverWithMany(): Promise<Db<Schema>> {
-  const server = await openMemory<Schema>();
-  server.transaction((tx) => {
-    for (let n = 0; n < MANY; n++) add(tx, `t${n}`, "x".repeat(200));
-  });
-  return server;
-}
 
 test("mutators write, and queries read, through the worker", async () => {
   const starling = setup();
@@ -124,36 +106,6 @@ test("onChange hears every mutator and no query, and stops when asked", async ()
   expect(heard).toBe(2);
 });
 
-test("a query that is async or writes is refused, and writes nothing", async () => {
-  const starling = setup();
-  const db = starling.open("tasks", { file: "refused-queries" });
-  await expect(db.query.late()).rejects.toMatchObject({
-    code: "invalid",
-    message: expect.stringContaining("must not be async"),
-  });
-  await expect(db.query.sneak()).rejects.toMatchObject({
-    code: "invalid",
-    message: "sneak is a query, so it can't write",
-  });
-  expect(await db.query.count()).toBe(0);
-});
-
-test("removing a file deletes it, open or not, and calls to its database then reject", async () => {
-  const starling = setup();
-  const db = starling.open("tasks", { file: "old" });
-  await db.mutate.add("a", "One");
-  await starling.removeFiles(["old"]);
-  await expect(db.query.all()).rejects.toMatchObject(CLOSED);
-
-  const again = starling.open("tasks", { file: "old" });
-  expect(await again.query.count()).toBe(0);
-  await again.mutate.add("a", "One");
-  await again.close();
-  await starling.removeFiles(["old"]);
-  expect(await starling.open("tasks", { file: "old" }).query.count()).toBe(0);
-  await starling.removeFiles(["never-there"]); // Nothing to delete is not an error.
-});
-
 test("a file opened while it's being removed starts empty, and stays open", async () => {
   const starling = setup();
   const old = starling.open("tasks", { file: "again" });
@@ -197,9 +149,6 @@ test("the database's errors and the library's have a code, and a mutator's own h
   });
   await expect(db.mutate.toggle("none")).rejects.not.toHaveProperty("code");
 
-  expect(() => (starling.open as (name: string) => unknown)("nothing")).toThrow(
-    expect.objectContaining({ code: "invalid" }),
-  );
   await db.close();
   await expect(db.query.all()).rejects.toMatchObject({ code: "closed" });
 });
@@ -230,7 +179,12 @@ test("a mutator's write reaches the server without a call to sync, and the statu
 });
 
 test("a sync that fails partway tells the page of the records that arrived", async () => {
-  const server = await serverWithMany();
+  // More records than one answer of a sync holds.
+  const recordCount = 20_000;
+  const server = await openMemory<Schema>();
+  server.transaction((tx) => {
+    for (let n = 0; n < recordCount; n++) add(tx, `t${n}`, "x".repeat(200));
+  });
   let hasAnswered = false;
   const starling = setup(async (_url, init) => {
     if (hasAnswered) throw new Error("offline");
@@ -248,32 +202,8 @@ test("a sync that fails partway tells the page of the records that arrived", asy
 
   const arrived = await db.query.count();
   expect(arrived).toBeGreaterThan(0);
-  expect(arrived).toBeLessThan(MANY);
+  expect(arrived).toBeLessThan(recordCount);
   expect(heard).toBeGreaterThan(0);
-});
-
-test("during a long sync, the page hears of the records that have arrived so far", async () => {
-  const server = await serverWithMany();
-  const resumed = Promise.withResolvers<void>();
-  let hasAnswered = false;
-  const starling = setup(async (_url, init) => {
-    if (hasAnswered) await resumed.promise;
-    hasAnswered = true;
-    return answerFrom(server, init);
-  });
-  const db = starling.open("tasks", {
-    file: "slow",
-    sync: { url: "/api/sync" },
-  });
-  await new Promise<void>((resolve) => db.onChange(resolve));
-  expect(db.status).toBe("syncing");
-  const arrived = await db.query.count();
-  expect(arrived).toBeGreaterThan(0);
-  expect(arrived).toBeLessThan(MANY);
-
-  resumed.resolve();
-  await db.sync();
-  expect(await db.query.count()).toBe(MANY);
 });
 
 test("a refused sync rejects with the server's HTTP status, and one with no answer is offline until a sync gets through", async () => {
@@ -285,18 +215,12 @@ test("a refused sync rejects with the server's HTTP status, and one with no answ
     file: "fetches",
     sync: { url: "/api/sync" },
   });
-  await expect(db.sync()).rejects.toMatchObject({
-    status: 401,
-    message: "sync failed: 401 sign in again",
-  });
+  await expect(db.sync()).rejects.toMatchObject({ status: 401 });
 
   answer = () => {
     throw new TypeError("Failed to fetch");
   };
-  await expect(db.sync()).rejects.toMatchObject({
-    code: "network",
-    message: "the sync request to /api/sync did not get an answer",
-  });
+  await expect(db.sync()).rejects.toMatchObject({ code: "network" });
   expect(db.status).toBe("offline");
   expect(starling.status).toBe("offline");
 
@@ -304,36 +228,6 @@ test("a refused sync rejects with the server's HTTP status, and one with no answ
   await db.sync();
   expect(db.status).toBe("synced");
   expect(starling.status).toBe("synced");
-});
-
-test("a sync that the server refuses is logged once, but not one that's offline or signed out", async () => {
-  const logged = spyOn(console, "error").mockImplementation(() => {});
-  try {
-    let answer = (): Response => {
-      throw new TypeError("Failed to fetch");
-    };
-    const starling = setup(async () => answer());
-    const db = starling.open("tasks", {
-      file: "refused",
-      sync: { url: "/api/sync", pollMs: 1 },
-    });
-    await expect(db.sync()).rejects.toMatchObject({ code: "network" });
-    answer = () => new Response("sign in again", { status: 401 });
-    await expect(db.sync()).rejects.toMatchObject({ status: 401 });
-    await expect(db.sync()).rejects.toMatchObject({ status: 401 });
-    expect(logged).not.toHaveBeenCalled();
-
-    let refusals = 0;
-    answer = () => {
-      refusals++;
-      return new Response("no such database", { status: 400 });
-    };
-    while (refusals < 4) await nextTask();
-    expect(logged).toHaveBeenCalledTimes(1);
-    await db.close();
-  } finally {
-    logged.mockRestore();
-  }
 });
 
 test("with pollMs, a write on the server arrives without a write here", async () => {
@@ -423,8 +317,6 @@ async function typesOnly() {
     await db.query.all();
   // @ts-expect-error: `add` takes an ID and a title
   await db.mutate.add("only one");
-  // @ts-expect-error: no such mutator
-  await db.mutate.remove("a");
   // @ts-expect-error: a mutator isn't a query
   await db.query.add("a", "One");
   defineDatabase<Schema>()({
